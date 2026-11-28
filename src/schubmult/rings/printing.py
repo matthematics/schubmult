@@ -295,8 +295,8 @@ class ClassicalSchubPoly(PrintingTerm):
     def _sympystr(self, printer):
         key = printer.doprint(self._key)
         if self._coeff_genset is None:
-            return f"{self._typ}{self._genset}({key})"
-        return f"D{self._typ}{self._genset}({key}, {self._coeff_genset})"
+            return f"S{self._typ}{self._genset}({key})"
+        return f"DS{self._typ}{self._genset}({key}, {self._coeff_genset})"
 
     def _alphabet(self):
         return ssymb.Symbol(self._genset if self._coeff_genset is None else f"{self._genset}; {self._coeff_genset}")

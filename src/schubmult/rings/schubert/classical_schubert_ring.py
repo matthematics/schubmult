@@ -25,7 +25,7 @@ from ..base_ring import BaseRing, BaseRingElement
 from ..printing import ClassicalSchubPoly
 from .base_schubert_ring import BaseSchubertElement, BaseSchubertRing
 
-__all__ = ["Bx", "ClassicalSchubertElement", "ClassicalSchubertRing", "Cx", "DBx", "DCx", "DDx", "Dx"]
+__all__ = ["ClassicalSchubertElement", "ClassicalSchubertRing", "DSBx", "DSCx", "DSDx", "SBx", "SCx", "SDx"]
 
 
 class ClassicalSchubertElement(BaseSchubertElement):
@@ -203,9 +203,9 @@ class ClassicalSchubertRing(BaseSchubertRing):
         return self.to_sage(self.from_dict({k: S.One}))
 
 
-Cx = ClassicalSchubertRing(GeneratingSet("x"), None, "C")
-Bx = ClassicalSchubertRing(GeneratingSet("x"), None, "B")
-Dx = ClassicalSchubertRing(GeneratingSet("x"), None, "D")
+SCx = ClassicalSchubertRing(GeneratingSet("x"), None, "C")
+SBx = ClassicalSchubertRing(GeneratingSet("x"), None, "B")
+SDx = ClassicalSchubertRing(GeneratingSet("x"), None, "D")
 
 
 @cache
@@ -213,21 +213,21 @@ def _double_ring(typ, genset):
     return ClassicalSchubertRing(GeneratingSet("x"), genset, typ)
 
 
-def DCx(w, genset=GeneratingSet("y")):
-    """The type C double Schubert polynomial ``C_w(x, genset)``; ``DCx([-2, 1])`` is ``C_{(-2, 1)}(x; y)``."""
+def DSCx(w, genset=GeneratingSet("y")):
+    """The type C double Schubert polynomial ``C_w(x, genset)``."""
     if not isinstance(genset, GeneratingSet_base):
         genset = GeneratingSet(str(genset))
     return _double_ring("C", genset)(w)
 
 
-def DBx(w, genset=GeneratingSet("y")):
-    """The type B double Schubert polynomial ``B_w(x, genset) = 2^{-s(w)} C_w``, ``s(w)`` the number of negative entries."""
+def DSBx(w, genset=GeneratingSet("y")):
+    """The type B double Schubert polynomial ``B_w(x, genset) = 2^{-s(w)} C_w``."""
     if not isinstance(genset, GeneratingSet_base):
         genset = GeneratingSet(str(genset))
     return _double_ring("B", genset)(w)
 
 
-def DDx(w, genset=GeneratingSet("y")):
+def DSDx(w, genset=GeneratingSet("y")):
     """The type D double Schubert polynomial ``D_w(x, genset)`` for an even signed permutation."""
     if not isinstance(genset, GeneratingSet_base):
         genset = GeneratingSet(str(genset))
