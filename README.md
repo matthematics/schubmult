@@ -91,21 +91,30 @@ polynomial expansion; `QDGx(w, "0")` uses the zero coefficient alphabet. The rin
 conversion and coproducts are not implemented. Products retain permutations outside any chosen
 finite symmetric group; a finite-flag comparison must handle those separately.
 
-### Types B and C
+### Types B, C and D
 
-`DCx` and `DBx` are the type C and type B double Schubert polynomials of Ikeda--Mihalcea--Naruse
-([arXiv:0810.1348](https://arxiv.org/abs/0810.1348)). They are indexed by `SignedPermutation`s in
-one-line notation. Their structure constants are the torus-equivariant Schubert structure
-constants of Sp(2n)/B and SO(2n+1)/B. `Cx` and `Bx` are the non-equivariant (Billey--Haiman)
-versions.
+**Optional SageMath support:** the full type B/C/D Schubert and double Schubert polynomial API
+currently requires SageMath for `.expand()` and arithmetic with the resulting Schur P/Q-functions.
+SageMath is **not a general dependency of schubmult**; those operations are available only in an
+environment with SageMath installed. The multiplication kernel and `as_mixed()` remain Sage-free.
+
+`DBx`, `DCx` and `DDx` are the type B, C and D double Schubert polynomials of Ikeda--Mihalcea--Naruse
+([arXiv:0810.1348](https://arxiv.org/abs/0810.1348)). Their non-equivariant (Billey--Haiman)
+versions are `Bx`, `Cx` and `Dx`. All use signed one-line notation. Type D requires an **even number
+of negative entries** (not an even underlying permutation). Its two fork generators are `[-2, -1]`
+and `[2, 1]`; `[-1]` is not a type D index. The index object is still a `SignedPermutation`:
+`w.inv` is its B/C length, and its type D length is `w.inv - w.sign_changes`.
 
 ```python
-from schubmult import DCx, DBx, Cx, Bx
+from schubmult import DCx, DBx, DDx, Cx, Bx, Dx
 from schubmult.abc import x
 
 DCx([-1]) * DCx([2, 1])          # DCx((-2, 1), y) + DCx((2, -1), y)
+DCx([-1]) * DCx([2, 1], "z")    # mixed y/z coefficients; the result uses the left (y) basis
 DBx([-1]) * DBx([-1])            # y_1*DBx((-1,), y) + DBx((-2, 1), y)
 Cx([-1]) ** 2, Bx([-1]) ** 2     # 2*Cx((-2, 1)), Bx((-2, 1))
+Dx([-2, -1]) ** 2                # Dx((-3, -1, 2))
+DDx([-2, -1]).localize([-2, -1]) # y_1 + y_2
 DCx([2, -1]) * x[1]              # multiply by the z-variables x_i
 DCx([-2, 1]).as_mixed()          # {((2,), ()): 1, ((1,), ()): -y_1}, i.e. Q_2(x) - y_1 Q_1(x)
 DCx([-2, 1]).localize([-2, -1])  # 2*y_2*y_1 + 2*y_2**2, restriction to a torus-fixed point
@@ -113,16 +122,26 @@ DCx([2, 1]).expand()             # (x_1-y_1)*HLQ[] + HLQ[1]   (requires SageMath
 ```
 
 The polynomials live in Z[y] ⊗ Γ ⊗ Z[x], where Γ is spanned by Schur Q-functions in an auxiliary
-alphabet (Schur P-functions in type B). Products are computed in the basis Q_λ(·) S_b(x) from IMN's
-explicit formula, by combining shifted Littlewood--Richardson products, type A products, and
+alphabet (Schur P-functions in types B and D). Products are computed in a mixed Schur Q/P and
+type A Schubert basis from IMN's explicit formula, by combining shifted Littlewood--Richardson products, type A products, and
 triangularity. As in type A, products may include signed permutations outside W_n; drop these to
-compute in Sp(2n)/B or SO(2n+1)/B. Type D is not implemented.
+compute in Sp(2n)/B (type C), SO(2n+1)/B (type B), or SO(2n)/B (type D).
+
+Multiplication allows different `coeff_genset` alphabets (including single/double mixtures), with
+the result expressed in the left operand's basis. Both factors must have the same classical type and
+primary generating set; their auxiliary Schur Q/P variables are shared. Coefficients are not
+automatically expanded or tested for polynomial cancellation; use `.expand(deep=False)` to
+explicitly expand just the coefficients.
 
 `as_mixed()` gives the expansion as a dict and needs nothing beyond schubmult. `.expand()` needs
 SageMath and raises `ImportError` without it. It returns an element of Sage's Schur Q-functions
-(type C) or P-functions (type B), i.e. the Hall--Littlewood Q/P basis at t = -1 (printed `HLQ`/`HLP`),
-with coefficients in QQ[x, y]. Indices are not shifted: schubmult's x_1 is Sage's x_1. Because Sage
+(type C) or P-functions (types B/D), i.e. the Hall--Littlewood Q/P basis at t = -1 (printed `HLQ`/`HLP`),
+with coefficients in QQ[x, y] (and any additional coefficient alphabets in mixed products).
+Indices are not shifted: schubmult's x_1 is Sage's x_1. Because Sage
 multiplies the Q_λ, `.expand()` respects products: `(Cx(w)**2).expand() == Cx(w).expand()**2`.
+Mixed products include the extra coefficient alphabets in the Sage parent. To multiply separately
+expanded elements with different alphabets, coerce them into a common parent, for example
+`F = (a*b).expand().parent()` followed by `F(a.expand()) * F(b.expand())`.
 
 ### Paper examples: equivariant quantum K-theory
 

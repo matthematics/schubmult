@@ -137,6 +137,8 @@ if TYPE_CHECKING:
         Cx,
         DBx,
         DCx,
+        DDx,
+        Dx,
     )
     from schubmult.rings.schubert.double_grothendieck_ring import (
         DGx,
@@ -236,6 +238,8 @@ _lazy_exports = {
     "Cx": "schubmult.rings.schubert.classical_schubert_ring",
     "DBx": "schubmult.rings.schubert.classical_schubert_ring",
     "DCx": "schubmult.rings.schubert.classical_schubert_ring",
+    "DDx": "schubmult.rings.schubert.classical_schubert_ring",
+    "Dx": "schubmult.rings.schubert.classical_schubert_ring",
     "ClassicalSchubertRing": "schubmult.rings.schubert.classical_schubert_ring",
     "ClassicalSchubertElement": "schubmult.rings.schubert.classical_schubert_ring",
     "QSym": "schubmult.rings.quasisymmetric_functions",
