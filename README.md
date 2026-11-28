@@ -214,6 +214,8 @@ Each ring has a CLI. Permutations are space-separated, factors are separated by 
 ```bash
 schubmult_py 3 1 2 - 2 1 3                         # 1  (4, 1, 2, 3)
 schubmult_py --code 2 0 - 1 0                      # same product via Lehmer codes
+schubmult_py --type B 3 -1 -2 - 2 3 -4 1           # signed one-line notation; standalone - separates factors
+schubmult_py --type D -1 -2 - 2 1                 # type D: each factor must have even sign parity
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double Schubert, coefficients displayed positively
 schubmult_q 2 1 3 - 2 1 3                          # quantum
 schubmult_q_double 2 1 3 - 2 1 3 --parabolic 1     # parabolic quantum double
@@ -223,6 +225,12 @@ grothmult_q 2 1 - 2 1                              # quantum Grothendieck (conje
 grothmult_q_double 2 1 - 2 1 --mixed-var           # quantum double Grothendieck (coefficients in y, z, q and β)
 grothmult_q_double 2 1 - 2 1 --multiplicative-variables --simplify  # beta=-1, coordinates 1-1/y_i
 ```
+
+For `schubmult_py`, `--type` selects A (the default), B, C, or D. Types B/C/D
+take signed one-line entries; the standalone `-` separates factors and does
+not conflict with negative entries. `--code` and `--coprod` are currently
+supported only for type A. In type D, each factor must have an even number of
+negative entries.
 
 Both `grothmult_double` and `grothmult_q_double` support
 `--multiplicative-variables`: this uses `ChangeOfVariables` to calculate with
