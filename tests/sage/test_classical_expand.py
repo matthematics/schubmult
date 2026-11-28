@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("sage.all")
 
-from schubmult import Bx, Cx, DBx, DCx  # noqa: E402
+from schubmult import Bx, ClassicalSchubertRing, Cx, DBx, DCx  # noqa: E402
 
 
 def test_low_degree_expansions():
@@ -26,3 +26,14 @@ def test_expand_is_multiplicative(X):
 def test_double_expand_is_multiplicative(X):
     u, v = X([2, -3, 1]), X([-2, 1])
     assert (u * v).expand() == u.expand() * v.expand()
+
+
+@pytest.mark.parametrize("typ", ["B", "C"])
+@pytest.mark.parametrize("left,right", [("y", "z"), (None, "z"), ("y", None)])
+def test_mixed_coefficients_expand(typ, left, right):
+    R, T = ClassicalSchubertRing("x", left, typ), ClassicalSchubertRing("x", right, typ)
+    a, b = R([-2, 1]), T([2, -3, 1])
+    result = (a * b).expand()
+    F = result.parent()
+    assert result == F(a.expand()) * F(b.expand())
+    assert F((b * a).expand()) == result

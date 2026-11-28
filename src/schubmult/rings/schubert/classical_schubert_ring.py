@@ -5,6 +5,10 @@ signed permutations ``w``. Here ``z`` is ``genset`` (``x`` by default), ``t`` is
 default, or zero for the single Billey–Haiman polynomials), and ``x`` is the alphabet of the Schur ``Q``- and
 ``P``-functions. The structure constants are those of torus-equivariant cohomology of the type C (resp. B)
 complete flag varieties; see `schubmult.mult.classical_double` for the algorithm.
+
+The full polynomial API requires optional SageMath for ``expand()`` and arithmetic with its Schur
+Q/P output. SageMath is not required by schubmult in general; multiplication and ``as_mixed()``
+also work without it.
 """
 
 import importlib.util
@@ -13,7 +17,7 @@ from functools import cache
 from schubmult.combinatorics.permutation import Permutation
 from schubmult.combinatorics.signed_permutation import SignedPermutation
 from schubmult.mult import classical_double as kernel
-from schubmult.symbolic import Add, Mul, Pow, S, expand, sympify
+from schubmult.symbolic import Add, Mul, Pow, S, sympify
 from schubmult.symbolic.poly.variables import GeneratingSet, GeneratingSet_base, poly_genset
 
 from ..base_ring import BaseRing, BaseRingElement
@@ -37,7 +41,7 @@ class ClassicalSchubertElement(BaseSchubertElement):
     def as_polynomial(self):
         """The explicit polynomial, as an element of Sage's Schur ``Q``-functions (type C) or ``P``-functions
         (type B), i.e. the Hall--Littlewood ``Q``/``P`` basis at ``t = -1``, with coefficients in
-        ``QQ[genset, coeff_genset]``. Requires SageMath, which multiplies the ``Q_lambda`` correctly
+        ``QQ[genset, coefficient alphabets]``. Requires SageMath, which multiplies the ``Q_lambda`` correctly
         (``Q_1^2 = 2 Q_2``); without it `as_mixed` gives the same data as a dict.
         """
         return self.ring.to_sage(self)
@@ -107,16 +111,20 @@ class ClassicalSchubertRing(BaseSchubertRing):
         return self.from_expr(x)
 
     def mul(self, elem, other):
-        """Product of two elements of this ring via `schubmult_classical_double`; scalars and expressions go through `BaseRing.mul`."""
+        """Multiply in the left operand's basis, allowing distinct ``coeff_genset`` alphabets.
+
+        Both factors must have the same B/C type and primary generating set; the auxiliary
+        Schur Q/P alphabet is shared. Scalars and expressions go through `BaseRing.mul`.
+        """
         if not isinstance(other, BaseRingElement):
             return BaseRing.mul(self, elem, other)
-        if other.ring != self:
+        if not isinstance(other.ring, ClassicalSchubertRing) or other.ring.typ != self.typ or other.ring.genset != self.genset:
             raise TypeError(f"Cannot multiply elements of {self} and {other.ring}")
         result = {}
         for v, cv in other.items():
-            for w, c in kernel.schubmult_classical_double(elem, v, self._kernel_genset, self.typ).items():
+            for w, c in kernel.schubmult_classical_double(elem, v, self._kernel_genset, self.typ, coeff_genset2=other.ring.coeff_genset).items():
                 result[w] = result.get(w, S.Zero) + cv * c
-        return self.from_dict({w: expand(c) for w, c in result.items()})
+        return self.from_dict(result)
 
     @cache
     def _z(self, i):
@@ -155,14 +163,14 @@ class ClassicalSchubertRing(BaseSchubertRing):
         for w, c in elem.items():
             for (lam, b), d in kernel.classical_mixed_expansion(w, self._kernel_genset).items():
                 result[(lam, b)] = result.get((lam, b), S.Zero) + c * d * self._scale(lam, w)
-        return {k: v for k, v in ((k, expand(v)) for k, v in result.items()) if v != S.Zero}
+        return {k: v for k, v in result.items() if v != S.Zero}
 
     def from_mixed(self, mixed):
         """The element ``sum f(t) F_lambda(x) S_b(z)`` for ``mixed = {(lambda, b): f}`` (inverse of `as_mixed`)."""
         if self.typ == "B":
             mixed = {(lam, b): sympify(f) / 2 ** len(lam) for (lam, b), f in mixed.items()}
         coeffs = kernel.mixed_to_classical({(tuple(lam), Permutation(b)): f for (lam, b), f in mixed.items()}, self._kernel_genset)
-        return self.from_dict({w: expand(c / self._scale((), w)) for w, c in coeffs.items()})
+        return self.from_dict({w: c / self._scale((), w) for w, c in coeffs.items()})
 
     def localize(self, elem, v):
         """The torus-fixed-point restriction ``Phi_v(elem)``, a polynomial in ``coeff_genset`` (IMN §6)."""
@@ -170,10 +178,10 @@ class ClassicalSchubertRing(BaseSchubertRing):
             raise ValueError("localization needs equivariant parameters; use a ring with a coeff_genset")
         if not isinstance(v, SignedPermutation):
             v = SignedPermutation(v)
-        return expand(Add(*[c * kernel.classical_localization(w, v, self.coeff_genset, self.typ) for w, c in elem.items()]))
+        return Add(*[c * kernel.classical_localization(w, v, self.coeff_genset, self.typ) for w, c in elem.items()])
 
     def to_sage(self, elem):
-        """``elem`` as an element of Sage's Schur ``Q``-/``P``-functions over ``QQ[genset, coeff_genset]``
+        """``elem`` as an element of Sage's Schur ``Q``-/``P``-functions over ``QQ[genset, coefficient alphabets]``
         (see `ClassicalSchubertElement.as_polynomial`). Raises ``ImportError`` without SageMath.
         """
         if importlib.util.find_spec("sage") is None:

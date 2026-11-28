@@ -8,6 +8,7 @@ from schubmult.symbolic.poly.variables import GeneratingSet
 
 x = GeneratingSet("x")
 y = GeneratingSet("y")
+z = GeneratingSet("z")
 
 
 def test_products():
@@ -18,6 +19,33 @@ def test_products():
     assert DBx([-1]) * DBx([-1]) == DBx([-2, 1]) + y[1] * DBx([-1])
     assert Cx([-1]) ** 2 == 2 * Cx([-2, 1])
     assert Bx([-1]) ** 2 == Bx([-2, 1])
+
+
+@pytest.mark.parametrize("X", [DCx, DBx])
+def test_mixed_coefficient_products(X, monkeypatch):
+    monkeypatch.setitem(sys.modules, "sage", None)
+    a, b = X([-1]), X([2, 1], z)
+    prod = a * b
+    assert prod.ring == a.ring
+    assert prod == X([-2, 1]) + X([2, -1]) + (y[1] - z[1]) * a
+    assert b * a == X([-2, 1], z) + X([2, -1], z)
+    factor = (y[2] - z[2]) ** 3
+    assert ((factor * a) * b)[SignedPermutation([-2, 1])] == factor
+
+
+@pytest.mark.parametrize("single,X", [(Cx, DCx), (Bx, DBx)])
+def test_mixed_single_and_double_products(single, X):
+    a, b = single([-1]), X([2, 1])
+    assert a * b == single([-2, 1]) + single([2, -1]) - y[1] * a
+    assert b * a == X([-2, 1]) + X([2, -1])
+    assert single.one * b == single([2, 1]) - y[1] * single.one
+    assert b.ring.one * single([2, 1]) == b + y[1] * b.ring.one
+
+
+@pytest.mark.parametrize("other", [ClassicalSchubertRing(z, y, "C"), ClassicalSchubertRing(x, y, "B")])
+def test_mixed_products_reject_different_primary_alphabet_or_type(other):
+    with pytest.raises(TypeError, match="Cannot multiply"):
+        DCx([-1]) * other([-1])
 
 
 def test_multiplication_by_z_localizes_correctly():

@@ -9,7 +9,11 @@
   polynomials indexed by the new `SignedPermutation` class. Structure constants are the
   torus-equivariant ones for $Sp_{2n}/B$ and $SO_{2n+1}/B$. Elements support multiplication by
   the $x$ variables, expansion in the mixed basis $Q_\lambda\,\mathfrak S_b(x)$ (`as_mixed`) and
-  torus-fixed-point localization (`localize`). `.expand()` requires SageMath. It returns an element
+  torus-fixed-point localization (`localize`). Products allow mixed coefficient alphabets and
+  single/double factors of the same type, with shared primary and auxiliary variables and output
+  in the left operand's basis. The full type B/C polynomial API depends on optional SageMath:
+  `.expand()` and arithmetic with its Schur P/Q output require SageMath, which is not a general
+  schubmult dependency. Multiplication and `as_mixed()` remain available without it. `.expand()` returns an element
   of Sage's Schur $Q$-/$P$-functions (Hall--Littlewood at $t=-1$) over $\mathbb Q[x,y]$, so expansion
   respects products. The kernel is `schubmult.mult.schubmult_classical_double`,
   with Schur $Q$-function arithmetic in `schubmult.mult.schur_q`. Products were checked against

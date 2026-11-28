@@ -32,7 +32,7 @@ from functools import cache
 
 from schubmult.combinatorics.permutation import Permutation
 from schubmult.combinatorics.signed_permutation import SignedPermutation
-from schubmult.symbolic import Add, S, expand, sympify
+from schubmult.symbolic import Add, S, sympify
 from schubmult.symbolic.poly.variables import ZeroGeneratingSet
 
 from .schur_q import q_evaluate, q_product, to_q_basis
@@ -139,7 +139,7 @@ def _single_mixed(w: SignedPermutation) -> dict[tuple[tuple[int, ...], Permutati
 def _type_a_schubert(perm: Permutation, genset) -> object:
     from schubmult.symbolic.poly.schub_poly import elem_sym_poly, schubpoly_classical_from_elems
 
-    return expand(schubpoly_classical_from_elems(perm, genset, _ZERO, elem_func=elem_sym_poly))
+    return schubpoly_classical_from_elems(perm, genset, _ZERO, elem_func=elem_sym_poly)
 
 
 @cache
@@ -148,7 +148,7 @@ def _double_mixed(w: SignedPermutation, coeff_genset) -> dict[tuple[tuple[int, .
     for rest, coeff in _double_in_single(w, coeff_genset):
         for key, c in _single_mixed(rest).items():
             out[key] = out.get(key, S.Zero) + c * coeff
-    return {key: c for key, c in ((key, expand(c)) for key, c in out.items()) if c != S.Zero}
+    return {key: c for key, c in out.items() if c != S.Zero}
 
 
 def classical_mixed_expansion(w: SignedPermutation, coeff_genset=None) -> dict[tuple[tuple[int, ...], Permutation], object]:
@@ -184,10 +184,6 @@ def _level(key: tuple[tuple[int, ...], Permutation]) -> tuple[int, int]:
     return key[1].inv, sum(key[0])
 
 
-def _collect(c):
-    return c if isinstance(c, int) else expand(c)
-
-
 def _peel_single(f: Mapping) -> dict[SignedPermutation, object]:
     # Expand a mixed-basis element in the single basis C_w(z, 0; x), whose mixed expansions have integer coefficients.
     remaining = dict(f)
@@ -195,7 +191,7 @@ def _peel_single(f: Mapping) -> dict[SignedPermutation, object]:
     while remaining:
         level = max(_level(key) for key in remaining)
         for key in [key for key in remaining if _level(key) == level]:
-            c = _collect(remaining.pop(key))
+            c = remaining.pop(key)
             if c == 0:
                 continue
             lam, b = key
@@ -210,6 +206,8 @@ def _peel_single(f: Mapping) -> dict[SignedPermutation, object]:
 @cache
 def _double_in_single(w: SignedPermutation, coeff_genset) -> tuple[tuple[SignedPermutation, object], ...]:
     # C_w(z, t; x) = sum_{w = a^{-1} v} S_a(-t) C_v(z, 0; x) over length-additive factorizations, a in S_infinity
+    if coeff_genset is None:
+        return ((w, 1),)
     terms = []
     for a, rest in _type_a_suffixes(~w).items():
         coeff = _type_a_schubert(a, coeff_genset)
@@ -224,7 +222,7 @@ def _single_to_double(g: Mapping, coeff_genset) -> dict[SignedPermutation, objec
     while remaining:
         length = max(w.inv for w in remaining)
         for w in [w for w in remaining if w.inv == length]:
-            c = _collect(remaining.pop(w))
+            c = remaining.pop(w)
             if c == 0:
                 continue
             result[w] = c
@@ -250,42 +248,50 @@ def _single_product(u: SignedPermutation, v: SignedPermutation) -> dict[SignedPe
 
 
 @cache
-def _classical_product(u: SignedPermutation, v: SignedPermutation, coeff_genset) -> dict[SignedPermutation, object]:
-    if coeff_genset is None:
+def _classical_product(u: SignedPermutation, v: SignedPermutation, coeff_genset, coeff_genset2) -> dict[SignedPermutation, object]:
+    if coeff_genset is None and coeff_genset2 is None:
         return _single_product(u, v)
-    if u.inv < v.inv:
-        return _classical_product(v, u, coeff_genset)
+    if coeff_genset == coeff_genset2 and u.inv < v.inv:
+        return _classical_product(v, u, coeff_genset, coeff_genset2)
     # Multiply in the single basis, where the structure constants are integers, then return to the double basis.
     terms: dict[SignedPermutation, list] = {}
     for u1, p in _double_in_single(u, coeff_genset):
-        for v1, q in _double_in_single(v, coeff_genset):
-            pq = expand(p * q)
+        for v1, q in _double_in_single(v, coeff_genset2):
+            pq = p * q
             for w, k in _single_product(u1, v1).items():
                 terms.setdefault(w, []).append(k * pq)
-    single = {w: expand(Add(*ts)) for w, ts in terms.items()}
-    return _single_to_double(single, coeff_genset)
+    single = {w: Add(*ts) for w, ts in terms.items()}
+    return _single_to_double(single, coeff_genset) if coeff_genset is not None else single
 
 
-def schubmult_classical_double(perm_dict: Mapping, v: SignedPermutation, coeff_genset=None, typ: str = "C") -> dict[SignedPermutation, object]:
+def schubmult_classical_double(perm_dict: Mapping, v: SignedPermutation, coeff_genset=None, typ: str = "C", *, coeff_genset2=None) -> dict[SignedPermutation, object]:
     """Multiply ``sum_u perm_dict[u] X_u`` by ``X_v``, where ``X`` is ``C`` (type C) or ``B`` (type B).
 
-    Coefficients are polynomials in ``coeff_genset`` (the equivariant parameters ``t``), or integers when
-    ``coeff_genset`` is ``None`` (the non-equivariant Billey–Haiman polynomials). Type B uses
-    ``B_w = 2^{-s(w)} C_w``.
+    ``perm_dict`` and the result use ``coeff_genset``; the right factor uses ``coeff_genset2``,
+    which defaults to ``coeff_genset``. Both factors share the primary and auxiliary alphabets.
+    ``coeff_genset=None`` selects a single (Billey–Haiman) basis; use ``ZeroGeneratingSet()`` for
+    an explicitly single right factor. Coefficients remain unexpanded polynomials in both
+    coefficient alphabets, or integers when both are single. Type B uses ``B_w = 2^{-s(w)} C_w``.
     """
     typ = _check_type(typ)
+    if coeff_genset2 is None:
+        coeff_genset2 = coeff_genset
+    if isinstance(coeff_genset, ZeroGeneratingSet):
+        coeff_genset = None
+    if isinstance(coeff_genset2, ZeroGeneratingSet):
+        coeff_genset2 = None
     if not isinstance(v, SignedPermutation):
         v = SignedPermutation(v)
     out: dict[SignedPermutation, object] = {}
     for u, cu in perm_dict.items():
         if not isinstance(u, SignedPermutation):
             u = SignedPermutation(u)
-        for w, c in _classical_product(u, v, coeff_genset).items():
+        for w, c in _classical_product(u, v, coeff_genset, coeff_genset2).items():
             if typ == "B":
                 shift = w.sign_changes - u.sign_changes - v.sign_changes
-                c = c * 2**shift if shift >= 0 else expand(sympify(c) / 2 ** (-shift))
+                c = c * 2**shift if shift >= 0 else sympify(c) / 2 ** (-shift)
             out[w] = out.get(w, S.Zero) + cu * c
-    return {w: c for w, c in ((w, expand(c)) for w, c in out.items()) if c != S.Zero}
+    return {w: c for w, c in out.items() if c != S.Zero}
 
 
 def classical_localization(w: SignedPermutation, v: SignedPermutation, coeff_genset, typ: str = "C") -> object:
@@ -306,7 +312,6 @@ def classical_localization(w: SignedPermutation, v: SignedPermutation, coeff_gen
             continue
         z_list = z_values + [coeff_genset[i] for i in range(len(z_values), len(b) + 1)]
         total += c * q_evaluate(lam, x_values) * schubpoly(b, z_list, _ZERO)
-    total = expand(total)
     if typ == "B":
-        total = expand(total / 2**w.sign_changes)
+        total /= 2**w.sign_changes
     return total
