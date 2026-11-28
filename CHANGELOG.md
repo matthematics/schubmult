@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Type D Schubert polynomials.** `Dx` (single) and `DDx` (double) implement the even orthogonal
+  case, indexed by signed permutations with an even number of negative entries. They support
+  mixed coefficient alphabets, Schur P mixed-basis conversion, and fixed-point localization for
+  double classes. Full polynomial expansion requires optional SageMath; multiplication does not.
 - **Type B and C double Schubert polynomials.** `DCx`/`DBx` (equivariant) and `Cx`/`Bx`
   (Billey--Haiman) are built on `ClassicalSchubertRing`. They implement the Ikeda--Mihalcea--Naruse
   polynomials indexed by the new `SignedPermutation` class. Structure constants are the
@@ -18,7 +22,7 @@
   respects products. The kernel is `schubmult.mult.schubmult_classical_double`,
   with Schur $Q$-function arithmetic in `schubmult.mult.schur_q`. Products were checked against
   GKM localization on $W_3$ (all pairs) and $W_4$ (127 random pairs in type C, 47 in type B, each at
-  all 384 fixed points). Type D is not implemented.
+  all 384 fixed points).
 - **Maximal principal specialization example.** `examples/max_principal_specialization.c` is a
   standalone C/OpenMP program. It computes $u(n)=\max_{w\in S_n}\mathfrak S_w(1^n)$
   ([OEIS A284661](https://oeis.org/A284661)) by exhaustive search and lists all maximizers. It uses

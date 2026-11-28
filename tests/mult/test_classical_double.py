@@ -72,3 +72,26 @@ def test_single_constants_are_the_equivariant_ones_at_zero():
     double = schubmult_classical_double({u: 1}, v, t, "B")
     assert single == {w: c.subs({t[1]: 0, t[2]: 0, t[3]: 0}) for w, c in double.items() if w.inv == u.inv + v.inv}
     assert all(c.is_Integer for c in single.values())
+
+
+def test_type_d4_products_against_billey():
+    # Billey's reduced-subword formula along a reduced word for the longest element of D4.
+    # This oracle uses only signed permutation composition and the D4 simple roots.
+    fork, s1, s2, s3 = reflections = (SP([-2, -1]), SP.simple(1), SP.simple(2), SP.simple(3))
+    pairs = [(fork, s1), (fork * s2, s3 * s2), (s2 * fork, s2 * s1)]
+    products = [schubmult_classical_double({u: 1}, w, t, "D") for u, w in pairs]
+    v = SP([])
+    loc = {v: S.One}
+    for i in (3, 2, 1, 0, 2, 3, 2, 1, 0, 2, 1, 0):
+        root = _t(v(1)) + _t(v(2)) if i == 0 else _t(v(i + 1)) - _t(v(i))
+        for w, c in list(loc.items()):
+            ascent = w(1) + w(2) > 0 if i == 0 else w(i) < w(i + 1)
+            if ascent:
+                ws = w * reflections[i]
+                loc[ws] = loc.get(ws, 0) + c * root
+        v = v * reflections[i]
+        for (u, w), prod in zip(pairs, products):
+            assert expand(sum(c * loc.get(k, 0) for k, c in prod.items()) - loc.get(u, 0) * loc.get(w, 0)) == 0
+        for w in (fork, s1, s2 * fork, SP([-4, -3, -2, -1])):
+            assert expand(classical_localization(w, v, t, "D") - loc.get(w, 0)) == 0
+    assert v == SP([-1, -2, -3, -4])

@@ -1,9 +1,9 @@
-"""Type B/C double Schubert polynomials expanded in Sage's ring of Schur ``Q``-/``P``-functions.
+"""Type B/C/D double Schubert polynomials expanded in Sage's ring of Schur ``Q``-/``P``-functions.
 
 ``ClassicalSchubertElement.expand()`` lands here. An element is ``sum f(t) F_lambda(x) S_b(z)`` (see
-``ClassicalSchubertRing.as_mixed``), with ``F = Q`` in type C and ``F = P`` in type B. The ``F_lambda`` are not
+``ClassicalSchubertRing.as_mixed``), with ``F = Q`` in type C and ``F = P`` in types B/D. The ``F_lambda`` are not
 algebraically independent (``Q_1^2 = 2 Q_2``), so they cannot be polynomial variables. The expansion lands in
-Sage's symmetric functions, which multiply them correctly: the Hall--Littlewood ``Q`` (type C) or ``P`` (type B)
+Sage's symmetric functions, which multiply them correctly: the Hall--Littlewood ``Q`` (type C) or ``P`` (types B/D)
 basis at ``t = -1``, whose elements indexed by strict partitions are the Schur ``Q``-/``P``-functions, with
 coefficients in an ``InfinitePolynomialRing`` over ``QQ`` containing the ring's alphabets and any additional
 coefficient alphabets from mixed products. Unlike the rest of ``schubmult.sage``, variables keep schubmult's
@@ -23,7 +23,7 @@ from ._convert import _SCHUB_NAME, symengine_to_sage
 
 @cache
 def gamma_parent(letters, typ):
-    """Sage's Schur ``Q``-functions (``typ="C"``) or ``P``-functions (``typ="B"``) over ``QQ[letters]``."""
+    """Sage's Schur ``Q``-functions (type C) or ``P``-functions (types B/D) over ``QQ[letters]``."""
     hall_littlewood = SymmetricFunctions(InfinitePolynomialRing(QQ, list(letters))).hall_littlewood(t=-1)
     return hall_littlewood.Q() if typ == "C" else hall_littlewood.P()
 

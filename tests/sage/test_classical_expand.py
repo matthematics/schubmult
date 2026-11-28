@@ -1,10 +1,10 @@
-"""``ClassicalSchubertElement.expand()``: type B/C Schubert polynomials in Sage's Schur Q-/P-functions."""
+"""``ClassicalSchubertElement.expand()``: type B/C/D Schubert polynomials in Sage's Schur Q-/P-functions."""
 
 import pytest
 
 pytest.importorskip("sage.all")
 
-from schubmult import Bx, ClassicalSchubertRing, Cx, DBx, DCx  # noqa: E402
+from schubmult import Bx, ClassicalSchubertRing, Cx, DBx, DCx, DDx, Dx  # noqa: E402
 
 
 def test_low_degree_expansions():
@@ -16,7 +16,7 @@ def test_low_degree_expansions():
     assert str(Bx([-1]).expand()) == "HLP[1]"
 
 
-@pytest.mark.parametrize("X", [Cx, Bx])
+@pytest.mark.parametrize("X", [Cx, Bx, Dx])
 def test_expand_is_multiplicative(X):
     a = X([-1, -3, 4, 2])
     assert (a**2).expand() == a.expand() ** 2
@@ -37,3 +37,12 @@ def test_mixed_coefficients_expand(typ, left, right):
     F = result.parent()
     assert result == F(a.expand()) * F(b.expand())
     assert F((b * a).expand()) == result
+
+
+def test_type_d_mixed_polynomials_in_sage():
+    a, b = DDx([-3, -1, 2]), DDx([2, -3, -1], "z")
+    product = (a * b).expand()
+    P = product.parent()
+    assert P(DDx([-2, -1]).expand()) == P[1]
+    assert product == P(a.expand()) * P(b.expand())
+    assert (b * a).expand() == product

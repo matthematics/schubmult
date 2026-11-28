@@ -274,11 +274,11 @@ class DSchubPoly(PrintingTerm):
 
 
 class ClassicalSchubPoly(PrintingTerm):
-    """Type B/C Schubert term for a signed permutation: ``C<genset>(w)`` or ``DC<genset>(w, <coeff_genset>)`` (``B`` in type B)."""
+    """Single or double Schubert term indexed by a signed permutation (B/C/D)."""
 
     is_Atom = True
 
-    _pretty_chars = MappingProxyType({"B": "𝔅", "C": "ℭ"})
+    _pretty_chars = MappingProxyType({"B": "𝔅", "C": "ℭ", "D": "𝔇"})
 
     def __hash__(self):
         return hash((self._key, self._genset, self._coeff_genset, self._typ, "classical"))

@@ -21,7 +21,9 @@ from itertools import product
 from schubmult.symbolic import S
 
 __all__ = [
+    "p_evaluate",
     "p_monomial_coefficient",
+    "p_product",
     "q_evaluate",
     "q_monomial_coefficient",
     "q_product",
@@ -141,9 +143,14 @@ def q_product(lam: tuple[int, ...], mu: tuple[int, ...]) -> dict[tuple[int, ...]
     return to_q_basis(coefficient, size + sum(mu))
 
 
-def q_evaluate(lam: tuple[int, ...], values: Sequence) -> object:
-    """``Q_lambda(values[0], ..., values[k-1])``, the specialization to finitely many variables."""
+@cache
+def p_product(lam: tuple[int, ...], mu: tuple[int, ...]) -> dict[tuple[int, ...], int]:
+    """Shifted LR coefficients for ``P_lam P_mu``, using ``Q_lam = 2^len(lam) P_lam``."""
+    denominator = 1 << (len(lam) + len(mu))
+    return {nu: (c << len(nu)) // denominator for nu, c in q_product(lam, mu).items()}
 
+
+def _evaluate(lam: tuple[int, ...], values: Sequence, unmarked_diagonal: bool) -> object:
     @cache
     def evaluate(shape, k):
         if not shape:
@@ -153,9 +160,19 @@ def q_evaluate(lam: tuple[int, ...], values: Sequence) -> object:
         total = S.Zero
         for size in range(sum(shape) + 1):
             for nu in _strict_subpartitions(shape, size):
-                fillings = _one_letter_fillings(shape, nu, False)
+                fillings = _one_letter_fillings(shape, nu, unmarked_diagonal)
                 if fillings:
                     total += fillings * values[k - 1] ** (sum(shape) - size) * evaluate(nu, k - 1)
         return total
 
     return evaluate(tuple(lam), len(values))
+
+
+def q_evaluate(lam: tuple[int, ...], values: Sequence) -> object:
+    """``Q_lambda(values[0], ..., values[k-1])``, the specialization to finitely many variables."""
+    return _evaluate(lam, values, False)
+
+
+def p_evaluate(lam: tuple[int, ...], values: Sequence) -> object:
+    """Finite-alphabet specialization of ``P_lambda`` (unmarked diagonal)."""
+    return _evaluate(lam, values, True)

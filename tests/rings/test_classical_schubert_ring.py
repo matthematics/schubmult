@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from schubmult import Bx, ClassicalSchubertRing, Cx, DBx, DCx, SignedPermutation
+from schubmult import Bx, ClassicalSchubertRing, Cx, DBx, DCx, DDx, Dx, SignedPermutation
 from schubmult.symbolic import expand
 from schubmult.symbolic.poly.variables import GeneratingSet
 
@@ -75,3 +75,36 @@ def test_expand_without_sage_points_to_as_mixed(monkeypatch):
 def test_printing():
     assert str(DCx([-2, 1]) + 3 * DCx([1, -2])) == "DCx((-2, 1), y) + 3*DCx((1, -2), y)"
     assert str(Bx([-1])) == "Bx((-1,))"
+
+
+def test_type_d_fork_products_without_sage(monkeypatch):
+    monkeypatch.setitem(sys.modules, "sage", None)
+    fork = DDx([-2, -1])
+    assert str(fork) == "DDx((-2, -1), y)"
+    assert fork.as_mixed() == {((1,), ()): 1}
+    assert Dx([-2, -1]) ** 2 == Dx([-3, -1, 2])
+    assert fork**2 == DDx([-3, -1, 2]) + (y[1] + y[2]) * fork
+    assert fork * DDx([2, 1], z) == DDx([-1, -2]) + (y[1] - z[1]) * fork
+    assert Dx.one * DDx([2, 1]) == Dx([2, 1]) - y[1] * Dx.one
+    with pytest.raises(ImportError, match="as_mixed"):
+        fork.expand()
+    for i in (1, 2, 3):
+        elem = fork * x[i]
+        v = SignedPermutation([-4, 3, 2, -1])
+        assert expand(elem.localize(v) - fork.localize(v) * (y[abs(v(i))] if v(i) > 0 else -y[-v(i)])) == 0
+
+
+def test_type_d_mixed_basis_and_even_indices():
+    # Three nonzero parts need a fourth negative entry, -1, to make the index even.
+    lam = (3, 2, 1)
+    assert Dx.from_mixed({(lam, ()): 1}) == Dx([-4, -3, -2, -1])
+    a = DDx([-2, 4, -1, 3])
+    assert (a.ring.from_mixed(a.as_mixed()) - a).expand(deep=False) == a.ring.zero
+    with pytest.raises(ValueError, match="even"):
+        Dx([-1])
+    with pytest.raises(ValueError, match="even"):
+        DDx(SignedPermutation([-2, 1]))
+    with pytest.raises(ValueError, match="even"):
+        a.localize([-1])
+    with pytest.raises(TypeError, match="Cannot multiply"):
+        a * DCx([-2, -1])
