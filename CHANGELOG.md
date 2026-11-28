@@ -4,11 +4,11 @@
 
 ### Added
 
-- **Type D Schubert polynomials.** `Dx` (single) and `DDx` (double) implement the even orthogonal
+- **Type D Schubert polynomials.** `SDx` (single) and `DSDx` (double) implement the even orthogonal
   case, indexed by signed permutations with an even number of negative entries. They support
   mixed coefficient alphabets, Schur P mixed-basis conversion, and fixed-point localization for
   double classes. Full polynomial expansion requires optional SageMath; multiplication does not.
-- **Type B and C double Schubert polynomials.** `DCx`/`DBx` (equivariant) and `Cx`/`Bx`
+- **Type B and C double Schubert polynomials.** `DSCx`/`DSBx` (equivariant) and `SCx`/`SBx`
   (Billey--Haiman) are built on `ClassicalSchubertRing`. They implement the Ikeda--Mihalcea--Naruse
   polynomials indexed by the new `SignedPermutation` class. Structure constants are the
   torus-equivariant ones for $Sp_{2n}/B$ and $SO_{2n+1}/B$. Elements support multiplication by
