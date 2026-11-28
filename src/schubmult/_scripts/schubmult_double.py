@@ -3,6 +3,7 @@
 Example:
     schubmult_double 3 1 2 - 2 1 3 --display-positive
     schubmult_double --code 2 0 - 1 0 --mixed-var
+    schubmult_double --type C -1 - 2 1 --mixed-var
 """
 
 import sys
@@ -126,6 +127,30 @@ def flip_symbol_signs(val):
     return efficient_subs(val, subs_dict)
 
 
+def _classical_product(args, var2, var3):
+    from schubmult.rings.schubert.classical_schubert_ring import DSBx, DSCx, DSDx
+
+    basis = {"B": DSBx, "C": DSCx, "D": DSDx}[args.schubert_type]
+    product = basis(args.perms[0], var2)
+    for perm in args.perms[1:]:
+        product *= basis(perm, var3)
+    if args.mult:
+        product *= sympify(args.mulstring)
+    return product.expand(deep=False) if args.expa else product
+
+
+def _display_product(coeff_dict, formatter, typ="A"):
+    width = max((len(str(w)) for w in coeff_dict), default=0) if formatter else 0
+    result = {}
+    for w in sorted(coeff_dict, key=lambda w: (w.inv - w.sign_changes if typ == "D" else w.inv, *w)):
+        val = coeff_dict[w]
+        if val != 0:
+            result[w] = val
+            if formatter:
+                _display(f"{str(w):>{width}}  {formatter(val)}")
+    return result
+
+
 def _display_full(
     coeff_dict,
     args,
@@ -210,35 +235,18 @@ def _display_full(
                         _display(
                             f"{str(Permutation(firstperm))}{' ':>{width2}}{str(Permutation(secondperm))}  {formatter(val)}",
                         )
-    else:
-        width = max([len(str(perm)) for perm in coeff_dict.keys()])
-
-        coeff_perms = list(coeff_dict.keys())
-        coeff_perms.sort(key=lambda x: (x.inv, *x))
-
-        for perm in coeff_perms:
-            val = coeff_dict[perm]
-            # if val != 0:
-            if val != 0:
-                raw_result_dict[perm] = val
-                if formatter:
-                    _display(f"{str(perm)!s:>{width}}  {formatter(val)}")
-    return raw_result_dict
+        return raw_result_dict
+    return _display_product(coeff_dict, formatter)
 
 
 def main(argv=None):
     """Entry point for the ``schubmult_double`` console script.
 
-    Parses permutations (or, with ``--code``, Lehmer codes) from ``argv``, multiplies
-    their double Schubert polynomials via `schubmult.mult.double.schubmult_double`, and
-    prints the resulting coefficient dictionary ``{Permutation: coefficient}`` in the
-    ``y``/``z`` coefficient variables. By default the two coefficient variable sets are
-    the same (``y``); pass ``--mixed-var`` to use distinct ``y``/``z`` sets. With
-    ``--display-positive``, coefficients are rewritten as positive combinations of
-    ``y_i - z_j`` (or verified positive in the single-variable case) via an integer
-    program (`schubmult.mult.positivity.posify`). Returns the raw result dict when the
-    caller passes a ``None`` formatter (e.g. from tests); otherwise prints and returns
-    ``None``.
+    Type A (default) accepts permutations or ``--code``; types B/C/D accept signed
+    permutations. All factors use coefficient variables ``y`` unless ``--mixed-var``
+    selects ``z`` for every factor after the first. The output basis always uses ``y``.
+    Only type A supports ``--display-positive``. In raw display mode return the
+    coefficient dict; otherwise print the formatted result unless ``--no-print``.
     """
     if argv is None:
         argv = sys.argv
@@ -273,6 +281,13 @@ def main(argv=None):
         # logger.log(logging.DEBUG, f"main boing 1 {var2=}{var3=}{same=}")
         if same:
             var3 = var2
+        if args.schubert_type != "A":
+            product = _classical_product(args, var2, var3)
+            if pr or formatter is None:
+                result = _display_product(product, formatter, args.schubert_type)
+                if formatter is None:
+                    return result
+            return 0
         # logger.log(logging.DEBUG, f"main boing 2 {var2=}{var3=}{same=}")
         posified = False
         if coprod:

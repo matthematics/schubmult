@@ -280,24 +280,39 @@ def mixed_to_classical(f: Mapping, coeff_genset=None, typ: str = "C") -> dict[Si
 
 
 @cache
-def _single_product(u: SignedPermutation, v: SignedPermutation, type_d: bool) -> dict[SignedPermutation, int]:
+def _single_product(u: SignedPermutation, v: SignedPermutation, typ: str) -> dict[SignedPermutation, int]:
     if u.inv < v.inv:
-        return _single_product(v, u, type_d)
+        return _single_product(v, u, typ)
+    if typ == "B":
+        # B_w = 2^{-s(w)} C_w. Type A prefixes preserve sign count, so normalize
+        # the integer structure constants here, before either coefficient alphabet enters.
+        input_signs = u.sign_changes + v.sign_changes
+        result = {}
+        for w, c in _single_product(u, v, "C").items():
+            shift = w.sign_changes - input_signs
+            if shift >= 0:
+                result[w] = c << shift
+            else:
+                result[w], remainder = divmod(c, 1 << -shift)
+                if remainder:
+                    raise ArithmeticError(f"nonintegral type B structure constant for {u} * {v} at {w}")
+        return result
+    type_d = typ == "D"
     return _peel_single(_mixed_product(_single_mixed(u, type_d), _single_mixed(v, type_d), type_d), type_d)
 
 
 @cache
-def _classical_product(u: SignedPermutation, v: SignedPermutation, coeff_genset, coeff_genset2, type_d: bool) -> dict[SignedPermutation, object]:
+def _classical_product(u: SignedPermutation, v: SignedPermutation, coeff_genset, coeff_genset2, typ: str) -> dict[SignedPermutation, object]:
     if coeff_genset is None and coeff_genset2 is None:
-        return _single_product(u, v, type_d)
+        return _single_product(u, v, typ)
     if coeff_genset == coeff_genset2 and u.inv < v.inv:
-        return _classical_product(v, u, coeff_genset, coeff_genset2, type_d)
+        return _classical_product(v, u, coeff_genset, coeff_genset2, typ)
     # Multiply in the single basis, where the structure constants are integers, then return to the double basis.
     terms: dict[SignedPermutation, list] = {}
     for u1, p in _double_in_single(u, coeff_genset):
         for v1, q in _double_in_single(v, coeff_genset2):
             pq = p * q
-            for w, k in _single_product(u1, v1, type_d).items():
+            for w, k in _single_product(u1, v1, typ).items():
                 terms.setdefault(w, []).append(k * pq)
     single = {w: Add(*ts) for w, ts in terms.items()}
     return _single_to_double(single, coeff_genset) if coeff_genset is not None else single
@@ -323,10 +338,7 @@ def schubmult_classical_double(perm_dict: Mapping, v: SignedPermutation, coeff_g
     out: dict[SignedPermutation, object] = {}
     for u, cu in perm_dict.items():
         u = _index(u, typ)
-        for w, c in _classical_product(u, v, coeff_genset, coeff_genset2, typ == "D").items():
-            if typ == "B":
-                shift = w.sign_changes - u.sign_changes - v.sign_changes
-                c = c * 2**shift if shift >= 0 else sympify(c) / 2 ** (-shift)
+        for w, c in _classical_product(u, v, coeff_genset, coeff_genset2, typ).items():
             out[w] = out.get(w, S.Zero) + cu * c
     return {w: c for w, c in out.items() if c != S.Zero}
 

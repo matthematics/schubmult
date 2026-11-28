@@ -74,6 +74,14 @@ def test_single_constants_are_the_equivariant_ones_at_zero():
     assert all(c.is_Integer for c in single.values())
 
 
+def test_type_b_mixed_product_has_integral_coefficients_without_expanding():
+    z = GeneratingSet("z")
+    u, v, w = SP([-1]), SP([-1, 3, 2]), SP([-2, 1])
+    factor = (t[3] - z[3]) ** 2
+    product = schubmult_classical_double({u: factor}, v, t, "B", coeff_genset2=z)
+    assert product[w] == factor * (t[1] + t[2] - (z[1] + z[2]))
+
+
 def test_type_d4_products_against_billey():
     # Billey's reduced-subword formula along a reduced word for the longest element of D4.
     # This oracle uses only signed permutation composition and the D4 simple roots.
