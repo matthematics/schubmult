@@ -11,12 +11,19 @@ in various settings:
 - grothmult_double: Double Grothendieck multiplication
 - grothmult_q_double: Quantum double Grothendieck multiplication
 - grothmult_q: Quantum (single) Grothendieck multiplication
+- schubmult_classical_double: Type B/C (double) Schubert multiplication via Ikeda–Mihalcea–Naruse polynomials
 
 Also includes positivity utilities (posify, compute_positive_rep, groth_posify, groth_posify_many) for root-based and FGL representations.
 Exports resolve lazily (PEP 562) so that importing one kernel does not load all the others.
 """
 
 _exports = {
+    "classical_localization": ("classical_double", "classical_localization"),
+    "classical_mixed_expansion": ("classical_double", "classical_mixed_expansion"),
+    "mixed_to_classical": ("classical_double", "mixed_to_classical"),
+    "schubmult_classical_double": ("classical_double", "schubmult_classical_double"),
+    "stanley_q_expansion": ("classical_double", "stanley_q_expansion"),
+    "q_product": ("schur_q", "q_product"),
     "mult_poly_double": ("double", "mult_poly_double"),
     "schubmult_double": ("double", "schubmult_double"),
     "grothmult_py": ("groth", "grothmult_py"),
@@ -91,6 +98,8 @@ def __dir__():
 
 
 __all__ = [
+    "classical_localization",
+    "classical_mixed_expansion",
     "compute_positive_rep",
     "elem_sym_perms_groth",
     "epsilon_chain",
@@ -111,6 +120,7 @@ __all__ = [
     "grothmult_q_double_top",
     "grothmult_q_pieri",
     "lm_quantize",
+    "mixed_to_classical",
     "monk_chain",
     "mult_poly_double",
     "mult_poly_groth",
@@ -119,9 +129,11 @@ __all__ = [
     "one_plus_beta_x_groth",
     "pipe_dream_count",
     "posify",
+    "q_product",
     "qgroth_poly",
     "quantum_elem_sym",
     "quantum_pieri_chains",
+    "schubmult_classical_double",
     "schubmult_double",
     "schubmult_py",
     "schubmult_py_hybrid",
@@ -131,5 +143,6 @@ __all__ = [
     "separated_descents_coeffs",
     "separated_descents_grothmult_double",
     "single_variable_groth",
+    "stanley_q_expansion",
     "transition_monomials",
 ]

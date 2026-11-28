@@ -39,6 +39,9 @@ if TYPE_CHECKING:
     from schubmult.combinatorics.set_valued_tableau import (
         SetValuedTableau,
     )
+    from schubmult.combinatorics.signed_permutation import (
+        SignedPermutation,
+    )
     from schubmult.combinatorics.wc_graph import (
         WCGraph,
     )
@@ -127,6 +130,14 @@ if TYPE_CHECKING:
         QSym,
         QSymElement,
     )
+    from schubmult.rings.schubert.classical_schubert_ring import (
+        Bx,
+        ClassicalSchubertElement,
+        ClassicalSchubertRing,
+        Cx,
+        DBx,
+        DCx,
+    )
     from schubmult.rings.schubert.double_grothendieck_ring import (
         DGx,
         DoubleGrothendieckElement,
@@ -185,6 +196,7 @@ _lazy_exports = {
     # Core Schubert structures
     "Permutation": "schubmult.combinatorics.permutation",
     "uncode": "schubmult.combinatorics.permutation",
+    "SignedPermutation": "schubmult.combinatorics.signed_permutation",
     "RCGraph": "schubmult.combinatorics.rc_graph",
     "WCGraph": "schubmult.combinatorics.wc_graph",
     "AntiRCGraph": "schubmult.combinatorics.anti_rc_graph",
@@ -220,6 +232,12 @@ _lazy_exports = {
     "DoubleSchubertRing": "schubmult.rings.schubert.schubert_ring",
     "SingleSchubertRing": "schubmult.rings.schubert.schubert_ring",
     "DoubleSchubertElement": "schubmult.rings.schubert.schubert_ring",
+    "Bx": "schubmult.rings.schubert.classical_schubert_ring",
+    "Cx": "schubmult.rings.schubert.classical_schubert_ring",
+    "DBx": "schubmult.rings.schubert.classical_schubert_ring",
+    "DCx": "schubmult.rings.schubert.classical_schubert_ring",
+    "ClassicalSchubertRing": "schubmult.rings.schubert.classical_schubert_ring",
+    "ClassicalSchubertElement": "schubmult.rings.schubert.classical_schubert_ring",
     "QSym": "schubmult.rings.quasisymmetric_functions",
     "QSymElement": "schubmult.rings.quasisymmetric_functions",
     "RCGraphRing": "schubmult.rings.combinatorial.rc_graph_ring",
