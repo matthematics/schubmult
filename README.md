@@ -91,6 +91,39 @@ polynomial expansion; `QDGx(w, "0")` uses the zero coefficient alphabet. The rin
 conversion and coproducts are not implemented. Products retain permutations outside any chosen
 finite symmetric group; a finite-flag comparison must handle those separately.
 
+### Types B and C
+
+`DCx` and `DBx` are the type C and type B double Schubert polynomials of Ikeda--Mihalcea--Naruse
+([arXiv:0810.1348](https://arxiv.org/abs/0810.1348)). They are indexed by `SignedPermutation`s in
+one-line notation. Their structure constants are the torus-equivariant Schubert structure
+constants of Sp(2n)/B and SO(2n+1)/B. `Cx` and `Bx` are the non-equivariant (Billey--Haiman)
+versions.
+
+```python
+from schubmult import DCx, DBx, Cx, Bx
+from schubmult.abc import x
+
+DCx([-1]) * DCx([2, 1])          # DCx((-2, 1), y) + DCx((2, -1), y)
+DBx([-1]) * DBx([-1])            # y_1*DBx((-1,), y) + DBx((-2, 1), y)
+Cx([-1]) ** 2, Bx([-1]) ** 2     # 2*Cx((-2, 1)), Bx((-2, 1))
+DCx([2, -1]) * x[1]              # multiply by the z-variables x_i
+DCx([-2, 1]).as_mixed()          # {((2,), ()): 1, ((1,), ()): -y_1}, i.e. Q_2(x) - y_1 Q_1(x)
+DCx([-2, 1]).localize([-2, -1])  # 2*y_2*y_1 + 2*y_2**2, restriction to a torus-fixed point
+DCx([2, 1]).expand()             # (x_1-y_1)*HLQ[] + HLQ[1]   (requires SageMath)
+```
+
+The polynomials live in Z[y] ⊗ Γ ⊗ Z[x], where Γ is spanned by Schur Q-functions in an auxiliary
+alphabet (Schur P-functions in type B). Products are computed in the basis Q_λ(·) S_b(x) from IMN's
+explicit formula, by combining shifted Littlewood--Richardson products, type A products, and
+triangularity. As in type A, products may include signed permutations outside W_n; drop these to
+compute in Sp(2n)/B or SO(2n+1)/B. Type D is not implemented.
+
+`as_mixed()` gives the expansion as a dict and needs nothing beyond schubmult. `.expand()` needs
+SageMath and raises `ImportError` without it. It returns an element of Sage's Schur Q-functions
+(type C) or P-functions (type B), i.e. the Hall--Littlewood Q/P basis at t = -1 (printed `HLQ`/`HLP`),
+with coefficients in QQ[x, y]. Indices are not shifted: schubmult's x_1 is Sage's x_1. Because Sage
+multiplies the Q_λ, `.expand()` respects products: `(Cx(w)**2).expand() == Cx(w).expand()**2`.
+
 ### Paper examples: equivariant quantum K-theory
 
 [examples/duan_khlaif_zou_qk.py](examples/duan_khlaif_zou_qk.py) computes all 156 distinct
@@ -114,6 +147,26 @@ Kato projection, with consecutive quantum-parameter indices. TeX output is a sta
 document using `\widetilde{\mathfrak{G}}_w(x;y)`. Add `--non-equivariant` to specialize the
 selected products at `y_i=1`. The underlying equivariant quantum K-Pieri multiplication
 rule remains conjectural.
+
+### Example: maximal principal specialization
+
+[examples/max_principal_specialization.c](examples/max_principal_specialization.c) is a
+standalone C/OpenMP program, independent of the Python package. It computes
+u(n) = max over w in S_n of S_w(1,...,1) ([OEIS A284661](https://oeis.org/A284661)) by
+exhaustive search and lists every maximizer, labeling layered permutations by their block sizes.
+
+```bash
+mkdir -p build
+gcc -O3 -march=native -fopenmp -o build/max_principal_specialization examples/max_principal_specialization.c
+build/max_principal_specialization 13
+build/max_principal_specialization 6 --all
+```
+
+Splitting off the first row of a reduced pipe dream writes S_w(1^n) as a sum of values for
+S_(n-1). The program stores these values for smaller symmetric groups and streams S_n. It skips w
+when w^-1 is lexicographically smaller, and it skips w when a child-count bound falls below the
+current best, so n = 13 needs about 4 GB. `--mem-gb` caps table memory, `--all` prints every value
+for n <= 10, and `OMP_NUM_THREADS` sets the thread count.
 
 ### Generating sets
 
@@ -170,6 +223,7 @@ For `--display-positive`, the positive expression is constructed with symbolic b
 The `schubmult.combinatorics` package provides the objects that index Schubert calculus, with conversions between them:
 
 - **`Permutation`** -- one-line notation, Lehmer codes (`uncode`), reduced words, Bruhat order, descents, dominant/Grassmannian tests.
+- **`SignedPermutation`** -- signed permutations (the type B/C Weyl group), subclassing `Permutation`: type B length, descents including s_0, reduced words, Bruhat order, and the Grassmannian decomposition w = w_λ b.
 - **`RCGraph`** -- reduced compatible sequences / pipe dreams, with enumeration (`RCGraph.all_rc_graphs(w, n)`), Kashiwara crystal operators (`raising_operator(i)`, `lowering_operator(i)`), Edelman-Greene insertion, and the crystal products used in the transition formulas.
 - **`BPD`** -- bumpless pipe dreams with droop moves, the Gao-Huang bijection to RC graphs (`BPD.from_rc_graph`, `.to_rc_graph()`), and marked/unreduced variants for Grothendieck polynomials.
 - **`WCGraph`**, **`PipeDream`** -- K-theoretic pipe dream models.

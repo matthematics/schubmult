@@ -13,6 +13,7 @@ one through ``_sympy_``, which returns a copy whose class also derives from SymP
 
 import types
 from functools import cache
+from types import MappingProxyType
 
 import schubmult.symbolic as ssymb
 from schubmult.combinatorics.permutation import Permutation
@@ -270,6 +271,49 @@ class DSchubPoly(PrintingTerm):
     @cache
     def __xnew_cached__(_class, k, genset, coeff_genset, prefix):
         return DSchubPoly.__xnew__(_class, k, genset, coeff_genset, prefix)
+
+
+class ClassicalSchubPoly(PrintingTerm):
+    """Type B/C Schubert term for a signed permutation: ``C<genset>(w)`` or ``DC<genset>(w, <coeff_genset>)`` (``B`` in type B)."""
+
+    is_Atom = True
+
+    _pretty_chars = MappingProxyType({"B": "𝔅", "C": "ℭ"})
+
+    def __hash__(self):
+        return hash((self._key, self._genset, self._coeff_genset, self._typ, "classical"))
+
+    def __new__(cls, k, genset, coeff_genset, typ):
+        return ClassicalSchubPoly.__xnew_cached__(cls, k, genset, coeff_genset, typ)
+
+    @staticmethod
+    def __xnew__(_class, k, genset, coeff_genset, typ):
+        obj = PrintingTerm.__new__(_class, k, genset, coeff_genset)
+        obj._typ = typ
+        return obj
+
+    def _sympystr(self, printer):
+        key = printer.doprint(self._key)
+        if self._coeff_genset is None:
+            return f"{self._typ}{self._genset}({key})"
+        return f"D{self._typ}{self._genset}({key}, {self._coeff_genset})"
+
+    def _alphabet(self):
+        return ssymb.Symbol(self._genset if self._coeff_genset is None else f"{self._genset}; {self._coeff_genset}")
+
+    def _pretty(self, printer):
+        return printer._print_Function(ssymb.Function(f"{self._pretty_chars[self._typ]}_{self._key}")(self._alphabet()))
+
+    def _latex(self, printer):
+        return printer._print_Function(ssymb.Function(f"\\mathfrak{{{self._typ}}}_{{{printer._print(self._key)}}}")(self._alphabet()))
+
+    def __reduce__(self):
+        return (self.__class__, (self._key, self._genset, self._coeff_genset, self._typ))
+
+    @staticmethod
+    @cache
+    def __xnew_cached__(_class, k, genset, coeff_genset, typ):
+        return ClassicalSchubPoly.__xnew__(_class, k, genset, coeff_genset, typ)
 
 
 class SepDescSchubPoly(PrintingTerm):

@@ -1,0 +1,213 @@
+"""Double Schubert polynomials of types B and C (Ikeda–Mihalcea–Naruse): the ``DBx``/``DCx`` interface.
+
+`ClassicalSchubertRing` has basis ``C_w(z, t; x)`` (type C) or ``B_w = 2^{-s(w)} C_w`` (type B), indexed by
+signed permutations ``w``. Here ``z`` is ``genset`` (``x`` by default), ``t`` is ``coeff_genset`` (``y`` by
+default, or zero for the single Billey–Haiman polynomials), and ``x`` is the alphabet of the Schur ``Q``- and
+``P``-functions. The structure constants are those of torus-equivariant cohomology of the type C (resp. B)
+complete flag varieties; see `schubmult.mult.classical_double` for the algorithm.
+"""
+
+import importlib.util
+from functools import cache
+
+from schubmult.combinatorics.permutation import Permutation
+from schubmult.combinatorics.signed_permutation import SignedPermutation
+from schubmult.mult import classical_double as kernel
+from schubmult.symbolic import Add, Mul, Pow, S, expand, sympify
+from schubmult.symbolic.poly.variables import GeneratingSet, GeneratingSet_base, poly_genset
+
+from ..base_ring import BaseRing, BaseRingElement
+from ..printing import ClassicalSchubPoly
+from .base_schubert_ring import BaseSchubertElement, BaseSchubertRing
+
+__all__ = ["Bx", "ClassicalSchubertElement", "ClassicalSchubertRing", "Cx", "DBx", "DCx"]
+
+
+class ClassicalSchubertElement(BaseSchubertElement):
+    """A linear combination of type B/C double Schubert polynomials, stored as ``{SignedPermutation: coeff}``."""
+
+    def as_mixed(self):
+        """``{(lambda, b): f}`` with ``self = sum f(t) F_lambda(x) S_b(z)``, ``F = Q`` in type C and ``P`` in type B."""
+        return self.ring.as_mixed(self)
+
+    def localize(self, v):
+        """The restriction to the torus-fixed point indexed by the signed permutation ``v``."""
+        return self.ring.localize(self, v)
+
+    def as_polynomial(self):
+        """The explicit polynomial, as an element of Sage's Schur ``Q``-functions (type C) or ``P``-functions
+        (type B), i.e. the Hall--Littlewood ``Q``/``P`` basis at ``t = -1``, with coefficients in
+        ``QQ[genset, coeff_genset]``. Requires SageMath, which multiplies the ``Q_lambda`` correctly
+        (``Q_1^2 = 2 Q_2``); without it `as_mixed` gives the same data as a dict.
+        """
+        return self.ring.to_sage(self)
+
+    def expand(self, deep=True, *args, **kwargs):  # noqa: ARG002
+        """With ``deep=True`` (default) the explicit polynomial `as_polynomial` (requires SageMath); with
+        ``deep=False`` only expand each coefficient, keeping the Schubert basis.
+        """
+        if not deep:
+            return super().expand(False, **kwargs)
+        return self.as_polynomial()
+
+
+class ClassicalSchubertRing(BaseSchubertRing):
+    """The ring of type ``typ`` (``"B"`` or ``"C"``) double Schubert polynomials in ``genset`` and ``coeff_genset``.
+
+    Call the ring with a signed permutation (a `SignedPermutation` or its one-line notation, e.g. ``[-2, 1]``) or
+    with a polynomial in ``genset`` to construct an element. ``coeff_genset=None`` gives the single
+    (Billey–Haiman) polynomials, with integer structure constants.
+    """
+
+    def __init__(self, genset, coeff_genset=None, typ="C", domain=None):
+        if isinstance(genset, str):
+            genset = GeneratingSet(genset)
+        if coeff_genset is None:
+            coeff_genset = poly_genset(0)
+        elif isinstance(coeff_genset, str):
+            coeff_genset = GeneratingSet(coeff_genset)
+        super().__init__(genset, coeff_genset, domain)
+        self.typ = kernel._check_type(typ)
+        self.zero_monom = SignedPermutation([])
+        self.dtype = type("ClassicalSchubertElement", (ClassicalSchubertElement,), {"ring": self})
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.typ == other.typ and self.genset == other.genset and self.coeff_genset == other.coeff_genset
+
+    def __hash__(self):
+        return hash((self.genset, self.coeff_genset, self.typ, "ClassicalSchubert"))
+
+    def __str__(self):
+        if self.coeff_genset.label is None:
+            return f"Type {self.typ} Schubert polynomial ring in {self.genset.label}"
+        return f"Type {self.typ} double Schubert polynomial ring in {self.genset.label} and {self.coeff_genset.label}"
+
+    @property
+    def _kernel_genset(self):
+        return None if self.coeff_genset.label is None else self.coeff_genset
+
+    def printing_term(self, k):
+        """The ``ClassicalSchubPoly`` display symbol for basis element ``k``."""
+        return ClassicalSchubPoly(k, self.genset.label, self.coeff_genset.label, self.typ)
+
+    def new(self, x):
+        """Build an element from a signed permutation (or its one-line notation), a `Permutation` (embedded via
+        ``S_infinity`` in ``W_infinity``), an element of this ring, or a polynomial expression in ``genset``.
+        """
+        if isinstance(x, SignedPermutation):
+            return self.from_dict({x: S.One})
+        if isinstance(x, Permutation):
+            return self.from_dict({SignedPermutation.from_permutation(x): S.One})
+        if isinstance(x, list | tuple):
+            return self.from_dict({SignedPermutation(x): S.One})
+        if isinstance(x, BaseRingElement):
+            if x.ring == self:
+                return x
+            raise ValueError(f"Cannot convert an element of {x.ring} to {self}")
+        return self.from_expr(x)
+
+    def mul(self, elem, other):
+        """Product of two elements of this ring via `schubmult_classical_double`; scalars and expressions go through `BaseRing.mul`."""
+        if not isinstance(other, BaseRingElement):
+            return BaseRing.mul(self, elem, other)
+        if other.ring != self:
+            raise TypeError(f"Cannot multiply elements of {self} and {other.ring}")
+        result = {}
+        for v, cv in other.items():
+            for w, c in kernel.schubmult_classical_double(elem, v, self._kernel_genset, self.typ).items():
+                result[w] = result.get(w, S.Zero) + cv * c
+        return self.from_dict({w: expand(c) for w, c in result.items()})
+
+    @cache
+    def _z(self, i):
+        # z_i = X_{s_i} - X_{s_{i-1}} + t_i, from C_{s_i} = Q_1(x) + sum_{j <= i} (z_j - t_j) and C_{s_0} = Q_1(x)
+        lower = 2 * S.One if self.typ == "B" and i == 1 else S.One
+        return self.from_dict({SignedPermutation.simple(i): S.One, SignedPermutation.simple(i - 1): -lower, self.zero_monom: self.coeff_genset[i]})
+
+    def mul_expr(self, elem, x):
+        """Multiply ``elem`` by a polynomial ``x`` in ``genset`` (the ``z`` variables) with coefficients in ``coeff_genset``."""
+        x = sympify(x)
+        index = self.genset.index(x)
+        if index > 0:
+            return self.mul(elem, self._z(index))
+        if isinstance(x, Add):
+            result = self.zero
+            for arg in x.args:
+                result += self.mul_expr(elem, arg)
+            return result
+        if isinstance(x, Mul):
+            for arg in x.args:
+                elem = self.mul_expr(elem, arg)
+            return elem
+        if isinstance(x, Pow) and x.args[1].is_Integer and x.args[1] >= 0:
+            for _ in range(int(x.args[1])):
+                elem = self.mul_expr(elem, x.args[0])
+            return elem
+        return self.from_dict({k: v * self.domain_new(x) for k, v in elem.items()})
+
+    def _scale(self, lam, w):
+        # B_w = 2^{-s(w)} C_w and Q_lambda = 2^{len(lambda)} P_lambda
+        return S.One if self.typ == "C" else sympify(2) ** (len(lam) - w.sign_changes)
+
+    def as_mixed(self, elem):
+        """``{(lambda, b): f}`` with ``elem = sum f(t) F_lambda(x) S_b(z)``, ``F = Q`` in type C and ``P`` in type B."""
+        result = {}
+        for w, c in elem.items():
+            for (lam, b), d in kernel.classical_mixed_expansion(w, self._kernel_genset).items():
+                result[(lam, b)] = result.get((lam, b), S.Zero) + c * d * self._scale(lam, w)
+        return {k: v for k, v in ((k, expand(v)) for k, v in result.items()) if v != S.Zero}
+
+    def from_mixed(self, mixed):
+        """The element ``sum f(t) F_lambda(x) S_b(z)`` for ``mixed = {(lambda, b): f}`` (inverse of `as_mixed`)."""
+        if self.typ == "B":
+            mixed = {(lam, b): sympify(f) / 2 ** len(lam) for (lam, b), f in mixed.items()}
+        coeffs = kernel.mixed_to_classical({(tuple(lam), Permutation(b)): f for (lam, b), f in mixed.items()}, self._kernel_genset)
+        return self.from_dict({w: expand(c / self._scale((), w)) for w, c in coeffs.items()})
+
+    def localize(self, elem, v):
+        """The torus-fixed-point restriction ``Phi_v(elem)``, a polynomial in ``coeff_genset`` (IMN §6)."""
+        if self._kernel_genset is None:
+            raise ValueError("localization needs equivariant parameters; use a ring with a coeff_genset")
+        if not isinstance(v, SignedPermutation):
+            v = SignedPermutation(v)
+        return expand(Add(*[c * kernel.classical_localization(w, v, self.coeff_genset, self.typ) for w, c in elem.items()]))
+
+    def to_sage(self, elem):
+        """``elem`` as an element of Sage's Schur ``Q``-/``P``-functions over ``QQ[genset, coeff_genset]``
+        (see `ClassicalSchubertElement.as_polynomial`). Raises ``ImportError`` without SageMath.
+        """
+        if importlib.util.find_spec("sage") is None:
+            raise ImportError(
+                "expanding type B/C Schubert polynomials needs SageMath, whose Schur Q-/P-functions multiply correctly (Q_1^2 = 2 Q_2); as_mixed() gives the expansion as a dict without it",
+            )
+        from schubmult.sage._classical import classical_to_sage
+
+        return classical_to_sage(elem)
+
+    @cache
+    def cached_schubpoly(self, k):
+        """``X_k`` expanded as an element of Sage's Schur ``Q``-/``P``-functions (requires SageMath)."""
+        return self.to_sage(self.from_dict({k: S.One}))
+
+
+Cx = ClassicalSchubertRing(GeneratingSet("x"), None, "C")
+Bx = ClassicalSchubertRing(GeneratingSet("x"), None, "B")
+
+
+@cache
+def _double_ring(typ, genset):
+    return ClassicalSchubertRing(GeneratingSet("x"), genset, typ)
+
+
+def DCx(w, genset=GeneratingSet("y")):
+    """The type C double Schubert polynomial ``C_w(x, genset)``; ``DCx([-2, 1])`` is ``C_{(-2, 1)}(x; y)``."""
+    if not isinstance(genset, GeneratingSet_base):
+        genset = GeneratingSet(str(genset))
+    return _double_ring("C", genset)(w)
+
+
+def DBx(w, genset=GeneratingSet("y")):
+    """The type B double Schubert polynomial ``B_w(x, genset) = 2^{-s(w)} C_w``, ``s(w)`` the number of negative entries."""
+    if not isinstance(genset, GeneratingSet_base):
+        genset = GeneratingSet(str(genset))
+    return _double_ring("B", genset)(w)

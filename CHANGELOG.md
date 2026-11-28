@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Type B and C double Schubert polynomials.** `DCx`/`DBx` (equivariant) and `Cx`/`Bx`
+  (Billey--Haiman) are built on `ClassicalSchubertRing`. They implement the Ikeda--Mihalcea--Naruse
+  polynomials indexed by the new `SignedPermutation` class. Structure constants are the
+  torus-equivariant ones for $Sp_{2n}/B$ and $SO_{2n+1}/B$. Elements support multiplication by
+  the $x$ variables, expansion in the mixed basis $Q_\lambda\,\mathfrak S_b(x)$ (`as_mixed`) and
+  torus-fixed-point localization (`localize`). `.expand()` requires SageMath. It returns an element
+  of Sage's Schur $Q$-/$P$-functions (Hall--Littlewood at $t=-1$) over $\mathbb Q[x,y]$, so expansion
+  respects products. The kernel is `schubmult.mult.schubmult_classical_double`,
+  with Schur $Q$-function arithmetic in `schubmult.mult.schur_q`. Products were checked against
+  GKM localization on $W_3$ (all pairs) and $W_4$ (127 random pairs in type C, 47 in type B, each at
+  all 384 fixed points). Type D is not implemented.
+- **Maximal principal specialization example.** `examples/max_principal_specialization.c` is a
+  standalone C/OpenMP program. It computes $u(n)=\max_{w\in S_n}\mathfrak S_w(1^n)$
+  ([OEIS A284661](https://oeis.org/A284661)) by exhaustive search and lists all maximizers. It uses
+  the first-row pipe dream recursion on Lehmer codes, and pruning makes $n=13$ take about 4 GB.
+
 ## 5.4.1
 
 Hotfix release: parabolic quantum products from `schubmult_q` and `schubmult_q_double`, and
