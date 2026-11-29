@@ -273,6 +273,81 @@ def _solve_milp(svecs, target, msg=False, tmpdir=None, stop=None):
     return values
 
 
+def _column_bounds(svecs, cols, resid):
+    """Upper bounds on the active columns of ``sum_j a_j * svecs[j] == resid`` implied by one-signed rows.
+
+    A row whose active coefficients all share a sign bounds each of its columns by ``resid // coefficient``, and forces
+    them to zero when the residual has the other sign.  Columns in no such row are absent from the result.
+    """
+    rows = {}
+    for j in cols:
+        for k, c in svecs[j].items():
+            rows.setdefault(k, []).append((j, c))
+    bounds = {}
+    for k, entries in rows.items():
+        if not (all(c > 0 for _, c in entries) or all(c < 0 for _, c in entries)):
+            continue
+        t = resid.get(k, 0)
+        for j, c in entries:
+            b = t // c if t * c > 0 else 0
+            bounds[j] = min(bounds.get(j, b), b)
+    return bounds
+
+
+def _solve_milp_min_groups(svecs, target, groups, msg=False, tmpdir=None, stop=None):
+    """Like `_solve_milp`, but minimize the number of distinct ``groups[j]`` among the columns used.
+
+    Ties are broken by the total multiplicity.  The indicator constraints ``a_j <= U_j * g`` use the exact bounds of
+    `_column_bounds`, so every column must lie in a one-signed row.  If some column is unbounded, or the solver does not
+    prove optimality, this falls back to the feasibility solve of `_solve_milp`; ``None`` thus always means infeasible.
+    """
+    import pulp as pu
+
+    pre = _presolve(svecs, target, stop)
+    if pre is None:
+        return None
+    fixed, active, resid = pre
+    values = [0] * len(svecs)
+    for j, x in fixed.items():
+        values[j] = x
+    if not active:
+        return values
+
+    bounds = _column_bounds(svecs, active, resid)
+    if any(j not in bounds for j in active):
+        return _solve_milp(svecs, target, msg=msg, tmpdir=tmpdir, stop=stop)
+    cols = sorted(j for j in active if bounds[j] > 0)
+    fixed_groups = {groups[j] for j, x in fixed.items() if x > 0}
+    lp_prob = pu.LpProblem("Problem", pu.LpMinimize)
+    coeffs = {j: lp_prob.add_variable(f"a{j}", lowBound=0, upBound=bounds[j], cat="Integer") for j in cols}
+    active_groups = sorted({groups[j] for j in cols} - fixed_groups)
+    group_vars = {group: lp_prob.add_variable(f"g{i}", cat="Binary") for i, group in enumerate(active_groups)}
+    # exact lexicographic objective: one group outweighs any possible total multiplicity
+    weight = 1 + sum(bounds[j] for j in cols)
+    lp_prob += weight * pu.lpSum(group_vars.values()) + pu.lpSum(coeffs.values())
+
+    eqs = {}
+    for j in cols:
+        _raise_if_cancelled(stop)
+        for k, c in svecs[j].items():
+            eqs.setdefault(k, {})[coeffs[j]] = c
+        if groups[j] in group_vars:
+            lp_prob += coeffs[j] <= bounds[j] * group_vars[groups[j]]
+    if any(resid[k] for k in resid.keys() - eqs.keys()):
+        return None
+    for k, terms in eqs.items():
+        _raise_if_cancelled(stop)
+        lp_prob += pu.lpSum(c * v for v, c in terms.items()) == resid.get(k, 0)
+    _raise_if_cancelled(stop)
+    status = lp_prob.solve(_solver(msg, tmpdir))
+    if not _is_optimal(status):
+        return _solve_milp(svecs, target, msg=msg, tmpdir=tmpdir, stop=stop)
+    for j, variable in coeffs.items():
+        x = variable.value()
+        values[j] = round(x) if x is not None else 0
+    return values
+
+
 def _resolve_workers(max_workers, n_items):
     """Number of concurrent solves for ``n_items`` coefficients.
 
@@ -647,8 +722,13 @@ def _posify_many(vals, var2, var3, msg, workers, progress):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def compute_positive_rep(val: Add, var2: Alphabet, var3: Alphabet, msg: bool = False):
+def compute_positive_rep(val: Add, var2: Alphabet, var3: Alphabet, msg: bool = False, schubert_type: str = "A", as_terms: bool = False):
     """Express ``val`` as a nonnegative-integer combination of product-of-differences monomials.
+
+    Types B/C/D (mixed variables) instead use the conjectured positive forms of `_classical_positive_terms`:
+    ``Z_{>=0}[y_i][y_i - z_j]`` for B/C and ``Z_{>=0}[y_i + y_j : i < j][y_i - z_j]`` for D, with the number of distinct
+    difference products minimal.  ``as_terms`` (B/C/D only) returns ``{prod_b: [(count, y_factors), ...]}`` so that
+    sums of ``y`` generators can be displayed unflattened.
 
     ``val`` must be a polynomial in ``var2``/``var3`` known (by positivity of
     double Schubert structure constants) to admit an expansion
@@ -662,15 +742,24 @@ def compute_positive_rep(val: Add, var2: Alphabet, var3: Alphabet, msg: bool = F
         var2: First secondary alphabet (``y``).
         var3: Second secondary alphabet (``z``).
         msg: Passed through to the LP solver as its ``msg`` (verbosity) option.
+        schubert_type: ``"A"`` (default), ``"B"``, ``"C"`` or ``"D"``.
+        as_terms: Return the structured terms (types B/C/D only).
 
     Returns:
         A symbolic expression equal to ``val``, written as a sum of
         nonnegative-integer multiples of product-of-differences monomials.
 
     Raises:
-        Exception: If the reconstructed expression does not equal ``val``
-            (i.e. no valid nonnegative integer solution reproduces it exactly).
+        ValueError: If no nonnegative integer solution reproduces ``val`` exactly.
+        RuntimeError: Types B/C/D, if the candidate set is too large to decide.
     """
+    if schubert_type != "A":
+        terms = _classical_positive_terms(val, var2, var3, schubert_type, msg)
+        if as_terms:
+            return terms
+        return Add(*[Mul(c, *ys, d) for d, entries in terms.items() for c, ys in entries])
+    if as_terms:
+        raise ValueError("as_terms is only supported for types B, C and D")
     import pulp as pu
 
     try:
@@ -806,6 +895,156 @@ def compute_positive_rep(val: Add, var2: Alphabet, var3: Alphabet, msg: bool = F
     if expand(val - val2, func=True) != 0:
         raise ValueError("Failed to find a positive representation.")
     return val2
+
+
+def _classical_positive_terms(val, var2, var3, schubert_type, msg):
+    """``{prod_b: [(count, y_factors), ...]}`` with ``val = sum_b sum count * prod(y_factors) * prod_b``.
+
+    ``prod_b`` are distinct products of differences ``var2_i - var3_j`` and ``y_factors`` products of the ``y``
+    generators: ``var2_i`` (types B/C) or ``var2_i + var2_j`` with ``i < j`` (type D).  The number of ``prod_b`` is
+    minimal.  Raises ``ValueError`` if no such form exists, ``RuntimeError`` if the candidate set is too large.
+    """
+    if schubert_type not in ("B", "C", "D"):
+        raise ValueError(f"unsupported Schubert type {schubert_type!r}")
+    y_pairs = schubert_type == "D"
+    try:
+        c = int(val)
+        if c < 0:
+            raise ValueError(f"no positive representation found for {val}")
+        return {S.One: [(c, ())]} if c else {}
+    except (TypeError, RuntimeError):
+        pass
+
+    e = expand(sympify(val))
+    frees = e.free_symbols
+    ysyms = sorted([s for s in frees if var2.index(s) != -1], key=lambda s: var2.index(s))
+    zsyms = sorted([s for s in frees if var3.index(s) != -1], key=lambda s: var3.index(s))
+    if len(ysyms) + len(zsyms) != len(frees):
+        raise ValueError(f"unexpected variables in {val}")
+    syms = [*ysyms, *zsyms]
+    pos = {s: i for i, s in enumerate(syms)}
+    nv = len(syms)
+
+    exponents = {}
+
+    def exponent_tuple(mono):
+        key = exponents.get(mono)
+        if key is None:
+            exps = [0] * nv
+            for g, p in mono.as_powers_dict().items():
+                if g in pos:
+                    exps[pos[g]] += int(p)
+                elif not g.is_Number:
+                    raise ValueError(f"unexpected factor {g} in {val}")
+            key = exponents[mono] = tuple(exps)
+        return key
+
+    def monomial_vector(expr):
+        """``{exponent tuple: integer coefficient}`` of an expanded polynomial."""
+        out = {}
+        for mono, coeff in expr.as_coefficients_dict().items():
+            ci = _exact_int(coeff)
+            if ci is None:
+                raise ValueError(f"non-integer coefficient {coeff} in {val}")
+            key = exponent_tuple(mono)
+            out[key] = out.get(key, 0) + ci
+        return {k: c for k, c in out.items() if c}
+
+    target = monomial_vector(e)
+    if not target:
+        return {}
+
+    # every product of differences has sign (-1)^(z-degree) on all its monomials, so no cancellation occurs
+    # and every monomial of a usable partial product must divide some monomial of val
+    tmonos = list(target)
+
+    divisible = {}
+
+    def divides_some(m):
+        ok = divisible.get(m)
+        if ok is None:
+            ok = divisible[m] = any(all(a <= b for a, b in zip(m, t)) for t in tmonos)
+        return ok
+
+    def unit(i):
+        return tuple(1 if j == i else 0 for j in range(nv))
+
+    def add(a, b):
+        return tuple(x + y for x, y in zip(a, b))
+
+    # generators: (factor expression, is a difference, occurrence vector, two of its monomials)
+    def gen(expr, is_diff, first, second):
+        a, b = unit(pos[first]), unit(pos[second])
+        return expr, is_diff, add(a, b) if first != second else a, a, b
+
+    gens = [gen(sympify(ys) - sympify(zs), True, ys, zs) for ys in ysyms for zs in zsyms]
+    if y_pairs:
+        gens += [gen(sympify(yi) + sympify(yj), False, yi, yj) for a, yi in enumerate(ysyms) for yj in ysyms[a + 1 :]]
+    else:
+        gens += [gen(sympify(ys), False, ys, ys) for ys in ysyms]
+    blocks = {}
+    for k, cv in target.items():
+        blocks.setdefault(sum(k), {})[k] = cv
+    top = tuple(max(t[i] for t in tmonos) for i in range(nv))
+
+    def products(degree):
+        """Generator multisets of size ``degree`` whose products have only monomials dividing monomials of ``val``.
+
+        Partial products stay factored and are pruned by necessary conditions: each variable's largest exponent, and two
+        corner monomials (first and second terms of every factor), must divide monomials of ``val``.  Only the full
+        products are expanded, once each, by SymEngine.
+        """
+        zero = tuple([0] * nv)
+        level = [((), 0, zero, zero, zero)]
+        for _ in range(degree):
+            nxt = []
+            for combo, start, occ, c1, c2 in level:
+                for gi in range(start, len(gens)):
+                    _, _, gocc, g1, g2 = gens[gi]
+                    nocc = add(occ, gocc)
+                    if any(a > b for a, b in zip(nocc, top)):
+                        continue
+                    n1, n2 = add(c1, g1), add(c2, g2)
+                    if divides_some(n1) and divides_some(n2):
+                        nxt.append(((*combo, gi), gi, nocc, n1, n2))
+            level = nxt
+            if len(level) > _MAX_CANDIDATES:
+                raise RuntimeError(f"candidate set too large ({len(level)}) for {val}")
+        out = []
+        for combo, *_ in level:
+            vec = monomial_vector(expand(prod([gens[gi][0] for gi in combo])))
+            if all(divides_some(m) for m in vec):
+                out.append((vec, combo))
+        return out
+
+    def factored():
+        all_vectors = []
+        all_combos = []
+        all_groups = []
+        for degree, block in sorted(blocks.items()):
+            level = products(degree)
+            all_vectors.extend(vec for vec, _ in level)
+            all_combos.extend(combo for _, combo in level)
+            all_groups.extend(tuple(gi for gi in combo if gens[gi][1]) for _, combo in level)
+            if len(all_vectors) > _MAX_CANDIDATES:
+                raise RuntimeError(f"candidate set too large ({len(all_vectors)}) for {val}")
+
+        values = _solve_milp_min_groups(all_vectors, target, all_groups, msg=msg)
+        if values is None:
+            raise ValueError(f"no positive representation in {'y_i + y_j' if y_pairs else 'y_i'} and y_i - z_j for {val}")
+        total = {}
+        terms = {}
+        for vec, combo, group, x in zip(all_vectors, all_combos, all_groups, values):
+            for k, cv in vec.items():
+                total[k] = total.get(k, 0) + x * cv
+            if x:
+                dprod = prod([gens[gi][0] for gi in group])
+                terms.setdefault(dprod, []).append((x, tuple(gens[gi][0] for gi in combo if not gens[gi][1])))
+        if {k: cv for k, cv in total.items() if cv} != target:
+            raise ValueError(f"positive representation check failed for {val}")
+        return terms
+
+    return factored()
 
 
 @cached(

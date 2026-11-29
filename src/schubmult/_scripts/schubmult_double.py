@@ -11,8 +11,8 @@ from functools import cached_property
 
 from schubmult.combinatorics.permutation import Permutation, split_perms, uncode
 from schubmult.mult.double import mult_poly_double, schub_coprod_double, schubmult_double, schubmult_double_alt_from_elems
-from schubmult.mult.positivity import posify
-from schubmult.symbolic import S, expand, expand_func, simplify, sympify
+from schubmult.mult.positivity import compute_positive_rep, posify
+from schubmult.symbolic import Add, Mul, S, expand, expand_func, simplify, sympify
 from schubmult.symbolic.functions import efficient_subs
 from schubmult.symbolic.poly.variables import GeneratingSet
 from schubmult.utils.argparse import schub_argparse
@@ -139,6 +139,63 @@ def _classical_product(args, var2, var3):
     return product.expand(deep=False) if args.expa else product
 
 
+def _format_positive_terms(terms, formatter):
+    """Render ``{prod_b: [(count, y_factors)]}`` as ``sum_b F_b * prod_b`` without flattening the sums of ``y``'s."""
+    a, b = sympify("A"), sympify("B")
+    sep = formatter(a * b)[1:-1] or " "
+
+    def paren(e):
+        text = formatter(e)
+        return f"({text})" if e.is_Add else text
+
+    def scaled(c, e):
+        if e == S.One:
+            return str(c)
+        return paren(e) if c == 1 else f"{c}{sep}{paren(e)}"
+
+    pieces = []
+    for d, entries in terms.items():
+        parts = [scaled(c, Mul(*ys)) for c, ys in entries]
+        if d == S.One:
+            pieces.extend(parts)
+        elif len(parts) == 1:
+            pieces.append(scaled(entries[0][0], Mul(*entries[0][1], d)) if not entries[0][1] else f"{parts[0]}{sep}{paren(d)}")
+        else:
+            pieces.append(f"({' + '.join(parts)}){sep}{paren(d)}")
+    if len(terms) == 1 and len(entries) == 1:
+        c, ys = entries[0]
+        e = Mul(*ys, d)
+        return str(c) if e == S.One else formatter(e) if c == 1 else f"{c}{sep}{paren(e)}"
+    return " + ".join(pieces) or "0"
+
+
+def _display_classical_positive(coeff_dict, formatter, typ, var2, var3, msg=False):
+    """Display each coefficient in its conjectured positive form (see `compute_positive_rep`).
+
+    Types B/C: an element of ``Z_{>=0}[y_i][y_i - z_j]``; type D: of ``Z_{>=0}[y_i + y_j][y_i - z_j]``.  A coefficient
+    with no such form is shown expanded after ``NOT POSITIVE:``, and one too large to decide after ``UNDECIDED:``.
+    Returns ``{w: positive form}`` (``None`` when there is none), or 0 after printing.
+    """
+    result = {}
+    width = max((len(str(w)) for w in coeff_dict), default=0) if formatter else 0
+    for w in sorted(coeff_dict, key=lambda w: (w.inv - w.sign_changes if typ == "D" else w.inv, *w)):
+        val = coeff_dict[w]
+        if val == 0:
+            continue
+        try:
+            rep = compute_positive_rep(val, var2, var3, msg, schubert_type=typ, as_terms=True)
+        except (ValueError, RuntimeError) as e:
+            result[w] = None
+            if formatter:
+                label = "NOT POSITIVE" if isinstance(e, ValueError) else "UNDECIDED"
+                _display(f"{str(w):>{width}}  {label}: {formatter(expand(val))}")
+            continue
+        result[w] = Add(*[Mul(c, *ys, d) for d, entries in rep.items() for c, ys in entries])
+        if formatter:
+            _display(f"{str(w):>{width}}  {_format_positive_terms(rep, formatter)}")
+    return result if formatter is None else 0
+
+
 def _display_product(coeff_dict, formatter, typ="A"):
     width = max((len(str(w)) for w in coeff_dict), default=0) if formatter else 0
     result = {}
@@ -245,8 +302,11 @@ def main(argv=None):
     Type A (default) accepts permutations or ``--code``; types B/C/D accept signed
     permutations. All factors use coefficient variables ``y`` unless ``--mixed-var``
     selects ``z`` for every factor after the first. The output basis always uses ``y``.
-    Only type A supports ``--display-positive``. In raw display mode return the
-    coefficient dict; otherwise print the formatted result unless ``--no-print``.
+    Type A supports ``--display-positive`` directly. Types B/C/D support it with
+    ``--mixed-var``, displaying each coefficient in ``Z_{>=0}[y][y_i - z_j]``
+    (type D: ``Z_{>=0}[y_i + y_j][y_i - z_j]``).
+    In raw display mode return the coefficient dict (or positive forms); otherwise
+    print the formatted result unless ``--no-print``.
     """
     if argv is None:
         argv = sys.argv
@@ -283,6 +343,8 @@ def main(argv=None):
             var3 = var2
         if args.schubert_type != "A":
             product = _classical_product(args, var2, var3)
+            if display_positive:
+                return _display_classical_positive(product, formatter, args.schubert_type, var2, var3, msg)
             if pr or formatter is None:
                 result = _display_product(product, formatter, args.schubert_type)
                 if formatter is None:
