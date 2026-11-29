@@ -3,6 +3,7 @@
 Example:
     grothmult_double 3 1 2 - 2 1 3 --display-positive
     grothmult_double --code 2 0 - 1 0 --mixed-var
+    grothmult_double --type C -1 - 2 1 --mixed-var
 """
 
 import sys
@@ -63,7 +64,10 @@ def main(argv=None):
     ``y``/``z`` coefficient variables and the K-theory parameter ``beta``. With
     ``--multiplicative-variables``, use ``beta=-1`` and ``1-1/y_i`` coefficient
     coordinates (also ``1-1/z_i`` for mixed variables). With
-    ``--display-positive`` (only supported together with ``--mixed-var``), coefficients
+    ``--type B/C/D``, signed inputs use the classical Grothendieck ring: all factors
+    use ``y`` by default; with ``--mixed-var`` every factor after the first uses ``z``
+    and the output stays in the ``y`` basis. With
+    ``--display-positive`` (type A only, together with ``--mixed-var``), coefficients
     are rewritten in the positive FGL basis of ``z_i - y_j``, ``(1 + y_j)^{-1}``, and
     ``(1 + z_i)^{-1}`` via an integer program (see `schubmult.mult.positivity.groth_posify`);
     the integer programs of different coefficients are solved concurrently, up to ``--jobs`` at
@@ -85,6 +89,20 @@ def main(argv=None):
             coprod=False,
         )
 
+        var2, var3 = grothendieck_cli_variables(args)
+        if args.schubert_type != "A":
+            from schubmult._scripts._classical_groth import classical_product
+            from schubmult._scripts.schubmult_double import _display_product
+
+            product = classical_product(args, var2, var3)
+            if args.expa:
+                product = product.expand(deep=False)
+            if formatter is None:
+                return dict(product)
+            if args.pr:
+                _display_product(product, formatter, args.schubert_type)
+            return None
+
         if args.display_positive and args.same:
             print("--display-positive is only supported with --mixed-var for grothmult_double")
             return 1
@@ -101,8 +119,6 @@ def main(argv=None):
         Permutation.print_as_code = ascode
         pr = args.pr
         beta_value = sympify(args.beta) if args.beta is not None else Gx._beta
-
-        var2, var3 = grothendieck_cli_variables(args)
 
         if ascode:
             perms = [uncode(perm) for perm in perms]
