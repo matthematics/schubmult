@@ -17,13 +17,17 @@ Then visit:
 - `http://localhost:5000/` — full page
 - `http://localhost:5000/embed` — bare widget (no `<html>` chrome)
 
-Choose **Type** next to **Flavor**. `schubmult_py` and `schubmult_double`
-support A (the default), B, C, and D; all other flavors are fixed at A.
+Choose **Type** next to **Flavor**. `schubmult_py`, `schubmult_double`,
+`grothmult_py`, and `grothmult_double` support A (the default), B, C, and D.
+All quantum flavors are fixed at A.
 For B/C/D, enter signed permutations with a standalone `-` between factors.
 For example, select **schubmult_double**, **C**, and **Mixed variables** and
 enter `-1 - 2 1`. Type D needs an even number of negative entries in each
-factor. Type-A-only controls are cleared and disabled when you switch types.
-**Display positive** also works for B/C/D: with a single variable set it
+factor. **Lehmer code input** is cleared and disabled outside type A.
+For `grothmult_double`, all factors use `y` by default; **Mixed variables**
+uses `z` for every factor after the first and keeps the result in the `y` basis.
+**Display positive** is unavailable for Grothendieck products. For
+`schubmult_double` it also works in B/C/D: with a single variable set it
 writes each coefficient in the negative simple roots `r_i`, and with
 **Mixed variables** in `y` and the differences `y_i - z_j`.
 
@@ -46,7 +50,7 @@ For **grothmult_double** and **grothmult_q_double**, select **Multiplicative
 variables** to calculate at `beta=-1` with coefficient coordinates `1-1/y_i`
 (also `1-1/z_i` when mixed variables are selected), using `ChangeOfVariables`.
 The checkbox is disabled and cleared for other flavors. It is off by default;
-leave it unchecked for the existing symbolic-beta convention. **Simplify
+leave it unchecked for the existing symbolic-beta convention. In type A, **Simplify
 coefficients** cancels the resulting rational coefficients. The coordinate
 conversion leaves quantum parameters unchanged and also works with parabolic
 projection and output downloads.
