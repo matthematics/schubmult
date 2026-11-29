@@ -23,6 +23,9 @@ For B/C/D, enter signed permutations with a standalone `-` between factors.
 For example, select **schubmult_double**, **C**, and **Mixed variables** and
 enter `-1 - 2 1`. Type D needs an even number of negative entries in each
 factor. Type-A-only controls are cleared and disabled when you switch types.
+**Display positive** also works for B/C/D: with a single variable set it
+writes each coefficient in the negative simple roots `r_i`, and with
+**Mixed variables** in `y` and the differences `y_i - z_j`.
 
 Select **Download output as a text file instead of displaying it** before
 computing to save the result as a UTF-8 `.txt` file. When unchecked, results

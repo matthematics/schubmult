@@ -320,6 +320,7 @@ def test_classical_double_cli_same_var_positive_in_roots(typ, perms, index, expe
 
     result = main(["schubmult_double", "--type", typ, "--display-mode", "raw", "--display-positive", *perms])
     assert expand(result[SignedPermutation(index)] - parse_coeff(expected)) == 0
+    assert all("-" not in str(v) for v in result.values())
 
 
 @pytest.mark.parametrize(

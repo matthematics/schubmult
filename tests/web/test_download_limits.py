@@ -289,6 +289,20 @@ def test_signed_double_allows_mixed_variables(web_app, monkeypatch):
     assert "(-2, -1)  y_1 - z_1" in response.json["stdout"]
 
 
+@pytest.mark.parametrize(("payload", "argv", "line"), [
+    ({"type": "C", "perms": "-1 - -1"}, ["--type", "C", "--display-positive", "-1", "-", "-1"], "(-1,)  r_0"),
+    ({"type": "D", "perms": "-2 -1 - 2 1", "mixed_var": True},
+     ["--type", "D", "--display-positive", "--mixed-var", "-2", "-1", "-", "2", "1"], "(-2, -1)  y_1 - z_1"),
+])
+def test_signed_double_allows_display_positive(web_app, monkeypatch, payload, argv, line):
+    monkeypatch.setattr(web_app, "_run_script", web_app._run_inline)
+    response = web_app.app.test_client().post("/api/compute", json={"flavor": "double", "display_positive": True, **payload})
+    assert response.status_code == 200
+    assert response.json["argv"] == ["schubmult_double", *argv]
+    assert response.json["stderr"] == ""
+    assert line in response.json["stdout"]
+
+
 @pytest.mark.parametrize(("payload", "message"), [
     ({"flavor": "q_double", "type": "B"}, "choose from A"),
     ({"type": "E"}, "Invalid type"),
@@ -300,7 +314,6 @@ def test_signed_double_allows_mixed_variables(web_app, monkeypatch):
     ({"type": "D", "perms": "-2 -1 - -1"}, "Permutation #2: type D requires an even number"),
     ({"type": "B", "ascode": True}, "--code"),
     ({"type": "D", "coprod": True}, "--coprod"),
-    ({"flavor": "double", "type": "C", "display_positive": True}, "--display-positive"),
     ({"flavor": "double", "type": "B", "probabilistic": True}, "--probabilistic"),
 ])
 def test_invalid_type_requests_do_not_compute(web_app, monkeypatch, payload, message):

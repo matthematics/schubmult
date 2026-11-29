@@ -68,7 +68,8 @@ def _root_expand(expr, typ, memo):
         y, r = _vars.var2, _vars.var_r
         i = y.index(expr)
         c = {"A": y[1], "B": r[0], "C": r[0] / 2, "D": (r[0] - r[1]) / 2}[typ]
-        res = c + Add(*[r[j] for j in range(1, i)]) if i > 0 else expr
+        # expanded, so D's (r_0 - r_1)/2 is not kept as a nested sum when Add nodes combine terms
+        res = expand(c + Add(*[r[j] for j in range(1, i)])) if i > 0 else expr
     elif expr.is_Add:
         res = Add(*[_root_expand(a, typ, memo) for a in expr.args])
     elif expr.is_Mul:
