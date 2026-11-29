@@ -71,3 +71,20 @@ def test_with_same_args_exec(capsys, json_file):
 
     perms = [uncode(p) if ascode else Permutation(p) for p in args["perms"]]
     assert_expansion_good(perms, ret_dict)
+
+
+@pytest.mark.parametrize(
+    "typ,index,expected",
+    [
+        ("b", [-1], {(-2, 1): 1}),
+        ("C", [-1], {(-2, 1): 2, (-3, 1, 2): -1, (-2, -1): -1, (-3, -1, 2): 1}),
+        ("D", [-2, -1], {(-3, -1, 2): 1}),
+    ],
+)
+def test_signed_single_square(typ, index, expected):
+    from schubmult import SignedPermutation
+    from schubmult._scripts.grothmult_py import main
+
+    perm = list(map(str, index))
+    result = main(["grothmult_py", "--type", typ, *perm, "-", *perm, "--beta=-1", "--display-mode", "raw"])
+    assert result == {SignedPermutation(w): c for w, c in expected.items()}

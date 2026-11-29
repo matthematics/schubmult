@@ -221,13 +221,16 @@ schubmult_double --type C -1 - 2 1 --mixed-var      # first factor in y, second 
 schubmult_q 2 1 3 - 2 1 3                          # quantum
 schubmult_q_double 2 1 3 - 2 1 3 --parabolic 1     # parabolic quantum double
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
+grothmult_py --type B -1 - -1 --beta=-1             # single type B Grothendieck
 grothmult_double 2 1 3 - 2 1 3                     # double Grothendieck (coefficients in y and β)
+grothmult_double --type D -2 -1 - 2 1 --mixed-var   # type D, left in y and right in z
 grothmult_q 2 1 - 2 1                              # quantum Grothendieck (conjectural quantum K-Pieri rule; coefficients in q and β)
 grothmult_q_double 2 1 - 2 1 --mixed-var           # quantum double Grothendieck (coefficients in y, z, q and β)
 grothmult_q_double 2 1 - 2 1 --multiplicative-variables --simplify  # beta=-1, coordinates 1-1/y_i
 ```
 
-For `schubmult_py` and `schubmult_double`, `--type` selects A (the default), B, C, or D. Types B/C/D
+For `schubmult_py`, `schubmult_double`, `grothmult_py`, and `grothmult_double`,
+`--type` selects A (the default), B, C, or D. Types B/C/D
 take signed one-line entries; the standalone `-` separates factors and does
 not conflict with negative entries. `--code` and `--coprod` are currently
 supported only for type A. In type D, each factor must have an even number of
@@ -237,13 +240,15 @@ For double products, all factors use the `y` coefficient variables by default.
 With `--mixed-var`, the first factor and the output basis use `y`, and every
 later factor uses `z`. In B/C/D, the auxiliary Schur P/Q variables are shared;
 `--expand` expands only coefficients, not basis elements.
+For B/C/D Grothendieck products, `--mult` accepts scalar coefficients only;
+`--display-positive` and `--simplify` are not available.
 
 Both `grothmult_double` and `grothmult_q_double` support
 `--multiplicative-variables`: this uses `ChangeOfVariables` to calculate with
 `1-1/y_i` coefficient coordinates and fixes `beta=-1`. With `--mixed-var`, the
 second coefficient alphabet is also changed to `1-1/z_i`. Explicit
 `--beta=-1` is allowed; other beta values and `--display-positive` conflict
-with this mode and are rejected. Add `--simplify` to cancel the rational
+with this mode and are rejected. In type A, add `--simplify` to cancel the rational
 coefficients. Without the flag, the existing conventions are unchanged.
 
 `--display-positive` writes double and quantum double coefficients as manifestly positive expressions in the differences `y_i - z_j` (Graham positivity), using integer programming to find a positive representative. For `schubmult_double` with a single variable set, each coefficient is instead written as an expanded polynomial in the negative simple roots `r_i = y_{i+1} - y_i`, together with `r_0 = y_1` (B), `r_0 = 2*y_1` (C) or `r_0 = y_1 + y_2` (D) in the classical types. Types B/C/D also support `--mixed-var`, writing each coefficient in `Z_{>=0}[y_i][y_i - z_j]` (type D: `Z_{>=0}[y_i + y_j][y_i - z_j]`). Run any script with `--help` for the full option list.

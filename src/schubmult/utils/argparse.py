@@ -21,7 +21,7 @@ def _positive_int(text):
 
 def supported_schubert_types(prog_name: str) -> tuple[str, ...]:
     """Types available for a CLI program, also used by the web calculator."""
-    return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double") else ("A",)
+    return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double", "grothmult_py", "grothmult_double") else ("A",)
 
 
 def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod=True):
@@ -43,9 +43,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         {prog_name} 5 1 7 3 2 6 4 - 2 1 6 3 5 4 {"" if not yz else "[ --display-positive]"}
             or equivalently
         {prog_name} --code 4 0 4 1 0 1 - 1 0 3 0 1 {"" if not yz else "[ --display-positive]"}
-        {f"For signed permutations: {prog_name} --type B 3 -1 -2 - 2 3 -4 1" if supports_classical else ""}
-        {"    or alternatively" if not quantum else ""}
-        {prog_name if not quantum else ""} {"--coprod --code 2 0 3 0 1 - 2 4 " if not quantum else ""} {"" if not yz or quantum else "[ --display-positive]"}
+        {f"For signed permutations: {prog_name} --type B -1 - 2 1" if supports_classical else ""}
+        {f"    or alternatively: {prog_name} --coprod --code 2 0 3 0 1 - 2 4" if coprod and not quantum else ""}
     """,
         formatter_class=RawDescriptionHelpFormatter,
     )
@@ -122,7 +121,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             action="store_true",
             default=False,
             dest="display_positive",
-            help="Display the result in terms of the positive roots, or if mixed variable attempt to display the result as a positive algebraic combination of terms of the form y_i - z_j",
+            help="Display a positive form (type A with --mixed-var only)" if prog_name == "grothmult_double" else
+            "Display the result in terms of the positive roots, or if mixed variable attempt to display the result as a positive algebraic combination of terms of the form y_i - z_j",
         )
 
         parser.add_argument(
@@ -292,6 +292,16 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             parser.error("--code is only supported for type A")
         if getattr(args, "coprod", False):
             parser.error("--coprod is only supported for type A")
+        if prog_name.startswith("grothmult_") and args.mult:
+            from schubmult.abc import x
+
+            if any(s in x for s in _sym().sympify(args.mulstring).free_symbols):
+                parser.error(f"--mult only supports scalar coefficients for type {args.schubert_type} Grothendieck products")
+        if prog_name == "grothmult_double":
+            if args.display_positive:
+                parser.error(f"--display-positive is not supported for type {args.schubert_type} Grothendieck products")
+            if args.jobs != 1:
+                parser.error("--jobs is only supported with type A Grothendieck positivity")
         if yz:
             for enabled, flag in (
                 (args.probabilistic, "--probabilistic"),
