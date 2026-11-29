@@ -19,6 +19,11 @@ def _positive_int(text):
     return value
 
 
+def supported_schubert_types(prog_name: str) -> tuple[str, ...]:
+    """Types available for a CLI program, also used by the web calculator."""
+    return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double") else ("A",)
+
+
 def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod=True):
     """Parse the common CLI of the ``schubmult_*`` scripts and return ``(args, formatter)``.
 
@@ -29,7 +34,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
     raw). Hidden ``-g`` dumps the parsed arguments to a JSON file for the script test suite and
     exits. Also initializes SymPy printing and logging.
     """
-    supports_classical = prog_name in ("schubmult_py", "schubmult_double")
+    schubert_types = supported_schubert_types(prog_name)
+    supports_classical = len(schubert_types) > 1
     parser = ArgumentParser(
         prog=prog_name,
         description=description,
@@ -88,7 +94,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         parser.add_argument(
             "--type",
             type=str.upper,
-            choices=("A", "B", "C", "D"),
+            choices=schubert_types,
             default="A",
             dest="schubert_type",
             help="Schubert type (default: A); types B/C/D use signed one-line notation",

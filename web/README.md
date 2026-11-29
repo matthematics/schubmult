@@ -17,6 +17,13 @@ Then visit:
 - `http://localhost:5000/` — full page
 - `http://localhost:5000/embed` — bare widget (no `<html>` chrome)
 
+Choose **Type** next to **Flavor**. `schubmult_py` and `schubmult_double`
+support A (the default), B, C, and D; all other flavors are fixed at A.
+For B/C/D, enter signed permutations with a standalone `-` between factors.
+For example, select **schubmult_double**, **C**, and **Mixed variables** and
+enter `-1 - 2 1`. Type D needs an even number of negative entries in each
+factor. Type-A-only controls are cleared and disabled when you switch types.
+
 Select **Download output as a text file instead of displaying it** before
 computing to save the result as a UTF-8 `.txt` file. When unchecked, results
 appear in the result box as before. The command and any errors or warnings
@@ -58,6 +65,7 @@ needed to run the widget. The bundled WordPress plugin includes this permission.
 ```json
 {
   "flavor": "py" | "groth" | "double" | "groth_double" | "q" | "groth_q" | "q_double" | "groth_q_double",
+  "type": "A",
   "perms": "3 1 2 - 2 1 3",
   "ascode": false,
   "coprod": false,
