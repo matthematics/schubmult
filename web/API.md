@@ -269,7 +269,7 @@ print(data["stdout"])
 | 400  | Tokens are not a real permutation (and not `ascode`) | `Permutation #1 (3 1 4) is not a permutation of 1..3 ...` |
 | 400  | Bad parabolic block size                             | `Parabolic block size 0 out of range [1, 64].`       |
 | 200, `timed_out=true` | Computation exceeded the timeout       | `Computation exceeded the 30-second limit and was stopped. Try smaller permutations or run the command locally.` |
-| 503  | Compute worker unavailable | `The server could not start a compute worker. Please try again later.` |
+| 503  | The compute worker exited mid-computation (e.g. out of memory) | `The compute worker exited without returning a result. Try smaller permutations or run the command locally.` |
 
 ---
 

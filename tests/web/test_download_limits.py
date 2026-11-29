@@ -1,5 +1,6 @@
 import importlib.util
 import multiprocessing as mp
+import signal
 import socket
 import subprocess
 import sys
@@ -83,13 +84,21 @@ def test_runner_passes_download_choice(web_app, monkeypatch, download):
     assert messages == [("py", ["schubmult_py"], download)]
 
 
-@pytest.mark.skipif("fork" not in mp.get_all_start_methods(), reason="requires fork")
-def test_timeout_stops_worker_and_solver_and_allows_retry(web_app, monkeypatch):
-    monkeypatch.delenv("SCHUBMULT_DISABLE_SUBPROCESS", raising=False)
+@pytest.mark.parametrize("mode", ["worker", "disabled", "unavailable"])
+def test_timeout_stops_computation_and_solver_and_allows_retry(web_app, monkeypatch, mode):
+    if mode == "worker" and "fork" not in mp.get_all_start_methods():
+        pytest.skip("requires fork")
+    monkeypatch.setenv("SCHUBMULT_DISABLE_SUBPROCESS", "1" if mode == "disabled" else "0")
+    if mode == "unavailable":
+        def fork_denied():
+            raise OSError("fork denied")
+
+        monkeypatch.setattr(web_app, "_acquire_worker", fork_denied)
     monkeypatch.setattr(web_app, "MP_START_METHOD", "fork")
     monkeypatch.setattr(web_app, "COMPUTE_TIMEOUT", 1)
     monkeypatch.setattr(web_app, "WORKER_MAX_REQUESTS", 1)
     client = web_app.app.test_client()
+    previous_handler = signal.getsignal(signal.SIGALRM)
     reader, writer = socket.socketpair()
     with reader, writer:
         def main(argv):
@@ -109,21 +118,10 @@ def test_timeout_stops_worker_and_solver_and_allows_retry(web_app, monkeypatch):
         writer.close()
         reader.settimeout(1)
         assert reader.recv(64) == b"started\n"
-        assert reader.recv(1) == b""  # neither the worker nor its solver still owns stdout
+        assert reader.recv(1) == b""  # neither the computation nor its solver still owns stdout
+    assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)
+    assert signal.getsignal(signal.SIGALRM) is previous_handler
     assert client.post("/api/compute", json={"perms": "2 1 - 1"}).json["stdout"] == "finished\n"
-
-
-@pytest.mark.parametrize("disabled", [True, False])
-def test_api_never_runs_without_a_worker(web_app, monkeypatch, disabled):
-    def unavailable():
-        raise OSError("worker creation denied")
-
-    monkeypatch.setenv("SCHUBMULT_DISABLE_SUBPROCESS", "1" if disabled else "0")
-    monkeypatch.setattr(web_app, "_acquire_worker", unavailable)
-    monkeypatch.setattr(web_app, "_run_inline", lambda *a, **k: pytest.fail("unbounded computation"))
-    response = web_app.app.test_client().post("/api/compute", json={"perms": "1 - 1"})
-    assert response.status_code == 503
-    assert not response.json["ok"] and "worker" in response.json["error"]
 
 
 @pytest.mark.parametrize("download", [None, False, True])
