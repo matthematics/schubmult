@@ -52,6 +52,8 @@ from contextlib import redirect_stderr, redirect_stdout
 
 from flask import Flask, jsonify, render_template, request
 
+from schubmult.utils.argparse import supported_schubert_types
+
 app = Flask(__name__)
 
 # ---------- access logging ----------
@@ -270,9 +272,21 @@ def _tokenize(s: str) -> list[str]:
 def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
                 display_positive: bool, mixed_var: bool, parabolic: str | None,
                 mult: str | None, simplify: bool = False, probabilistic: bool = False,
-                multiplicative_variables: bool = False) -> list[str]:
+                multiplicative_variables: bool = False, schubert_type: str = "A") -> list[str]:
     """Build sys.argv-like list to pass to the script's main(). Validates input."""
     argv: list[str] = [prog]
+    allowed = supported_schubert_types(prog)
+    if not isinstance(schubert_type, str) or schubert_type.upper() not in allowed:
+        raise ValueError(f"Invalid type {schubert_type!r} for {prog}; choose from {', '.join(allowed)}.")
+    schubert_type = schubert_type.upper()
+    signed = schubert_type != "A"
+    if signed:
+        for enabled, flag in ((ascode, "--code"), (coprod, "--coprod"),
+                              (display_positive, "--display-positive"), (probabilistic, "--probabilistic")):
+            if enabled:
+                raise ValueError(f"{flag} is not available for type {schubert_type}.")
+        argv.extend(("--type", schubert_type))
+
     tokens = _tokenize(perms_raw)
     if not tokens:
         raise ValueError("No permutation supplied.")
@@ -284,12 +298,14 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
         if not PERM_TOKEN_RE.match(tok):
             raise ValueError(f"Invalid token {tok!r}: expected integers and '-' separators.")
         v = int(tok)
-        if v < 0:
+        if not signed and v < 0:
             raise ValueError(f"Negative entry {v} not allowed.")
-        if v > MAX_INT_VALUE:
+        if abs(v) > MAX_INT_VALUE:
             raise ValueError(f"Permutation entry {v} out of allowed range "
-                             f"[0, {MAX_INT_VALUE}].")
-        if not ascode and v < 1:
+                             f"[{-MAX_INT_VALUE if signed else 0}, {MAX_INT_VALUE}].")
+        if not ascode and v == 0:
+            if signed:
+                raise ValueError("Signed permutation entries must be nonzero.")
             raise ValueError(f"Permutation entry {v} not allowed: "
                              f"one-line entries must be >= 1. "
                              f"(Use --code if you meant a Lehmer code.)")
@@ -303,9 +319,7 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
         raise ValueError("Need at least two permutations separated by '-'. "
                          "Example:  3 1 4 2 - 2 5 1 4 3")
 
-    # When tokens are interpreted as one-line permutations (not Lehmer codes),
-    # each '-'-separated chunk must be a permutation of {1,...,n}: distinct
-    # positive integers forming an initial interval.
+    # In signed one-line notation, the absolute values must permute 1..n.
     if not ascode:
         chunks: list[list[str]] = [[]]
         for tok in tokens:
@@ -321,13 +335,17 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
             except ValueError as e:  # pragma: no cover -- already validated
                 raise ValueError(str(e)) from None
             n = len(vals)
-            if sorted(vals) != list(range(1, n + 1)):
+            if sorted(map(abs, vals)) != list(range(1, n + 1)):
+                if signed:
+                    raise ValueError(f"Permutation #{idx} ({' '.join(chunk)}) must use each absolute value from 1 to {n} exactly once.")
                 raise ValueError(
                     f"Permutation #{idx} ({' '.join(chunk)}) is not a permutation "
                     f"of 1..{n}: entries must be distinct positive integers forming "
                     f"the initial interval 1..{n}. "
                     f"(Use --code if you meant a Lehmer code.)"
                 )
+            if schubert_type == "D" and sum(v < 0 for v in vals) % 2:
+                raise ValueError(f"Permutation #{idx}: type D requires an even number of negative entries in each permutation.")
 
     if coprod:
         argv.append("--coprod")
@@ -497,6 +515,11 @@ def _run_script(flavor: str, argv: list[str], *, download: bool = False) -> tupl
 
 # ---------- routes ----------
 
+@app.context_processor
+def _widget_types():
+    return {"types_by_flavor": {flavor: supported_schubert_types(prog) for flavor, (_, prog) in FLAVORS.items()}}
+
+
 def _csp_header() -> str:
     if ALLOWED_ORIGINS:
         ancestors = "'self' " + " ".join(ALLOWED_ORIGINS)
@@ -600,7 +623,8 @@ def compute():
                            display_positive=display_positive,
                            mixed_var=mixed_var, parabolic=parabolic, mult=mult,
                            simplify=simplify, probabilistic=probabilistic,
-                           multiplicative_variables=multiplicative_variables)
+                           multiplicative_variables=multiplicative_variables,
+                           schubert_type=data.get("type", "A"))
     except ValueError as e:
         _log_access(flavor, None, status="reject", error=str(e))
         return jsonify({"ok": False, "error": str(e)}), 400

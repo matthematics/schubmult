@@ -234,3 +234,57 @@ def test_multiplicative_worker_matches_inline(web_app, monkeypatch):
         for worker in web_app._idle_workers:
             worker.kill()
         web_app._idle_workers.clear()
+
+
+@pytest.mark.parametrize(("typ", "coefficient"), [("B", 1), ("C", 2)])
+def test_signed_single_type_reaches_kernel(web_app, monkeypatch, typ, coefficient):
+    monkeypatch.setenv("SCHUBMULT_DISABLE_SUBPROCESS", "1")
+    response = web_app.app.test_client().post("/api/compute", json={"type": typ, "perms": "-1 - -1"})
+    assert response.status_code == 200
+    assert response.json["argv"] == ["schubmult_py", "--type", typ, "-1", "-", "-1"]
+    assert response.json["stderr"] == ""
+    assert response.json["stdout"].strip() == f"{coefficient}  (-2, 1)"
+
+
+def test_signed_double_allows_mixed_variables(web_app, monkeypatch):
+    monkeypatch.setenv("SCHUBMULT_DISABLE_SUBPROCESS", "1")
+    response = web_app.app.test_client().post("/api/compute", json={
+        "flavor": "double", "type": "d", "perms": "-2 -1 - 2 1", "mixed_var": True,
+    })
+    assert response.status_code == 200
+    assert response.json["argv"] == ["schubmult_double", "--type", "D", "--mixed-var", "-2", "-1", "-", "2", "1"]
+    assert response.json["stderr"] == ""
+    assert "(-2, -1)  y_1 - z_1" in response.json["stdout"]
+
+
+@pytest.mark.parametrize(("payload", "message"), [
+    ({"flavor": "q_double", "type": "B"}, "choose from A"),
+    ({"type": "E"}, "Invalid type"),
+    ({"type": None}, "Invalid type"),
+    ({"perms": "-1 - 1"}, "Negative entry"),
+    ({"type": "B", "perms": "-1 1 - 1"}, "absolute value"),
+    ({"type": "C", "perms": "0 - 1"}, "nonzero"),
+    ({"type": "C", "perms": "-65 - 1"}, "out of allowed range"),
+    ({"type": "D", "perms": "-2 -1 - -1"}, "Permutation #2: type D requires an even number"),
+    ({"type": "B", "ascode": True}, "--code"),
+    ({"type": "D", "coprod": True}, "--coprod"),
+    ({"flavor": "double", "type": "C", "display_positive": True}, "--display-positive"),
+    ({"flavor": "double", "type": "B", "probabilistic": True}, "--probabilistic"),
+])
+def test_invalid_type_requests_do_not_compute(web_app, monkeypatch, payload, message):
+    monkeypatch.setattr(web_app, "_run_script", lambda *a, **k: pytest.fail("Invalid request reached the worker"))
+    response = web_app.app.test_client().post("/api/compute", json={"perms": "1 - 1", **payload})
+    assert response.status_code == 400
+    assert not response.json["ok"]
+    assert message in response.json["error"]
+
+
+def test_type_a_does_not_send_new_flag_to_other_scripts(web_app, monkeypatch):
+    monkeypatch.setenv("SCHUBMULT_DISABLE_SUBPROCESS", "1")
+    client = web_app.app.test_client()
+    payload = {"flavor": "q", "perms": "2 1 - 2 1"}
+    for data in (payload, {**payload, "type": "A"}):
+        response = client.post("/api/compute", json=data)
+        assert response.status_code == 200
+        assert response.json["argv"] == ["schubmult_q", "2", "1", "-", "2", "1"]
+        assert response.json["stderr"] == ""

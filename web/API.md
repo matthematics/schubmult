@@ -32,6 +32,7 @@ frame-ancestors` header on the server).
 | Field              | Type    | Default | Description                                                             |
 |--------------------|---------|---------|-------------------------------------------------------------------------|
 | `flavor`           | string  | `"py"`  | Which kernel: `py`, `groth`, `double`, `groth_double`, `q`, `groth_q`, `q_double`, or `groth_q_double`. See below. |
+| `type`             | string  | `"A"`   | Schubert type (case-insensitive). `py` and `double` accept A, B, C, D. Other flavors accept only A. Unsupported types return HTTP 400. |
 | `perms`            | string  | `""`    | One-line permutations separated by `-`. E.g. `"3 1 2 - 2 1 3"`. With `ascode=true`, these are Lehmer codes instead. |
 | `ascode`           | boolean | `false` | Treat each token sequence as a Lehmer code rather than a permutation.   |
 | `coprod`           | boolean | `false` | Compute the coproduct of a single permutation along a split index list. Only honoured for `py`/`double`. With `coprod=true`, `perms` is one permutation followed by `-` followed by the split indices, e.g. `"1 4 2 3 - 1 2"`. |
@@ -46,10 +47,14 @@ frame-ancestors` header on the server).
 
 ### Permutation input rules (when `ascode=false`)
 
-Each `-`-separated chunk must be a **bona fide permutation of `{1,…,n}`**:
+In type A, each `-`-separated chunk must be a **bona fide permutation of `{1,…,n}`**:
 distinct positive integers forming the initial interval. The server will
 reject input like `1 1 2` or `3 1 4` with an explanatory `400`. If you wanted
 a Lehmer code (which has no such constraint), set `ascode=true`.
+
+In B/C/D, the **absolute values** in each chunk must permute `1..n`. A minus
+sign attached to an integer is its sign; a standalone `-` separates factors.
+In D, every factor must have an even number of negative entries.
 
 ### Flavor / option compatibility matrix
 
@@ -63,7 +68,11 @@ a Lehmer code (which has no such constraint), set `ascode=true`.
 | `multiplicative_variables` | — | — | — | ✓ | — | — | — | ✓ |
 | `probabilistic`    |  —   |    —    |    ✓     |       —        |  —  |     —     |     ✓      |        —         |
 
-Unsupported options are silently ignored for that flavor.  The `groth_q` and `groth_q_double`
+Options not supported by a flavor are ignored. In B/C/D, options that would
+otherwise be available only in type A (`ascode`, `coprod`, and, for `double`,
+`display_positive` and `probabilistic`) are disabled in the form and return
+HTTP 400 if requested directly. `mixed_var` remains available for `double`.
+The `groth_q` and `groth_q_double`
 flavors (quantum Grothendieck polynomials) use a conjectural quantum K-theoretic Pieri rule; their
 coefficients are polynomials in the quantum parameters `q_i` and `β` (and rational in `y` for
 `groth_q_double`).  With `parabolic`, `q`/`q_double` use the Peterson--Woodward comparison
@@ -157,6 +166,13 @@ curl -X POST https://schubmult.pythonanywhere.com/api/compute \
 curl -X POST https://schubmult.pythonanywhere.com/api/compute \
   -H 'Content-Type: application/json' \
   -d '{"flavor":"groth","perms":"3 1 2 - 2 1 3"}'
+```
+
+### Type C double Schubert product with signed input and mixed variables
+```bash
+curl -X POST https://schubmult.pythonanywhere.com/api/compute \
+  -H 'Content-Type: application/json' \
+  -d '{"flavor":"double","type":"C","perms":"-1 - 2 1","mixed_var":true}'
 ```
 
 ### Double Schubert product, mixed variables, root-positive display
