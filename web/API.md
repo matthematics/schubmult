@@ -94,8 +94,9 @@ ignored for unsupported flavors.
 - **`SCHUBMULT_MAX_PERM_LENGTH`** integers per request (default 64, may be
   lower on this host). Each integer counts; `-` separators don't.
 - **Per-entry range:** integers must be in `[-64, 64]`.
-- **Compute timeout:** `SCHUBMULT_COMPUTE_TIMEOUT` seconds (default 8). On
-  timeout, the response has `ok: false` and `timed_out: true`.
+- **Compute timeout:** `SCHUBMULT_COMPUTE_TIMEOUT` seconds (default 30). On
+  timeout, the server stops the worker and returns HTTP `200` with `ok: false`,
+  `timed_out: true`, and an `error` message stating the configured limit.
 - **Displayed stdout and stderr:** `SCHUBMULT_MAX_OUTPUT_BYTES` (default
   1,048,576 characters; the legacy setting counts characters, not bytes).
 - **Download stdout:** with `download=true`, `SCHUBMULT_MAX_DOWNLOAD_BYTES`
@@ -267,7 +268,8 @@ print(data["stdout"])
 | 400  | Missing `-` separator (and not `coprod`)             | `Need at least two permutations separated by '-'.`   |
 | 400  | Tokens are not a real permutation (and not `ascode`) | `Permutation #1 (3 1 4) is not a permutation of 1..3 ...` |
 | 400  | Bad parabolic block size                             | `Parabolic block size 0 out of range [1, 64].`       |
-| 200, `timed_out=true` | Computation exceeded the timeout       | `stderr` may contain partial diagnostics.            |
+| 200, `timed_out=true` | Computation exceeded the timeout       | `Computation exceeded the 30-second limit and was stopped. Try smaller permutations or run the command locally.` |
+| 503  | Compute worker unavailable | `The server could not start a compute worker. Please try again later.` |
 
 ---
 

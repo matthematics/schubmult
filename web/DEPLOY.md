@@ -70,7 +70,7 @@ import os, sys
 
 # Your WordPress origin(s):
 os.environ['SCHUBMULT_ALLOWED_ORIGINS'] = 'https://your-wordpress-site.com,https://www.your-wordpress-site.com'
-os.environ['SCHUBMULT_COMPUTE_TIMEOUT'] = '8'
+os.environ['SCHUBMULT_COMPUTE_TIMEOUT'] = '30'
 os.environ['SCHUBMULT_MAX_PERM_LENGTH'] = '64'
 os.environ['SCHUBMULT_MAX_DOWNLOAD_BYTES'] = '100000000'
 # Leave SCHUBMULT_ENABLE_MULT unset (i.e. disabled) for public deployments.
@@ -114,11 +114,13 @@ The same `web/app.py` works with any WSGI host. Generic recipe:
 
 ```bash
 pip install gunicorn
-gunicorn -w 2 -b 0.0.0.0:8000 web.app:app
+gunicorn -w 2 --timeout 60 -b 0.0.0.0:8000 web.app:app
 ```
 
 Set the same environment variables (`SCHUBMULT_ALLOWED_ORIGINS`, etc.) and
 point the WordPress plugin at `https://your-host/embed`.
+Keep WSGI and proxy timeouts longer than the compute limit so the app has time
+to return its own error message.
 
 ## Hardening notes
 
@@ -128,9 +130,11 @@ The bundled `web/app.py` already:
 - Rejects requests above `SCHUBMULT_MAX_PERM_LENGTH` integers (default 64).
 - Runs each computation in a reused worker process (so memoization caches
   stay warm between requests) with a hard `SCHUBMULT_COMPUTE_TIMEOUT`
-  (default 8s). A worker that overruns is `terminate()`d / `kill()`ed and
-  replaced; workers are recycled after `SCHUBMULT_WORKER_MAX_REQUESTS`
-  requests (default 200).
+  (default 30s). A worker that overruns is killed and replaced; on POSIX this
+  includes solver processes in its process group. Workers are recycled after
+  `SCHUBMULT_WORKER_MAX_REQUESTS` requests (default 200). If workers are
+  disabled or cannot start, the API returns HTTP 503 rather than running a
+  computation with no deadline.
 - Disables the `--mult` polynomial input by default (it goes through
   `sympify`). Only enable it on trusted, authenticated deployments by setting
   `SCHUBMULT_ENABLE_MULT=1`.
