@@ -130,6 +130,16 @@ if TYPE_CHECKING:
         QSym,
         QSymElement,
     )
+    from schubmult.rings.schubert.classical_grothendieck_ring import (
+        ClassicalGrothendieckElement,
+        ClassicalGrothendieckRing,
+        DGBx,
+        DGCx,
+        DGDx,
+        GBx,
+        GCx,
+        GDx,
+    )
     from schubmult.rings.schubert.classical_schubert_ring import (
         ClassicalSchubertElement,
         ClassicalSchubertRing,
@@ -242,6 +252,14 @@ _lazy_exports = {
     "SDx": "schubmult.rings.schubert.classical_schubert_ring",
     "ClassicalSchubertRing": "schubmult.rings.schubert.classical_schubert_ring",
     "ClassicalSchubertElement": "schubmult.rings.schubert.classical_schubert_ring",
+    "DGBx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "DGCx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "DGDx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GBx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GCx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GDx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "ClassicalGrothendieckRing": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "ClassicalGrothendieckElement": "schubmult.rings.schubert.classical_grothendieck_ring",
     "QSym": "schubmult.rings.quasisymmetric_functions",
     "QSymElement": "schubmult.rings.quasisymmetric_functions",
     "RCGraphRing": "schubmult.rings.combinatorial.rc_graph_ring",

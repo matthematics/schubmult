@@ -316,6 +316,43 @@ class ClassicalSchubPoly(PrintingTerm):
         return ClassicalSchubPoly.__xnew__(_class, k, genset, coeff_genset, typ)
 
 
+class ClassicalGrothendieckPoly(ClassicalSchubPoly):
+    """Single or double Grothendieck display atom indexed by a signed permutation."""
+
+    @cache
+    def __new__(cls, k, genset, coeff_genset, typ, beta=None):
+        obj = PrintingTerm.__new__(cls, k, genset, coeff_genset)
+        obj._typ = typ
+        obj._beta = beta
+        return obj
+
+    def _hashable_content(self):
+        return (self._key, self._genset, self._coeff_genset, self._typ, str(self._beta))
+
+    def __hash__(self):
+        return hash(("ClassicalGrothendieckPoly", self._hashable_content()))
+
+    def _sympystr(self, printer):
+        key = printer.doprint(self._key)
+        beta = "" if self._beta is None else f", beta={printer.doprint(self._beta)}"
+        if self._coeff_genset is None:
+            return f"G{self._typ}{self._genset}({key}{beta})"
+        return f"DG{self._typ}{self._genset}({key}, {self._coeff_genset}{beta})"
+
+    def _alphabet(self):
+        alphabet = super()._alphabet()
+        return alphabet if self._beta is None else ssymb.Symbol(f"{alphabet}; beta={self._beta}")
+
+    def _pretty(self, printer):
+        return printer._print_Function(ssymb.Function(f"𝔊^{self._typ}_{self._key}")(self._alphabet()))
+
+    def _latex(self, printer):
+        return printer._print_Function(ssymb.Function(f"\\mathfrak{{G}}^{{{self._typ}}}_{{{printer._print(self._key)}}}")(self._alphabet()))
+
+    def __reduce__(self):
+        return (self.__class__, (self._key, self._genset, self._coeff_genset, self._typ, self._beta))
+
+
 class SepDescSchubPoly(PrintingTerm):
     """Separated-descents term for the key ``(perm, numvars)``: ``Xi_{perm}^{numvars}``."""
 

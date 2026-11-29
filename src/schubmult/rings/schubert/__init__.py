@@ -5,6 +5,8 @@ The most commonly used entry points are the ring *instances*:
 - ``Sx``: ordinary (single) Schubert polynomials, ``Sx([3, 1, 2]) * Sx([2, 1, 3])``.
 - ``DSx``: double Schubert polynomials (second alphabet ``y``).
 - ``Gx`` / ``DGx``: (double) Grothendieck polynomials.
+- ``GBx``/``GCx``/``GDx`` and ``DGBx``/``DGCx``/``DGDx``: single/double B/C/D
+  Grothendieck classes (multiplication API; polynomial expansion is not implemented).
 - ``QDGx``: quantum double Grothendieck polynomials.
 - ``QSx`` / ``QDSx``: quantum (double) Schubert polynomials.
 - ``QPSx`` / ``QPDSx``: parabolic quantum (double) Schubert polynomials.
@@ -26,6 +28,14 @@ import importlib
 _lazy_exports = {
     "BaseSchubertElement": "schubmult.rings.schubert.base_schubert_ring",
     "BaseSchubertRing": "schubmult.rings.schubert.base_schubert_ring",
+    "ClassicalGrothendieckElement": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "ClassicalGrothendieckRing": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "DGBx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "DGCx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "DGDx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GBx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GCx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GDx": "schubmult.rings.schubert.classical_grothendieck_ring",
     "DGx": "schubmult.rings.schubert.double_grothendieck_ring",
     "DSx": "schubmult.rings.schubert.double_schubert_ring",
     "Gx": "schubmult.rings.schubert.grothendieck_ring",
@@ -60,6 +70,11 @@ _lazy_exports = {
 __all__ = [
     "BaseSchubertElement",
     "BaseSchubertRing",
+    "ClassicalGrothendieckElement",
+    "ClassicalGrothendieckRing",
+    "DGBx",
+    "DGCx",
+    "DGDx",
     "DGx",
     "DSx",
     "DoubleGrothendieckElement",
@@ -67,6 +82,9 @@ __all__ = [
     "DoubleSchubertElement",
     "DoubleSchubertRing",
     "ElemDoubleSchubertRing",
+    "GBx",
+    "GCx",
+    "GDx",
     "GrothendieckElement",
     "GrothendieckRing",
     "Gx",
