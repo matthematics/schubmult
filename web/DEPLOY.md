@@ -133,8 +133,12 @@ The bundled `web/app.py` already:
   (default 30s). A worker that overruns is killed and replaced; on POSIX this
   includes solver processes in its process group. Workers are recycled after
   `SCHUBMULT_WORKER_MAX_REQUESTS` requests (default 200). If workers are
-  disabled or cannot start, the API returns HTTP 503 rather than running a
-  computation with no deadline.
+  disabled (`SCHUBMULT_DISABLE_SUBPROCESS=1`) or cannot start, the computation
+  runs in the request process and a `SIGALRM` timer stops it at the same limit.
+  That timer needs requests on the main thread (as with uWSGI, including
+  PythonAnywhere, and gunicorn sync workers). It also waits for a long native
+  call, such as a large SymEngine expansion, to return. Prefer workers, which
+  run under uWSGI.
 - Disables the `--mult` polynomial input by default (it goes through
   `sympify`). Only enable it on trusted, authenticated deployments by setting
   `SCHUBMULT_ENABLE_MULT=1`.

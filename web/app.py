@@ -34,6 +34,10 @@ Configuration via environment variables:
                                 Default: 200.
     SCHUBMULT_MAX_DOWNLOAD_BYTES  Captured stdout limit for download requests,
                                 measured in UTF-8 bytes. Default: 100,000,000.
+    SCHUBMULT_DISABLE_SUBPROCESS  Set to "1" to compute in the request process
+                                instead of a worker. The time limit then uses
+                                SIGALRM, which needs requests on the main
+                                thread (uWSGI or gunicorn sync workers).
 """
 
 import gc
@@ -49,7 +53,7 @@ import sys
 import threading
 import time
 import traceback
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 
 from flask import Flask, jsonify, render_template, request
 
@@ -476,49 +480,91 @@ def _prime_worker() -> None:
         _idle_workers.append(worker)
 
 
-def _run_inline(flavor: str, argv: list[str], *, download: bool = False) -> tuple[str, str, bool, float]:
-    """Capture CLI output inside the compute worker."""
+class _ComputeTimeout(KeyboardInterrupt):
+    """Raised at an inline deadline. A KeyboardInterrupt, so the kernels' Ctrl-C cleanup (e.g. killing MILP solvers) runs."""
+
+
+@contextmanager
+def _deadline(seconds: float | None):
+    """Raise _ComputeTimeout in this thread after ``seconds``, via SIGALRM.
+
+    Signals only reach the main thread, so elsewhere this does nothing. Python
+    runs the handler between bytecodes: a long native call (e.g. a large
+    SymEngine expansion) overruns the deadline until it returns.
+    """
+    if seconds is None or not hasattr(signal, "setitimer") or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    armed = True
+
+    def on_alarm(signum, frame):
+        if armed:
+            raise _ComputeTimeout
+
+    previous = signal.signal(signal.SIGALRM, on_alarm)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        armed = False
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, signal.SIG_DFL if previous is None else previous)
+
+
+def _timeout_result() -> tuple[str, str, bool, float]:
+    return ("", f"Computation exceeded the {COMPUTE_TIMEOUT:g}-second limit and was stopped. "
+                "Try smaller permutations or run the command locally.\n", True, COMPUTE_TIMEOUT)
+
+
+def _run_inline(flavor: str, argv: list[str], *, download: bool = False,
+                timeout: float | None = None) -> tuple[str, str, bool, float]:
+    """Capture CLI output in this process, stopping after ``timeout`` seconds where _deadline can."""
     out = _CappedBuffer(MAX_DOWNLOAD_BYTES if download else MAX_OUTPUT_BYTES, stop_on_cap=True, count_bytes=download)
     err = _CappedBuffer(MAX_OUTPUT_BYTES)
     start = time.perf_counter()
     try:
-        try:
-            mod = _script_module(flavor)
-        except ValueError as e:
-            return ("", f"{e}\n", False, 0.0)
-        with redirect_stdout(out), redirect_stderr(err):
+        with _deadline(timeout):
             try:
-                mod.main(argv)
-            except (SystemExit, BrokenPipeError):
-                pass
-            except Exception:
-                err.write(traceback.format_exc())
+                mod = _script_module(flavor)
+            except ValueError as e:
+                return ("", f"{e}\n", False, 0.0)
+            with redirect_stdout(out), redirect_stderr(err):
+                try:
+                    mod.main(argv)
+                except (SystemExit, BrokenPipeError):
+                    pass
+                except Exception:
+                    err.write(traceback.format_exc())
+    except _ComputeTimeout:
+        return _timeout_result()
     except Exception:
         err.write(traceback.format_exc())
     return (out.getvalue(), err.getvalue(), False, time.perf_counter() - start)
 
 
 def _run_script(flavor: str, argv: list[str], *, download: bool = False) -> tuple[str, str, bool, float]:
-    """Run the script in a (reused) worker process with a hard timeout.
+    """Run the script in a (reused) worker process with a hard timeout, falling
+    back to computing in this process with a deadline (see _deadline) if workers
+    are disabled or cannot start.
 
     Returns (stdout, stderr, timed_out, elapsed_seconds). elapsed_seconds
     times only the script's main() call, not process spawn/import overhead.
     """
     if os.environ.get("SCHUBMULT_DISABLE_SUBPROCESS") == "1":
-        raise _WorkerUnavailable("Computation is unavailable: the server's compute workers are disabled.")
+        return _run_inline(flavor, argv, download=download, timeout=COMPUTE_TIMEOUT)
     deadline = time.monotonic() + COMPUTE_TIMEOUT
     try:
         worker = _acquire_worker()
-    except (OSError, RuntimeError, ValueError, AssertionError) as e:
-        raise _WorkerUnavailable("The server could not start a compute worker. Please try again later.") from e
+    except Exception:
+        # some restricted hosts disallow fork/exec
+        return _run_inline(flavor, argv, download=download, timeout=COMPUTE_TIMEOUT)
     try:
         worker.conn.send((flavor, argv, download))
         # read before joining: a child blocked writing a large result into the pipe never exits
         remaining = deadline - time.monotonic()
         if remaining <= 0 or not worker.conn.poll(remaining):
             worker.kill()
-            return ("", f"Computation exceeded the {COMPUTE_TIMEOUT:g}-second limit and was stopped. "
-                        "Try smaller permutations or run the command locally.\n", True, COMPUTE_TIMEOUT)
+            return _timeout_result()
         out, err, elapsed = worker.conn.recv()
     except (EOFError, OSError) as e:
         worker.kill()
