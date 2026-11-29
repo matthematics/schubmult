@@ -217,6 +217,7 @@ schubmult_py --code 2 0 - 1 0                      # same product via Lehmer cod
 schubmult_py --type B 3 -1 -2 - 2 3 -4 1           # signed one-line notation; standalone - separates factors
 schubmult_py --type D -1 -2 - 2 1                 # type D: each factor must have even sign parity
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double Schubert, coefficients displayed positively
+schubmult_double --type C -1 - 2 1 --mixed-var      # first factor in y, second in z; result in the y basis
 schubmult_q 2 1 3 - 2 1 3                          # quantum
 schubmult_q_double 2 1 3 - 2 1 3 --parabolic 1     # parabolic quantum double
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
@@ -226,11 +227,16 @@ grothmult_q_double 2 1 - 2 1 --mixed-var           # quantum double Grothendieck
 grothmult_q_double 2 1 - 2 1 --multiplicative-variables --simplify  # beta=-1, coordinates 1-1/y_i
 ```
 
-For `schubmult_py`, `--type` selects A (the default), B, C, or D. Types B/C/D
+For `schubmult_py` and `schubmult_double`, `--type` selects A (the default), B, C, or D. Types B/C/D
 take signed one-line entries; the standalone `-` separates factors and does
 not conflict with negative entries. `--code` and `--coprod` are currently
 supported only for type A. In type D, each factor must have an even number of
 negative entries.
+
+For double products, all factors use the `y` coefficient variables by default.
+With `--mixed-var`, the first factor and the output basis use `y`, and every
+later factor uses `z`. In B/C/D, the auxiliary Schur P/Q variables are shared;
+`--expand` expands only coefficients, not basis elements.
 
 Both `grothmult_double` and `grothmult_q_double` support
 `--multiplicative-variables`: this uses `ChangeOfVariables` to calculate with
@@ -240,7 +246,7 @@ second coefficient alphabet is also changed to `1-1/z_i`. Explicit
 with this mode and are rejected. Add `--simplify` to cancel the rational
 coefficients. Without the flag, the existing conventions are unchanged.
 
-`--display-positive` writes double and quantum double coefficients as manifestly positive expressions in the differences `y_i - z_j` (Graham positivity), using integer programming to find a positive representative. Run any script with `--help` for the full option list.
+`--display-positive` is implemented only for type A. It writes double and quantum double coefficients as manifestly positive expressions in the differences `y_i - z_j` (Graham positivity), using integer programming to find a positive representative. Run any script with `--help` for the full option list.
 
 For `grothmult_double --mixed-var --display-positive`, `--jobs N` (`-j N`) sets how many coefficient integer programs to solve concurrently. The default is 1; increase it to enable parallelism. The output does not depend on the number of jobs. Each solver runs as a separate process with its own memory, which is large for the hardest products, so lower `--jobs` if memory is tight. From Python, use `schubmult.mult.groth_posify_many` with `max_workers` (default 1).
 

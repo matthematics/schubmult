@@ -29,6 +29,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
     raw). Hidden ``-g`` dumps the parsed arguments to a JSON file for the script test suite and
     exits. Also initializes SymPy printing and logging.
     """
+    supports_classical = prog_name in ("schubmult_py", "schubmult_double")
     parser = ArgumentParser(
         prog=prog_name,
         description=description,
@@ -36,7 +37,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         {prog_name} 5 1 7 3 2 6 4 - 2 1 6 3 5 4 {"" if not yz else "[ --display-positive]"}
             or equivalently
         {prog_name} --code 4 0 4 1 0 1 - 1 0 3 0 1 {"" if not yz else "[ --display-positive]"}
-        {f"For signed permutations: {prog_name} --type B 3 -1 -2 - 2 3 -4 1" if prog_name == "schubmult_py" else ""}
+        {f"For signed permutations: {prog_name} --type B 3 -1 -2 - 2 3 -4 1" if supports_classical else ""}
         {"    or alternatively" if not quantum else ""}
         {prog_name if not quantum else ""} {"--coprod --code 2 0 3 0 1 - 2 4 " if not quantum else ""} {"" if not yz or quantum else "[ --display-positive]"}
     """,
@@ -83,7 +84,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         help="Permutations represented by the Lehmer code",
     )
 
-    if prog_name == "schubmult_py":
+    if supports_classical:
         parser.add_argument(
             "--type",
             type=str.upper,
@@ -285,6 +286,17 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             parser.error("--code is only supported for type A")
         if getattr(args, "coprod", False):
             parser.error("--coprod is only supported for type A")
+        if yz:
+            for enabled, flag in (
+                (args.display_positive, "--display-positive"),
+                (args.probabilistic, "--probabilistic"),
+                (args.down, "--down"),
+                (args.msg, "--optimizer-message"),
+                (not args.check, "--no-check"),
+                (args.simplify, "--simplify"),
+            ):
+                if enabled:
+                    parser.error(f"{flag} is not supported for type {args.schubert_type}")
         if args.schubert_type == "D" and any(sum(value < 0 for value in perm) % 2 for perm in args.perms):
             parser.error("type D requires an even number of negative entries in each permutation")
 

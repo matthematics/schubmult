@@ -5,7 +5,7 @@ import pytest
 
 from schubmult.utils.test_utils import get_json, load_json_test_names
 from schubmult.utils.parsing import parse_coeff
-from schubmult import GeneratingSet
+from schubmult import DSBx, DSCx, DSDx, GeneratingSet
 
 def check_positive(v, coprod, same, var_r):
     # if same, should be no minus signs
@@ -211,6 +211,51 @@ def test_with_same_args_exec(capsys, json_file):
     input_dict = {(permtrim(perms[0])) if not ascode else (permtrim(uncode(perms[0]))): 1}
     indices = tuple(perms[1])    
     assert_dict_good(v_tuple, input_dict, ret_dict, coprod, indices, same, display_positive)
+
+
+@pytest.mark.parametrize(("typ", "index", "basis"), [("B", [-1], DSBx), ("C", [-1], DSCx), ("D", [-2, -1], DSDx)])
+def test_classical_double_cli(typ, index, basis):
+    from schubmult._scripts.schubmult_double import main
+    from schubmult.abc import y, z
+
+    args = ["schubmult_double", "--type", typ, "--display-mode", "raw", *map(str, index)]
+    assert main([*args, "-", *map(str, index)]) == dict(basis(index) * basis(index))
+
+    assert main([*args, "-", "2", "1", "-", "2", "1", "--mixed-var"]) == dict(basis(index, y) * basis([2, 1], z) * basis([2, 1], z))
+
+
+def test_classical_double_cli_mixed_display(capsys):
+    from schubmult._scripts.schubmult_double import main
+
+    assert main(["schubmult_double", "--type", "C", "-1", "-", "2", "1", "--mixed-var"]) == 0
+    assert [line.strip() for line in capsys.readouterr().out.splitlines()] == ["(-1,)  y_1 - z_1", "(-2, 1)  1", "(2, -1)  1"]
+
+
+def test_classical_double_cli_expands_coefficients_only_on_request():
+    from schubmult import SignedPermutation
+    from schubmult._scripts.schubmult_double import main
+    from schubmult.abc import y, z
+
+    args = ["schubmult_double", "--type", "B", "--display-mode", "raw", "-1", "--mult", "(y_1-z_1)**2"]
+    assert main(args) == {SignedPermutation([-1]): (y[1] - z[1]) ** 2}
+    assert main([*args, "--expand"]) == {SignedPermutation([-1]): y[1] ** 2 - 2 * y[1] * z[1] + z[1] ** 2}
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--type", "C", "-1", "--mixed-var", "--display-positive"], "--display-positive is not supported for type C"),
+        (["--type", "B", "-1", "--code"], "--code is only supported for type A"),
+        (["--type", "D", "2", "1", "-", "-1"], "even number of negative entries"),
+    ],
+)
+def test_classical_double_cli_errors(capsys, args, message):
+    from schubmult._scripts.schubmult_double import main
+
+    with pytest.raises(SystemExit) as exc_info:
+        main(["schubmult_double", *args])
+    assert exc_info.value.code == 2
+    assert message in capsys.readouterr().err
 
 
 if __name__ == "__main__":
