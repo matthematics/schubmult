@@ -4,6 +4,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,18 +12,36 @@ from types import SimpleNamespace
 import pytest
 
 
-@pytest.fixture
-def web_app(monkeypatch):
+def _load_web_app(monkeypatch):
     pytest.importorskip("flask")
     path = Path(__file__).resolve().parents[2] / "web" / "app.py"
     spec = importlib.util.spec_from_file_location("schubmult_web_test", path)
     module = importlib.util.module_from_spec(spec)
     with monkeypatch.context() as setup:
+        setup.setitem(sys.modules, spec.name, module)  # Flask locates templates relative to the imported module.
         setup.setenv("SCHUBMULT_ACCESS_LOG", "-")
         setup.delenv("SCHUBMULT_MAX_DOWNLOAD_BYTES", raising=False)
-        setup.setattr(mp, "current_process", lambda: SimpleNamespace(name="TestProcess"))
         spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture
+def web_app(monkeypatch):
+    return _load_web_app(monkeypatch)
+
+
+def test_cold_widget_needs_no_compute_worker(monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Loading the widget must not start a worker or run a computation")
+
+    monkeypatch.delenv("SCHUBMULT_DISABLE_SUBPROCESS", raising=False)
+    monkeypatch.setattr(threading.Thread, "start", unexpected)
+    monkeypatch.setattr(mp.process.BaseProcess, "start", unexpected)
+    monkeypatch.setitem(sys.modules, "schubmult._scripts.schubmult_py", SimpleNamespace(main=unexpected))
+    client = _load_web_app(monkeypatch).app.test_client()
+    for path in ("/embed", "/"):
+        response = client.get(path)
+        assert response.status_code == 200 and b'id="sm-go"' in response.data
 
 
 def test_default_download_limit(web_app):

@@ -71,6 +71,7 @@ import os, sys
 # Your WordPress origin(s):
 os.environ['SCHUBMULT_ALLOWED_ORIGINS'] = 'https://your-wordpress-site.com,https://www.your-wordpress-site.com'
 os.environ['SCHUBMULT_COMPUTE_TIMEOUT'] = '30'
+os.environ['SCHUBMULT_DISABLE_SUBPROCESS'] = '1'  # Compute inline on PythonAnywhere.
 os.environ['SCHUBMULT_MAX_PERM_LENGTH'] = '64'
 os.environ['SCHUBMULT_MAX_DOWNLOAD_BYTES'] = '100000000'
 # Leave SCHUBMULT_ENABLE_MULT unset (i.e. disabled) for public deployments.
@@ -85,6 +86,9 @@ from app import app as application  # noqa: E402
 6. **Reload** the web app (green button at the top of the Web tab).
 
 Visit `https://YOURUSER.pythonanywhere.com/embed` to confirm the widget loads.
+Loading the widget does not start a compute worker or run any sample products.
+Click **Compute** to check the computation path separately; the first request
+loads the selected calculator.
 
 Download requests allow 100 MB of UTF-8 stdout by default, independently of the
 display limit. No output file is stored on the server, but server and browser
@@ -137,8 +141,9 @@ The bundled `web/app.py` already:
   runs in the request process and a `SIGALRM` timer stops it at the same limit.
   That timer needs requests on the main thread (as with uWSGI, including
   PythonAnywhere, and gunicorn sync workers). It also waits for a long native
-  call, such as a large SymEngine expansion, to return. Prefer workers, which
-  run under uWSGI.
+  call, such as a large SymEngine expansion, to return. On hosts where you
+  have verified that subprocesses work, leave `SCHUBMULT_DISABLE_SUBPROCESS`
+  unset for a hard timeout.
 - Disables the `--mult` polynomial input by default (it goes through
   `sympify`). Only enable it on trusted, authenticated deployments by setting
   `SCHUBMULT_ENABLE_MULT=1`.

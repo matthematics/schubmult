@@ -25,10 +25,7 @@ Configuration via environment variables:
                                 untrusted). Default: disabled.
     SCHUBMULT_MP_START_METHOD  multiprocessing start method for the compute
                                 workers: "fork" or "spawn". Default: "fork"
-                                on Linux (reuses this process's already-
-                                imported sympy/symengine/schubmult via
-                                copy-on-write, avoiding per-request re-import
-                                cost), "spawn" elsewhere.
+                                on Linux, "spawn" elsewhere.
     SCHUBMULT_WORKER_MAX_REQUESTS  Requests a compute worker serves before it
                                 is recycled (bounds memoization-cache memory).
                                 Default: 200.
@@ -40,7 +37,6 @@ Configuration via environment variables:
                                 thread (uWSGI or gunicorn sync workers).
 """
 
-import gc
 import io
 import logging
 import logging.handlers
@@ -120,9 +116,6 @@ FLAVORS = {
     "groth_q_double": ("grothmult_q_double", "grothmult_q_double"),
 }
 
-# must match the sm-perms value in templates/index.html; warmed up at startup
-DEFAULT_PERMS = "1 2 4 7 5 3 6 - 1 3 5 6 2 7 4"
-
 
 def _script_module(flavor: str):
     import importlib
@@ -130,69 +123,6 @@ def _script_module(flavor: str):
     if flavor not in FLAVORS:
         raise ValueError(f"Unknown flavor {flavor!r}")
     return importlib.import_module(f"schubmult._scripts.{FLAVORS[flavor][0]}")
-
-
-def _warm_up() -> None:
-    """Load everything a request could touch, once, right now, in this process.
-
-    The package imports lazily (SymPy/SymEngine/PuLP load on first use), which is
-    what the CLI wants but not this server: per-request computation runs in a
-    forked child that inherits this process's memory via copy-on-write, so any
-    import or first-use cost not paid here would be paid by every request.
-    Import eagerly, resolve the lazy proxies, and run each script on a tiny input
-    and on the form's default input so runtime-only imports and the kernels'
-    memoization caches are populated before forking.
-    """
-    import importlib
-
-    for modname in (
-        "symengine",
-        "sympy",
-        "sympy.printing.str",
-        "sympy.printing.pretty",
-        "sympy.printing.latex",
-        "sympy.polys",
-        "pulp",
-        "schubmult.abc",
-        "schubmult.symbolic.functions",
-        "schubmult.symbolic.symmetric_polynomials",
-        "schubmult.mult.positivity",
-    ):
-        try:
-            importlib.import_module(modname)
-        except Exception:
-            pass  # missing optional deps (e.g. pulp) shouldn't block startup
-
-    import schubmult
-    import schubmult.symbolic
-    from schubmult.utils._lazy import LazyAttr
-
-    for name in schubmult._lazy_exports:
-        try:
-            getattr(schubmult, name)
-        except Exception:
-            pass
-    for name in schubmult.symbolic.__all__:
-        try:
-            val = getattr(schubmult.symbolic, name)
-            if isinstance(val, LazyAttr):
-                val._resolve()
-        except Exception:
-            pass
-
-    for flavor, (_module, prog) in FLAVORS.items():
-        runs = [["3", "1", "2", "-", "2", "1", "3"]]
-        if "double" in flavor:
-            runs += [[*runs[0], "--display-positive"], [*runs[0], "--display-positive", "--mixed-var"]]
-        runs.append(DEFAULT_PERMS.split())
-        for args in runs:
-            try:
-                mod = _script_module(flavor)
-                # capped like a real request: some default outputs are hundreds of MB
-                with redirect_stdout(_CappedBuffer(MAX_OUTPUT_BYTES, stop_on_cap=True)), redirect_stderr(io.StringIO()):
-                    mod.main([prog, *args])
-            except (Exception, SystemExit):
-                pass
 
 
 # ---------- config ----------
@@ -208,11 +138,6 @@ MAX_INT_VALUE = 64  # reject permutation entries above this
 # stdout/stderr so a runaway script can't exhaust memory or the response body.
 MAX_OUTPUT_BYTES = int(os.environ.get("SCHUBMULT_MAX_OUTPUT_BYTES", str(1024 * 1024)))
 MAX_DOWNLOAD_BYTES = int(os.environ.get("SCHUBMULT_MAX_DOWNLOAD_BYTES", "100000000"))
-# fork() lets each request's child process reuse this (already warmed-up)
-# process's imported sympy/symengine/schubmult modules via copy-on-write,
-# instead of re-importing them from scratch (the ~seconds-long "warmup").
-# fork is only safe/available on Linux (which is what PythonAnywhere runs);
-# elsewhere fall back to spawn.
 MP_START_METHOD = os.environ.get(
     "SCHUBMULT_MP_START_METHOD",
     "fork" if sys.platform.startswith("linux") else "spawn",
@@ -441,6 +366,7 @@ _idle_lock = threading.Lock()
 
 
 def _acquire_worker() -> _Worker:
+    # Create workers only in the serving process, never while a WSGI master is importing the app.
     with _idle_lock:
         while _idle_workers:
             worker = _idle_workers.pop()
@@ -460,23 +386,6 @@ def _release_worker(worker: _Worker) -> None:
                 _idle_workers.append(worker)
                 return
     worker.kill()
-
-
-def _prime_worker() -> None:
-    """Start a worker and run the default input through it, so the first visitor
-    doesn't pay the worker's copy-on-write page faults on the warmed-up heap."""
-    try:
-        worker = _Worker(mp.get_context(MP_START_METHOD))
-        for flavor, (_module, prog) in FLAVORS.items():
-            worker.conn.send((flavor, [prog, *DEFAULT_PERMS.split()], False))
-            if not worker.conn.poll(COMPUTE_TIMEOUT):
-                worker.kill()
-                return
-            worker.conn.recv()
-    except Exception:
-        return
-    with _idle_lock:
-        _idle_workers.append(worker)
 
 
 class _ComputeTimeout(KeyboardInterrupt):
@@ -710,18 +619,6 @@ def compute():
         "elapsed_seconds": round(elapsed_seconds, 3),
     })
 
-
-if mp.current_process().name == "MainProcess":
-    # main process only. A spawned worker re-imports this module while unpickling its target,
-    # *before* multiprocessing sets parent_process(), so that check is None in the child too;
-    # current_process().name is already set to "SpawnProcess-N" at that point. Without this the
-    # child would repeat the seconds-long warm-up (eating into the compute timeout) and start a
-    # prime worker of its own, which would recurse.
-    _warm_up()
-    # keep the warmed-up heap out of GC passes, so forked workers don't copy-on-write it
-    gc.freeze()
-    if os.environ.get("SCHUBMULT_DISABLE_SUBPROCESS") != "1":
-        threading.Thread(target=_prime_worker, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)
