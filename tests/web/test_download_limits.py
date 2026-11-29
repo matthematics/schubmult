@@ -308,6 +308,24 @@ def test_signed_double_allows_mixed_variables(web_app, monkeypatch):
     assert "(-2, -1)  y_1 - z_1" in response.json["stdout"]
 
 
+@pytest.mark.parametrize(("flavor", "typ", "perms", "mixed", "line"), [
+    ("groth", "B", "-1 - -1", False, "1  (-2, 1)"),
+    ("groth", "C", "-1 - -1", False, "2  (-2, 1)"),
+    ("groth_double", "D", "-2 -1 - 2 1", False, "(-1, -2)  1"),
+    ("groth_double", "D", "-2 -1 - 2 1", True, "(-2, -1)  (-y_1 + z_1)/(1 + β*y_1)"),
+])
+def test_signed_grothendieck_products(web_app, monkeypatch, flavor, typ, perms, mixed, line):
+    monkeypatch.setattr(web_app, "_run_script", web_app._run_inline)
+    response = web_app.app.test_client().post("/api/compute", json={
+        "flavor": flavor, "type": typ, "perms": perms, "mixed_var": mixed, "display_positive": True,
+    })
+    assert response.status_code == 200 and response.json["ok"]
+    prog = "grothmult_py" if flavor == "groth" else "grothmult_double"
+    assert response.json["argv"] == [prog, "--type", typ, *(["--mixed-var"] if mixed else []), *perms.split()]
+    assert response.json["stderr"] == ""
+    assert line in response.json["stdout"].splitlines()
+
+
 @pytest.mark.parametrize(("payload", "argv", "line"), [
     ({"type": "C", "perms": "-1 - -1"}, ["--type", "C", "--display-positive", "-1", "-", "-1"], "(-1,)  r_0"),
     ({"type": "D", "perms": "-2 -1 - 2 1", "mixed_var": True},
@@ -324,6 +342,9 @@ def test_signed_double_allows_display_positive(web_app, monkeypatch, payload, ar
 
 @pytest.mark.parametrize(("payload", "message"), [
     ({"flavor": "q_double", "type": "B"}, "choose from A"),
+    ({"flavor": "q", "type": "C"}, "choose from A"),
+    ({"flavor": "groth_q", "type": "B"}, "choose from A"),
+    ({"flavor": "groth_q_double", "type": "D"}, "choose from A"),
     ({"type": "E"}, "Invalid type"),
     ({"type": None}, "Invalid type"),
     ({"perms": "-1 - 1"}, "Negative entry"),
@@ -332,6 +353,9 @@ def test_signed_double_allows_display_positive(web_app, monkeypatch, payload, ar
     ({"type": "C", "perms": "-65 - 1"}, "out of allowed range"),
     ({"type": "D", "perms": "-2 -1 - -1"}, "Permutation #2: type D requires an even number"),
     ({"type": "B", "ascode": True}, "--code"),
+    ({"flavor": "groth", "type": "C", "ascode": True}, "--code"),
+    ({"flavor": "groth_double", "type": "B", "ascode": True}, "--code"),
+    ({"flavor": "groth_double", "type": "D", "simplify": True}, "--simplify"),
     ({"type": "D", "coprod": True}, "--coprod"),
     ({"flavor": "double", "type": "B", "probabilistic": True}, "--probabilistic"),
 ])
