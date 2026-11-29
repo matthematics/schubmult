@@ -35,6 +35,16 @@
   ranks $\le 4$. Products were checked against an independent fixed-point localization of Def. 9 on all
   rank 2 pairs (types B, C, D, several $\beta$), all 276 rank 3 pairs in type D and sampled rank 3 pairs
   in types B and C. Rank $\ge 4$ products are not checked.
+- **Classical Grothendieck rings.** `ClassicalGrothendieckRing` exposes the B/C/D K-theoretic
+  multiplication kernel through `GBx`/`GCx`/`GDx` (single) and `DGBx`/`DGCx`/`DGDx` (double).
+  Double constructors accept a coefficient alphabet and `beta`, e.g.
+  `DGCx([-1], "y", beta=-1) * DGCx([2, 1], "z", beta=-1)`. Products, including single/double
+  combinations, stay in the left operand's basis and require the same classical type, primary
+  alphabet and beta. Use `ring.one * element` to change coefficient alphabets before addition.
+  This is the multiplication API: constructors, arithmetic and printing are available without
+  SageMath or symbolic expansion; full expansion, localization, mixed-basis conversion and
+  primary-variable polynomial conversion are not implemented. `expand(deep=False)` expands
+  coefficients only.
 - **Maximal principal specialization example.** `examples/max_principal_specialization.c` is a
   standalone C/OpenMP program. It computes $u(n)=\max_{w\in S_n}\mathfrak S_w(1^n)$
   ([OEIS A284661](https://oeis.org/A284661)) by exhaustive search and lists all maximizers. It uses
