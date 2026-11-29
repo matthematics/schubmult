@@ -12,12 +12,15 @@ in various settings:
 - grothmult_q_double: Quantum double Grothendieck multiplication
 - grothmult_q: Quantum (single) Grothendieck multiplication
 - schubmult_classical_double: Type B/C/D (double) Schubert multiplication via Ikeda–Mihalcea–Naruse polynomials
+- grothmult_classical: Type B/C/D K-theoretic (single and double Grothendieck) multiplication via Kirillov–Naruse polynomials
 
 Also includes positivity utilities (posify, compute_positive_rep, groth_posify, groth_posify_many) for root-based and FGL representations.
 Exports resolve lazily (PEP 562) so that importing one kernel does not load all the others.
 """
 
 _exports = {
+    "grothmult_classical": ("classical_groth", "grothmult_classical"),
+    "k_stanley_expansion": ("classical_groth", "k_stanley_expansion"),
     "classical_localization": ("classical_double", "classical_localization"),
     "classical_mixed_expansion": ("classical_double", "classical_mixed_expansion"),
     "mixed_to_classical": ("classical_double", "mixed_to_classical"),
@@ -110,6 +113,7 @@ __all__ = [
     "groth_elem_sym_poly_q",
     "groth_posify",
     "groth_posify_many",
+    "grothmult_classical",
     "grothmult_double",
     "grothmult_double_block",
     "grothmult_double_pieri",
@@ -121,6 +125,7 @@ __all__ = [
     "grothmult_q_double_pieri",
     "grothmult_q_double_top",
     "grothmult_q_pieri",
+    "k_stanley_expansion",
     "lm_quantize",
     "mixed_to_classical",
     "monk_chain",

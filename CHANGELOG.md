@@ -23,6 +23,18 @@
   with Schur $Q$-function arithmetic in `schubmult.mult.schur_q`. Products were checked against
   GKM localization on $W_3$ (all pairs) and $W_4$ (127 random pairs in type C, 47 in type B, each at
   all 384 fixed points).
+- **K-theoretic types B, C and D.** `schubmult.mult.grothmult_classical` multiplies the Grothendieck
+  classes of $Sp_{2n}/B$, $SO_{2n+1}/B$ and $SO_{2n}/B$, built on the Kirillov--Naruse construction
+  (arXiv:1504.08089, Def. 9) and indexed by `SignedPermutation`. Single products have integer
+  structure constants times powers of $\beta$; with a coefficient alphabet $y$ the equivariant constants are
+  rational in $y$ with denominators powers of $1+\beta y_i$, as in `grothmult_double`. At $\beta=0$ the
+  result is `schubmult_classical_double` (with $t_i=-y_i$ in the equivariant case). The type A
+  ingredients are the 0-Hecke algebra change of basis $\Psi(y)$ and the K-theoretic Stanley functions
+  `schubmult.mult.k_stanley_expansion`, so no symbolic expansion is used. The K-theoretic Stanley
+  expansion is truncated to a box of monomials that was checked against the unboxed expansion only for
+  ranks $\le 4$. Products were checked against an independent fixed-point localization of Def. 9 on all
+  rank 2 pairs (types B, C, D, several $\beta$), all 276 rank 3 pairs in type D and sampled rank 3 pairs
+  in types B and C. Rank $\ge 4$ products are not checked.
 - **Maximal principal specialization example.** `examples/max_principal_specialization.c` is a
   standalone C/OpenMP program. It computes $u(n)=\max_{w\in S_n}\mathfrak S_w(1^n)$
   ([OEIS A284661](https://oeis.org/A284661)) by exhaustive search and lists all maximizers. It uses
