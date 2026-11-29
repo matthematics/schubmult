@@ -286,8 +286,7 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
     schubert_type = schubert_type.upper()
     signed = schubert_type != "A"
     if signed:
-        for enabled, flag in ((ascode, "--code"), (coprod, "--coprod"),
-                              (display_positive, "--display-positive"), (probabilistic, "--probabilistic")):
+        for enabled, flag in ((ascode, "--code"), (coprod, "--coprod"), (probabilistic, "--probabilistic")):
             if enabled:
                 raise ValueError(f"{flag} is not available for type {schubert_type}.")
         argv.extend(("--type", schubert_type))

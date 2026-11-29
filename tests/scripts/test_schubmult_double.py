@@ -20,7 +20,7 @@ def check_positive(v, coprod, same, var_r):
     if same:
         if coprod:
             subs_dict = {var_r[i]: -var_r[i] for i in range(1, 100)}
-            v = expand(v.subs(subs_dict))
+            v = expand(sympify(v).subs(subs_dict))
         return str(v).find("-") == -1
     try:
         if int(v) > 0:
@@ -87,14 +87,10 @@ def assert_dict_good(
     #print(f"{coeff_dict=}",file=sys.stderr)
     # print(f"{ret_dict=}")
     var_r = GeneratingSet("r")
-    subs_dict2 = {}
-    for i in range(1, 100):
-        sm = var_a[1]
-        for j in range(1, i):
-            sm += var_r[j]
-        subs_dict2[var_a[i]] = sm
-    # if same and display_positive:
-    #     coeff_dict = {k: expand(sympify(v).subs(subs_dict2)) for k, v in coeff_dict.items()}
+    if same and display_positive:
+        assert all(check_positive(v, coprod, same, var_r) for v in ret_dict.values())
+        roots = {var_r[i]: var_a[i + 1] - var_a[i] for i in range(1, 100)}
+        ret_dict = {k: sympify(v).xreplace(roots) for k, v in ret_dict.items()}
     for k, v in coeff_dict.items():
         if expand(v) == 0:
             assert (k not in ret_dict) or (expand(v) == expand(ret_dict[k]))
@@ -306,10 +302,30 @@ def test_classical_double_cli_expands_coefficients_only_on_request():
     assert main([*args, "--expand"]) == {SignedPermutation([-1]): y[1] ** 2 - 2 * y[1] * z[1] + z[1] ** 2}
 
 
+# r_0 = y_1 (B), 2 y_1 (C), y_1 + y_2 (D) and r_i = y_{i+1} - y_i; the C case (1, -2) cancels the half in y_2 = r_0/2 + r_1.
+@pytest.mark.parametrize(
+    ("typ", "perms", "index", "expected"),
+    [
+        ("B", ["-2", "1", "-", "1", "-2"], [1, -3, 2], "r_0 + 2*r_1 + r_2"),
+        ("C", ["-2", "1", "-", "1", "-2"], [1, -3, 2], "r_0 + 4*r_1 + 2*r_2"),
+        ("C", ["-2", "1", "-", "1", "-2"], [1, -2], "(r_0 + 2*r_1)*r_1"),
+        ("D", ["-1", "-2", "-", "-1", "-2"], [-1, -2], "r_0*r_1"),
+        ("D", ["-1", "-2", "-", "-1", "-2"], [-1, -3, 2], "r_0 + r_1 + r_2"),
+    ],
+)
+def test_classical_double_cli_same_var_positive_in_roots(typ, perms, index, expected):
+    from schubmult import SignedPermutation
+    from schubmult._scripts.schubmult_double import main
+    from schubmult.symbolic import expand
+
+    result = main(["schubmult_double", "--type", typ, "--display-mode", "raw", "--display-positive", *perms])
+    assert expand(result[SignedPermutation(index)] - parse_coeff(expected)) == 0
+    assert all("-" not in str(v) for v in result.values())
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (["--type", "C", "-1", "--display-positive"], "--display-positive for type C requires --mixed-var"),
         (["--type", "B", "-1", "--code"], "--code is only supported for type A"),
         (["--type", "D", "2", "1", "-", "-1"], "even number of negative entries"),
     ],

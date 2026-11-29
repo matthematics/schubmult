@@ -185,7 +185,7 @@
     setEnabled($('sm-ascode'), $('sm-ascode-label'), typeA && caps.ascode);
     setEnabled($('sm-coprod'), $('sm-coprod-label'), typeA && caps.coprod);
     setEnabled($('sm-mixedvar'), $('sm-mixedvar-label'), caps.mixed_var);
-    const positiveEnabled = typeA && caps.display_positive &&
+    const positiveEnabled = caps.display_positive &&
       (!caps.positiveNeedsMixedVar || $('sm-mixedvar').checked);
     setEnabled($('sm-positive'), $('sm-positive-label'), positiveEnabled);
     setEnabled($('sm-parabolic'), $('sm-parabolic-row'), caps.parabolic);

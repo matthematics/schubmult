@@ -36,7 +36,7 @@ frame-ancestors` header on the server).
 | `perms`            | string  | `""`    | One-line permutations separated by `-`. E.g. `"3 1 2 - 2 1 3"`. With `ascode=true`, these are Lehmer codes instead. |
 | `ascode`           | boolean | `false` | Treat each token sequence as a Lehmer code rather than a permutation.   |
 | `coprod`           | boolean | `false` | Compute the coproduct of a single permutation along a split index list. Only honoured for `py`/`double`. With `coprod=true`, `perms` is one permutation followed by `-` followed by the split indices, e.g. `"1 4 2 3 - 1 2"`. |
-| `display_positive` | boolean | `false` | (`double`/`q_double` only) Solve a MILP to display coefficients in the root-positive form. Slower. |
+| `display_positive` | boolean | `false` | (`double`/`q_double` only) Display coefficients in a root-positive form (type A and mixed variables solve a MILP; slower). In B/C/D (`double`), a single variable set gives polynomials in the negative simple roots `r_i = y_{i+1} - y_i` and `r_0 = y_1` (B), `2*y_1` (C) or `y_1 + y_2` (D); with `mixed_var` coefficients are in `Z_{>=0}[y][y_i - z_j]` (D: `Z_{>=0}[y_i + y_j][y_i - z_j]`). |
 | `mixed_var`        | boolean | `false` | (`double`/`groth_double`/`q_double`/`groth_q_double` only) Use two variable sets `y`, `z` instead of just `y`. |
 | `parabolic`        | string  | `""`    | (`q`/`groth_q`/`q_double`/`groth_q_double` only) Space-separated block sizes of the parabolic subgroup, e.g. `"2 2"` for `Gr(2,4)` or `"1 2 1"` for `Fl(1,3;4)`. Input permutations must be increasing on each block (minimal coset representatives). Empty = full flag variety. |
 | `simplify`         | boolean | `false` | (`groth_double`/`groth_q_double` only) Print coefficients in cancelled form `numer / prod (1 + β*y_i)**e` instead of as computed. Slower. |
@@ -70,8 +70,9 @@ In D, every factor must have an even number of negative entries.
 
 Options not supported by a flavor are ignored. In B/C/D, options that would
 otherwise be available only in type A (`ascode`, `coprod`, and, for `double`,
-`display_positive` and `probabilistic`) are disabled in the form and return
-HTTP 400 if requested directly. `mixed_var` remains available for `double`.
+`probabilistic`) are disabled in the form and return HTTP 400 if requested
+directly. `mixed_var` and `display_positive` remain available for `double`,
+separately or together.
 The `groth_q` and `groth_q_double`
 flavors (quantum Grothendieck polynomials) use a conjectural quantum K-theoretic Pieri rule; their
 coefficients are polynomials in the quantum parameters `q_i` and `β` (and rational in `y` for
