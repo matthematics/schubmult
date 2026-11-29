@@ -14,7 +14,17 @@ from schubmult import Permutation
 from schubmult.abc import beta, x, y, z
 from schubmult.mult import positivity
 from schubmult.mult.double import schubmult_double, schubmult_double_pair
-from schubmult.mult.positivity import _presolve, _resolve_workers, compute_positive_rep, dualcoeff, forwardcoeff, groth_posify, groth_posify_many, posify
+from schubmult.mult.positivity import (
+    _presolve,
+    _resolve_workers,
+    _solve_milp_min_groups,
+    compute_positive_rep,
+    dualcoeff,
+    forwardcoeff,
+    groth_posify,
+    groth_posify_many,
+    posify,
+)
 from schubmult.symbolic import expand, sympify_sympy
 from schubmult.symbolic.poly.schub_poly import schubpoly
 from schubmult.utils.schub_lib import will_formula_work
@@ -85,6 +95,40 @@ def test_resolve_workers():
     assert _resolve_workers(8, 3) == 3
     assert _resolve_workers(4, 0) == 1
     assert _resolve_workers(None, 10) == 1
+
+
+def test_milp_minimizes_the_number_of_used_groups():
+    vectors = [{1: 1}, {2: 1}, {1: 1}, {2: 1}]
+    groups = [(0,), (0,), (1,), (2,)]
+    values = _solve_milp_min_groups(vectors, {1: 1, 2: 1}, groups)
+    assert values is not None
+    assert {groups[i] for i, value in enumerate(values) if value} == {(0,)}
+
+
+def test_milp_min_groups_falls_back_to_feasibility_when_not_proven_optimal(monkeypatch):
+    calls = []
+    real = positivity._is_optimal
+    monkeypatch.setattr(positivity, "_is_optimal", lambda status: bool(calls.append(status)) or (len(calls) > 1 and real(status)))
+    vectors = [{1: 1, 2: 1}, {1: 1}, {2: 1}]
+    values = _solve_milp_min_groups(vectors, {1: 2, 2: 2}, [(0,), (1,), (2,)])
+    assert len(calls) == 2
+    assert values is not None
+    assert all(sum(x * v.get(k, 0) for x, v in zip(values, vectors)) == 2 for k in (1, 2))
+
+
+def test_classical_positive_rep_groups_y_polynomial_coefficients():
+    val = (y[1] + y[2]) * (y[1] - z[1])
+    assert expand(compute_positive_rep(val, y, z, schubert_type="B") - val) == 0
+    terms = compute_positive_rep(val, y, z, schubert_type="B", as_terms=True)
+    assert list(terms) == [y[1] - z[1]]
+    assert {ys for _, ys in terms[y[1] - z[1]]} == {(y[1],), (y[2],)}
+
+
+def test_classical_positive_rep_type_d_uses_only_pair_sums():
+    assert expand(compute_positive_rep((y[1] + y[2]) * (y[1] - z[1]), y, z, schubert_type="D") - (y[1] + y[2]) * (y[1] - z[1])) == 0
+    assert expand(compute_positive_rep(y[1] * (y[1] - z[1]), y, z, schubert_type="C") - y[1] * (y[1] - z[1])) == 0
+    with pytest.raises(ValueError, match="y_i \\+ y_j"):
+        compute_positive_rep(y[1] * (y[1] - z[1]), y, z, schubert_type="D")
 
 
 # The tests below drive the scheduler with stand-ins for its two seams: a coefficient is a label whose coroutine asks for

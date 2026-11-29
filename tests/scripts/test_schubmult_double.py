@@ -231,6 +231,31 @@ def test_classical_double_cli_mixed_display(capsys):
     assert [line.strip() for line in capsys.readouterr().out.splitlines()] == ["(-1,)  y_1 - z_1", "(-2, 1)  1", "(2, -1)  1"]
 
 
+@pytest.mark.parametrize(
+    ("typ", "perms", "expected"),
+    [
+        ("B", ["-1", "-", "-1"], ["(-1,)  y_1", "(-2, 1)  1"]),
+        ("C", ["-1", "-", "-1"], ["(-1,)  2*y_1", "(-2, 1)  2"]),
+        (
+            "D",
+            ["-2", "-1", "3", "-", "-3", "2", "-1"],
+            [
+                "(-2, 3, -1)  (y_1 + y_2)*(y_1 - z_2) + (y_1 + y_2)*(y_2 - z_1)",
+                "(-3, 2, -1)  (y_1 - z_1) + (y_3 - z_2) + (y_1 + y_2)",
+                "(-4, 2, -1, 3)  1",
+                "(-3, 1, -2)  1",
+            ],
+        ),
+    ],
+)
+def test_classical_double_cli_displays_mixed_positive_form(capsys, typ, perms, expected):
+    from schubmult._scripts.schubmult_double import main
+
+    assert main(["schubmult_double", "--type", typ, "--mixed-var", "--display-positive", *perms]) == 0
+    lines = [line.strip() for line in capsys.readouterr().out.splitlines()]
+    assert lines == expected
+
+
 def test_classical_double_cli_expands_coefficients_only_on_request():
     from schubmult import SignedPermutation
     from schubmult._scripts.schubmult_double import main
@@ -244,7 +269,7 @@ def test_classical_double_cli_expands_coefficients_only_on_request():
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (["--type", "C", "-1", "--mixed-var", "--display-positive"], "--display-positive is not supported for type C"),
+        (["--type", "C", "-1", "--display-positive"], "--display-positive for type C requires --mixed-var"),
         (["--type", "B", "-1", "--code"], "--code is only supported for type A"),
         (["--type", "D", "2", "1", "-", "-1"], "even number of negative entries"),
     ],
