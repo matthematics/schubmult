@@ -293,8 +293,6 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         if getattr(args, "coprod", False):
             parser.error("--coprod is only supported for type A")
         if yz:
-            if args.display_positive and args.same:
-                parser.error(f"--display-positive for type {args.schubert_type} requires --mixed-var")
             for enabled, flag in (
                 (args.probabilistic, "--probabilistic"),
                 (args.down, "--down"),

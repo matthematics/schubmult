@@ -246,7 +246,7 @@ second coefficient alphabet is also changed to `1-1/z_i`. Explicit
 with this mode and are rejected. Add `--simplify` to cancel the rational
 coefficients. Without the flag, the existing conventions are unchanged.
 
-`--display-positive` is implemented only for type A. It writes double and quantum double coefficients as manifestly positive expressions in the differences `y_i - z_j` (Graham positivity), using integer programming to find a positive representative. Run any script with `--help` for the full option list.
+`--display-positive` writes double and quantum double coefficients as manifestly positive expressions in the differences `y_i - z_j` (Graham positivity), using integer programming to find a positive representative. For `schubmult_double` with a single variable set, each coefficient is instead written as an expanded polynomial in the negative simple roots `r_i = y_{i+1} - y_i`, together with `r_0 = y_1` (B), `r_0 = 2*y_1` (C) or `r_0 = y_1 + y_2` (D) in the classical types. Types B/C/D also support `--mixed-var`, writing each coefficient in `Z_{>=0}[y_i][y_i - z_j]` (type D: `Z_{>=0}[y_i + y_j][y_i - z_j]`). Run any script with `--help` for the full option list.
 
 For `grothmult_double --mixed-var --display-positive`, `--jobs N` (`-j N`) sets how many coefficient integer programs to solve concurrently. The default is 1; increase it to enable parallelism. The output does not depend on the number of jobs. Each solver runs as a separate process with its own memory, which is large for the hardest products, so lower `--jobs` if memory is tight. From Python, use `schubmult.mult.groth_posify_many` with `max_workers` (default 1).
 
