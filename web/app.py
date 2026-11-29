@@ -17,7 +17,7 @@ Configuration via environment variables:
                                 Default: 'self' only.
                                 Example: "https://your-site.com,https://www.your-site.com"
     SCHUBMULT_COMPUTE_TIMEOUT   Per-request compute timeout in seconds.
-                                Default: 8.
+                                Default: 30.
     SCHUBMULT_MAX_PERM_LENGTH   Max integers across all permutations in a
                                 single request. Default: 64.
     SCHUBMULT_ENABLE_MULT       Set to "1" to enable the --mult polynomial
@@ -44,6 +44,7 @@ import multiprocessing as mp
 import os
 import re
 import shlex
+import signal
 import sys
 import threading
 import time
@@ -195,7 +196,7 @@ ALLOWED_ORIGINS = [
     o.strip() for o in os.environ.get("SCHUBMULT_ALLOWED_ORIGINS", "").split(",")
     if o.strip()
 ]
-COMPUTE_TIMEOUT = float(os.environ.get("SCHUBMULT_COMPUTE_TIMEOUT", "8"))
+COMPUTE_TIMEOUT = float(os.environ.get("SCHUBMULT_COMPUTE_TIMEOUT", "30"))
 MAX_PERM_LENGTH = int(os.environ.get("SCHUBMULT_MAX_PERM_LENGTH", "64"))  # the compute timeout is the real guard
 ENABLE_MULT = os.environ.get("SCHUBMULT_ENABLE_MULT", "0") == "1"
 MAX_INT_VALUE = 64  # reject permutation entries above this
@@ -400,22 +401,36 @@ def _serve(conn) -> None:
         conn.send((out, err, elapsed))
 
 
+def _worker_main(conn) -> None:
+    if os.name == "posix":
+        os.setsid()  # Let a timeout stop external solvers along with this worker.
+    _serve(conn)
+
+
+class _WorkerUnavailable(RuntimeError):
+    pass
+
+
 class _Worker:
     def __init__(self, ctx):
         self.owner = os.getpid()
         self.conn, child_conn = ctx.Pipe()
-        self.proc = ctx.Process(target=_serve, args=(child_conn,), daemon=True)
+        self.proc = ctx.Process(target=_worker_main, args=(child_conn,), daemon=True)
         self.proc.start()
         child_conn.close()
         self.uses = 0
 
     def kill(self) -> None:
         self.conn.close()
-        self.proc.terminate()
-        self.proc.join(1.0)
         if self.proc.is_alive():
-            self.proc.kill()
-            self.proc.join()
+            if os.name == "posix":
+                try:
+                    os.killpg(self.proc.pid, signal.SIGKILL)
+                except ProcessLookupError:  # worker hasn't called setsid() yet
+                    self.proc.kill()
+            else:
+                self.proc.kill()
+        self.proc.join(1.0)
 
 
 _idle_workers: list[_Worker] = []
@@ -462,7 +477,7 @@ def _prime_worker() -> None:
 
 
 def _run_inline(flavor: str, argv: list[str], *, download: bool = False) -> tuple[str, str, bool, float]:
-    """Fallback: run in-process (no timeout). Used when multiprocessing fails."""
+    """Capture CLI output inside the compute worker."""
     out = _CappedBuffer(MAX_DOWNLOAD_BYTES if download else MAX_OUTPUT_BYTES, stop_on_cap=True, count_bytes=download)
     err = _CappedBuffer(MAX_OUTPUT_BYTES)
     start = time.perf_counter()
@@ -484,31 +499,31 @@ def _run_inline(flavor: str, argv: list[str], *, download: bool = False) -> tupl
 
 
 def _run_script(flavor: str, argv: list[str], *, download: bool = False) -> tuple[str, str, bool, float]:
-    """Run the script in a (reused) worker process with a hard timeout, falling
-    back to in-process execution if multiprocessing isn't available.
+    """Run the script in a (reused) worker process with a hard timeout.
 
     Returns (stdout, stderr, timed_out, elapsed_seconds). elapsed_seconds
     times only the script's main() call, not process spawn/import overhead.
     """
     if os.environ.get("SCHUBMULT_DISABLE_SUBPROCESS") == "1":
-        return _run_inline(flavor, argv, download=download)
+        raise _WorkerUnavailable("Computation is unavailable: the server's compute workers are disabled.")
+    deadline = time.monotonic() + COMPUTE_TIMEOUT
     try:
         worker = _acquire_worker()
-    except Exception:
-        # Fall back to inline if subprocess machinery fails (e.g. some
-        # restricted hosts disallow exec/fork).
-        return _run_inline(flavor, argv, download=download)
+    except (OSError, RuntimeError, ValueError, AssertionError) as e:
+        raise _WorkerUnavailable("The server could not start a compute worker. Please try again later.") from e
     try:
         worker.conn.send((flavor, argv, download))
         # read before joining: a child blocked writing a large result into the pipe never exits
-        if not worker.conn.poll(COMPUTE_TIMEOUT):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not worker.conn.poll(remaining):
             worker.kill()
-            return ("", f"Computation exceeded {COMPUTE_TIMEOUT}s timeout.\n", True, COMPUTE_TIMEOUT)
+            return ("", f"Computation exceeded the {COMPUTE_TIMEOUT:g}-second limit and was stopped. "
+                        "Try smaller permutations or run the command locally.\n", True, COMPUTE_TIMEOUT)
         out, err, elapsed = worker.conn.recv()
-    except (EOFError, OSError):
+    except (EOFError, OSError) as e:
         worker.kill()
-        return ("", "Worker exited without producing output. "
-                    "Set SCHUBMULT_DISABLE_SUBPROCESS=1 to run inline.\n", False, 0.0)
+        raise _WorkerUnavailable("The compute worker exited without returning a result. "
+                                 "Try smaller permutations or run the command locally.") from e
     _release_worker(worker)
     return (out, err, False, elapsed)
 
@@ -517,7 +532,10 @@ def _run_script(flavor: str, argv: list[str], *, download: bool = False) -> tupl
 
 @app.context_processor
 def _widget_types():
-    return {"types_by_flavor": {flavor: supported_schubert_types(prog) for flavor, (_, prog) in FLAVORS.items()}}
+    return {
+        "types_by_flavor": {flavor: supported_schubert_types(prog) for flavor, (_, prog) in FLAVORS.items()},
+        "compute_timeout": COMPUTE_TIMEOUT,
+    }
 
 
 def _csp_header() -> str:
@@ -630,7 +648,11 @@ def compute():
         return jsonify({"ok": False, "error": str(e)}), 400
 
     _log_access(flavor, argv, status="run")
-    stdout, stderr, timed_out, elapsed_seconds = _run_script(flavor, argv, download=download)
+    try:
+        stdout, stderr, timed_out, elapsed_seconds = _run_script(flavor, argv, download=download)
+    except _WorkerUnavailable as e:
+        _log_access(flavor, argv, status="unavailable", error=str(e.__cause__ or e))
+        return jsonify({"ok": False, "error": str(e), "argv": argv}), 503
     if timed_out:
         _log_access(flavor, argv, status="timeout")
     return jsonify({
@@ -639,6 +661,7 @@ def compute():
         "stdout": stdout,
         "stderr": stderr,
         "timed_out": timed_out,
+        **({"error": stderr.strip()} if timed_out else {}),
         "elapsed_seconds": round(elapsed_seconds, 3),
     })
 

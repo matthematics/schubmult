@@ -80,8 +80,11 @@ Returns `{"ok": true, "argv": [...], "stdout": "...", "stderr": "..."}`.
 
 ## Notes
 
-- The app calls each script's `main(argv)` directly (no subprocess), so it
-  shares the importing process's Python environment.
+- A compute worker calls the script's `main(argv)`. Computations have a
+  **30-second limit** by default (`SCHUBMULT_COMPUTE_TIMEOUT`). If a computation
+  times out, the widget shows the limit and the command you can run locally.
+  If the server does not reply, the widget stops waiting two seconds past the
+  configured limit. Transferring a completed download is not computation time.
 - For production, wrap in a real WSGI server (gunicorn / waitress) and put a
   rate limiter in front; permutation arguments are validated but the
   `--mult` polynomial expression is passed to `sympify` and should be treated

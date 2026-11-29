@@ -126,7 +126,7 @@
 
   <div class="row">
     <button id="sm-go">Compute</button>
-    <span id="sm-status" style="margin-left: 1em; color: #555;"></span>
+    <span id="sm-status" role="status" style="margin-left: 1em; color: #555;"></span>
   </div>
 
   <div class="row">
@@ -152,6 +152,7 @@
   const errEl = $('sm-err');
   const errRow = $('sm-err-row');
   const typesByFlavor = {{ types_by_flavor | tojson }};
+  const computeTimeout = {{ compute_timeout | tojson }};
   const typeSelect = $('sm-type');
 
   // Which checkbox options are meaningful for each flavor. Anything not
@@ -229,7 +230,8 @@
 
   $('sm-go').addEventListener('click', async () => {
     const download = $('sm-download').checked;
-    status.textContent = 'computing…';
+    $('sm-go').disabled = true;
+    status.textContent = `computing… (${computeTimeout}-second limit)`;
     argvEl.textContent = '';
     outEl.textContent = '';
     errEl.textContent = '';
@@ -251,16 +253,33 @@
       download: download,
     };
 
+    const controller = new AbortController();
+    // Give the server time to return its timeout message, even through a proxy.
+    const timer = setTimeout(() => controller.abort(), (computeTimeout + 2) * 1000);
     try {
       const r = await fetch('/api/compute', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
+      if (r.status === 504 || r.status === 408) {
+        throw new Error('The server timed out before returning a result. Try smaller permutations or run the computation locally.');
+      }
+      if (!r.headers.get('content-type')?.includes('application/json')) {
+        throw new Error(`The server did not return a computation result (HTTP ${r.status}). Please try again later.`);
+      }
+      // The API buffers the result before sending headers. Don't count time
+      // transferring a completed download against its computation budget.
+      if (download && r.ok) {
+        clearTimeout(timer);
+        status.textContent = 'receiving output…';
+      }
       const j = await r.json();
-      if (!j.ok) {
-        status.textContent = '';
-        errEl.textContent = j.error || 'Unknown error';
+      argvEl.textContent = (j.argv || []).join(' ');
+      if (!r.ok || !j.ok) {
+        status.textContent = j.timed_out ? 'timed out' : '';
+        errEl.textContent = j.error || j.stderr || `Computation failed (HTTP ${r.status}).`;
         errRow.style.display = 'block';
         return;
       }
@@ -268,7 +287,6 @@
       if (typeof j.elapsed_seconds === 'number') {
         status.textContent += ` (computed in ${j.elapsed_seconds.toFixed(3)}s)`;
       }
-      argvEl.textContent = (j.argv || []).join(' ');
       if (j.stderr && j.stderr.trim()) {
         errEl.textContent = j.stderr;
         errRow.style.display = 'block';
@@ -281,8 +299,13 @@
       }
     } catch (e) {
       status.textContent = '';
-      errEl.textContent = String(e);
+      errEl.textContent = controller.signal.aborted
+        ? `No result received within ${computeTimeout + 2} seconds (computation limit: ${computeTimeout} seconds). Try smaller permutations or try again later.`
+        : e.message;
       errRow.style.display = 'block';
+    } finally {
+      clearTimeout(timer);
+      $('sm-go').disabled = false;
     }
   });
 
