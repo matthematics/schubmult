@@ -231,6 +231,7 @@ def test_classical_double_cli_mixed_display(capsys):
     assert [line.strip() for line in capsys.readouterr().out.splitlines()] == ["(-1,)  y_1 - z_1", "(-2, 1)  1", "(2, -1)  1"]
 
 
+@pytest.mark.parametrize("solver", ["default", "cbc"])
 @pytest.mark.parametrize(
     ("typ", "perms", "expected"),
     [
@@ -248,12 +249,51 @@ def test_classical_double_cli_mixed_display(capsys):
         ),
     ],
 )
-def test_classical_double_cli_displays_mixed_positive_form(capsys, typ, perms, expected):
+def test_classical_double_cli_displays_mixed_positive_form(capsys, monkeypatch, solver, typ, perms, expected):
+    import ast
+
+    import pulp
+
     from schubmult._scripts.schubmult_double import main
+    from schubmult.abc import y, z
+    from schubmult.symbolic import expand
+
+    if solver == "cbc":
+        monkeypatch.setattr(pulp.HiGHS_CMD, "available", lambda self: False)
+
+    generators = {y[i] - z[j] for i in range(1, 4) for j in range(1, 3)}
+    if typ == "D":
+        generators |= {y[i] + y[j] for i in range(1, 4) for j in range(i + 1, 4)}
+    else:
+        generators.update(y[i] for i in range(1, 4))
+
+    # The AST retains parentheses that symbolic parsing flattens in sums of generators.
+    def is_positive(node):
+        if parse_coeff(ast.unparse(node)) in generators:
+            return True
+        if isinstance(node, ast.Constant):
+            return isinstance(node.value, int) and node.value >= 0
+        if not isinstance(node, ast.BinOp):
+            return False
+        if isinstance(node.op, (ast.Add, ast.Mult)):
+            return is_positive(node.left) and is_positive(node.right)
+        return (
+            isinstance(node.op, ast.Pow)
+            and isinstance(node.right, ast.Constant)
+            and isinstance(node.right.value, int)
+            and node.right.value >= 0
+            and is_positive(node.left)
+        )
 
     assert main(["schubmult_double", "--type", typ, "--mixed-var", "--display-positive", *perms]) == 0
     lines = [line.strip() for line in capsys.readouterr().out.splitlines()]
-    assert lines == expected
+    assert len(lines) == len(expected)
+    for line, expected_line in zip(lines, expected):
+        index, coefficient = line.split("  ", 1)
+        expected_index, expected_coefficient = expected_line.split("  ", 1)
+        assert index == expected_index
+        assert expand(parse_coeff(coefficient) - parse_coeff(expected_coefficient)) == 0
+        assert is_positive(ast.parse(coefficient, mode="eval").body), coefficient
 
 
 def test_classical_double_cli_expands_coefficients_only_on_request():
