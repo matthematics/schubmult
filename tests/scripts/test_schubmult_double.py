@@ -5,7 +5,7 @@ import pytest
 
 from schubmult.utils.test_utils import get_json, load_json_test_names
 from schubmult.utils.parsing import parse_coeff
-from schubmult import GeneratingSet
+from schubmult import DSBx, DSCx, DSDx, GeneratingSet
 
 def check_positive(v, coprod, same, var_r):
     # if same, should be no minus signs
@@ -20,7 +20,7 @@ def check_positive(v, coprod, same, var_r):
     if same:
         if coprod:
             subs_dict = {var_r[i]: -var_r[i] for i in range(1, 100)}
-            v = expand(v.subs(subs_dict))
+            v = expand(sympify(v).subs(subs_dict))
         return str(v).find("-") == -1
     try:
         if int(v) > 0:
@@ -87,14 +87,10 @@ def assert_dict_good(
     #print(f"{coeff_dict=}",file=sys.stderr)
     # print(f"{ret_dict=}")
     var_r = GeneratingSet("r")
-    subs_dict2 = {}
-    for i in range(1, 100):
-        sm = var_a[1]
-        for j in range(1, i):
-            sm += var_r[j]
-        subs_dict2[var_a[i]] = sm
-    # if same and display_positive:
-    #     coeff_dict = {k: expand(sympify(v).subs(subs_dict2)) for k, v in coeff_dict.items()}
+    if same and display_positive:
+        assert all(check_positive(v, coprod, same, var_r) for v in ret_dict.values())
+        roots = {var_r[i]: var_a[i + 1] - var_a[i] for i in range(1, 100)}
+        ret_dict = {k: sympify(v).xreplace(roots) for k, v in ret_dict.items()}
     for k, v in coeff_dict.items():
         if expand(v) == 0:
             assert (k not in ret_dict) or (expand(v) == expand(ret_dict[k]))
@@ -211,6 +207,136 @@ def test_with_same_args_exec(capsys, json_file):
     input_dict = {(permtrim(perms[0])) if not ascode else (permtrim(uncode(perms[0]))): 1}
     indices = tuple(perms[1])    
     assert_dict_good(v_tuple, input_dict, ret_dict, coprod, indices, same, display_positive)
+
+
+@pytest.mark.parametrize(("typ", "index", "basis"), [("B", [-1], DSBx), ("C", [-1], DSCx), ("D", [-2, -1], DSDx)])
+def test_classical_double_cli(typ, index, basis):
+    from schubmult._scripts.schubmult_double import main
+    from schubmult.abc import y, z
+
+    args = ["schubmult_double", "--type", typ, "--display-mode", "raw", *map(str, index)]
+    assert main([*args, "-", *map(str, index)]) == dict(basis(index) * basis(index))
+
+    assert main([*args, "-", "2", "1", "-", "2", "1", "--mixed-var"]) == dict(basis(index, y) * basis([2, 1], z) * basis([2, 1], z))
+
+
+def test_classical_double_cli_mixed_display(capsys):
+    from schubmult._scripts.schubmult_double import main
+
+    assert main(["schubmult_double", "--type", "C", "-1", "-", "2", "1", "--mixed-var"]) == 0
+    assert [line.strip() for line in capsys.readouterr().out.splitlines()] == ["(-1,)  y_1 - z_1", "(-2, 1)  1", "(2, -1)  1"]
+
+
+@pytest.mark.parametrize("solver", ["default", "cbc"])
+@pytest.mark.parametrize(
+    ("typ", "perms", "expected"),
+    [
+        ("B", ["-1", "-", "-1"], ["(-1,)  y_1", "(-2, 1)  1"]),
+        ("C", ["-1", "-", "-1"], ["(-1,)  2*y_1", "(-2, 1)  2"]),
+        (
+            "D",
+            ["-2", "-1", "3", "-", "-3", "2", "-1"],
+            [
+                "(-2, 3, -1)  (y_1 + y_2)*(y_1 - z_2) + (y_1 + y_2)*(y_2 - z_1)",
+                "(-3, 2, -1)  (y_1 - z_1) + (y_3 - z_2) + (y_1 + y_2)",
+                "(-4, 2, -1, 3)  1",
+                "(-3, 1, -2)  1",
+            ],
+        ),
+    ],
+)
+def test_classical_double_cli_displays_mixed_positive_form(capsys, monkeypatch, solver, typ, perms, expected):
+    import ast
+
+    import pulp
+
+    from schubmult._scripts.schubmult_double import main
+    from schubmult.abc import y, z
+    from schubmult.symbolic import expand
+
+    if solver == "cbc":
+        monkeypatch.setattr(pulp.HiGHS_CMD, "available", lambda self: False)
+
+    generators = {y[i] - z[j] for i in range(1, 4) for j in range(1, 3)}
+    if typ == "D":
+        generators |= {y[i] + y[j] for i in range(1, 4) for j in range(i + 1, 4)}
+    else:
+        generators.update(y[i] for i in range(1, 4))
+
+    # The AST retains parentheses that symbolic parsing flattens in sums of generators.
+    def is_positive(node):
+        if parse_coeff(ast.unparse(node)) in generators:
+            return True
+        if isinstance(node, ast.Constant):
+            return isinstance(node.value, int) and node.value >= 0
+        if not isinstance(node, ast.BinOp):
+            return False
+        if isinstance(node.op, (ast.Add, ast.Mult)):
+            return is_positive(node.left) and is_positive(node.right)
+        return (
+            isinstance(node.op, ast.Pow)
+            and isinstance(node.right, ast.Constant)
+            and isinstance(node.right.value, int)
+            and node.right.value >= 0
+            and is_positive(node.left)
+        )
+
+    assert main(["schubmult_double", "--type", typ, "--mixed-var", "--display-positive", *perms]) == 0
+    lines = [line.strip() for line in capsys.readouterr().out.splitlines()]
+    assert len(lines) == len(expected)
+    for line, expected_line in zip(lines, expected):
+        index, coefficient = line.split("  ", 1)
+        expected_index, expected_coefficient = expected_line.split("  ", 1)
+        assert index == expected_index
+        assert expand(parse_coeff(coefficient) - parse_coeff(expected_coefficient)) == 0
+        assert is_positive(ast.parse(coefficient, mode="eval").body), coefficient
+
+
+def test_classical_double_cli_expands_coefficients_only_on_request():
+    from schubmult import SignedPermutation
+    from schubmult._scripts.schubmult_double import main
+    from schubmult.abc import y, z
+
+    args = ["schubmult_double", "--type", "B", "--display-mode", "raw", "-1", "--mult", "(y_1-z_1)**2"]
+    assert main(args) == {SignedPermutation([-1]): (y[1] - z[1]) ** 2}
+    assert main([*args, "--expand"]) == {SignedPermutation([-1]): y[1] ** 2 - 2 * y[1] * z[1] + z[1] ** 2}
+
+
+# r_0 = y_1 (B), 2 y_1 (C), y_1 + y_2 (D) and r_i = y_{i+1} - y_i; the C case (1, -2) cancels the half in y_2 = r_0/2 + r_1.
+@pytest.mark.parametrize(
+    ("typ", "perms", "index", "expected"),
+    [
+        ("B", ["-2", "1", "-", "1", "-2"], [1, -3, 2], "r_0 + 2*r_1 + r_2"),
+        ("C", ["-2", "1", "-", "1", "-2"], [1, -3, 2], "r_0 + 4*r_1 + 2*r_2"),
+        ("C", ["-2", "1", "-", "1", "-2"], [1, -2], "(r_0 + 2*r_1)*r_1"),
+        ("D", ["-1", "-2", "-", "-1", "-2"], [-1, -2], "r_0*r_1"),
+        ("D", ["-1", "-2", "-", "-1", "-2"], [-1, -3, 2], "r_0 + r_1 + r_2"),
+    ],
+)
+def test_classical_double_cli_same_var_positive_in_roots(typ, perms, index, expected):
+    from schubmult import SignedPermutation
+    from schubmult._scripts.schubmult_double import main
+    from schubmult.symbolic import expand
+
+    result = main(["schubmult_double", "--type", typ, "--display-mode", "raw", "--display-positive", *perms])
+    assert expand(result[SignedPermutation(index)] - parse_coeff(expected)) == 0
+    assert all("-" not in str(v) for v in result.values())
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--type", "B", "-1", "--code"], "--code is only supported for type A"),
+        (["--type", "D", "2", "1", "-", "-1"], "even number of negative entries"),
+    ],
+)
+def test_classical_double_cli_errors(capsys, args, message):
+    from schubmult._scripts.schubmult_double import main
+
+    with pytest.raises(SystemExit) as exc_info:
+        main(["schubmult_double", *args])
+    assert exc_info.value.code == 2
+    assert message in capsys.readouterr().err
 
 
 if __name__ == "__main__":

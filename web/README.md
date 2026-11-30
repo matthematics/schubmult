@@ -17,6 +17,20 @@ Then visit:
 - `http://localhost:5000/` — full page
 - `http://localhost:5000/embed` — bare widget (no `<html>` chrome)
 
+Choose **Type** next to **Flavor**. `schubmult_py`, `schubmult_double`,
+`grothmult_py`, and `grothmult_double` support A (the default), B, C, and D.
+All quantum flavors are fixed at A.
+For B/C/D, enter signed permutations with a standalone `-` between factors.
+For example, select **schubmult_double**, **C**, and **Mixed variables** and
+enter `-1 - 2 1`. Type D needs an even number of negative entries in each
+factor. **Lehmer code input** is cleared and disabled outside type A.
+For `grothmult_double`, all factors use `y` by default; **Mixed variables**
+uses `z` for every factor after the first and keeps the result in the `y` basis.
+**Display positive** is unavailable for Grothendieck products. For
+`schubmult_double` it also works in B/C/D: with a single variable set it
+writes each coefficient in the negative simple roots `r_i`, and with
+**Mixed variables** in `y` and the differences `y_i - z_j`.
+
 Select **Download output as a text file instead of displaying it** before
 computing to save the result as a UTF-8 `.txt` file. When unchecked, results
 appear in the result box as before. The command and any errors or warnings
@@ -36,7 +50,7 @@ For **grothmult_double** and **grothmult_q_double**, select **Multiplicative
 variables** to calculate at `beta=-1` with coefficient coordinates `1-1/y_i`
 (also `1-1/z_i` when mixed variables are selected), using `ChangeOfVariables`.
 The checkbox is disabled and cleared for other flavors. It is off by default;
-leave it unchecked for the existing symbolic-beta convention. **Simplify
+leave it unchecked for the existing symbolic-beta convention. In type A, **Simplify
 coefficients** cancels the resulting rational coefficients. The coordinate
 conversion leaves quantum parameters unchanged and also works with parabolic
 projection and output downloads.
@@ -58,6 +72,7 @@ needed to run the widget. The bundled WordPress plugin includes this permission.
 ```json
 {
   "flavor": "py" | "groth" | "double" | "groth_double" | "q" | "groth_q" | "q_double" | "groth_q_double",
+  "type": "A",
   "perms": "3 1 2 - 2 1 3",
   "ascode": false,
   "coprod": false,
@@ -72,8 +87,11 @@ Returns `{"ok": true, "argv": [...], "stdout": "...", "stderr": "..."}`.
 
 ## Notes
 
-- The app calls each script's `main(argv)` directly (no subprocess), so it
-  shares the importing process's Python environment.
+- A compute worker calls the script's `main(argv)`. Computations have a
+  **30-second limit** by default (`SCHUBMULT_COMPUTE_TIMEOUT`). If a computation
+  times out, the widget shows the limit and the command you can run locally.
+  If the server does not reply, the widget stops waiting two seconds past the
+  configured limit. Transferring a completed download is not computation time.
 - For production, wrap in a real WSGI server (gunicorn / waitress) and put a
   rate limiter in front; permutation arguments are validated but the
   `--mult` polynomial expression is passed to `sympify` and should be treated

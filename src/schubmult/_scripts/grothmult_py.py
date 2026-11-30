@@ -3,6 +3,7 @@
 Example:
     grothmult_py 3 1 2 - 2 1 3
     grothmult_py --code 2 0 - 1 0
+    grothmult_py --type B -1 - -1 --beta=-1
 """
 
 import sys
@@ -18,7 +19,8 @@ def main(argv=None):
     """Entry point for the ``grothmult_py`` console script.
 
     Parses permutations (or, with ``--code``, Lehmer codes) from ``argv``, multiplies
-    their Grothendieck polynomials via `schubmult.mult.groth.grothmult_py`, and prints
+    their Grothendieck polynomials via `schubmult.mult.groth.grothmult_py` (type A)
+    or the classical Grothendieck ring (signed one-line notation, types B/C/D), and prints
     the resulting coefficient dictionary ``{Permutation: coefficient}`` (coefficients are
     Laurent polynomials in the K-theory parameter ``beta``). Returns the raw result dict
     when the caller passes a ``None`` formatter (e.g. from tests); otherwise prints and
@@ -38,33 +40,29 @@ def main(argv=None):
         mulstring = args.mulstring
         perms = args.perms
 
-        for perm in perms:
-            try:
-                for i in range(len(perm)):
-                    perm[i] = int(perm[i])
-            except Exception as e:
-                print("Permutations must have integer values")
-                raise e
-
         ascode = args.ascode
         Permutation.print_as_code = ascode
         pr = args.pr
         raw_result_dict = {}
-        beta = sympify(args.beta) if args.beta is not None else Gx._beta
+        if args.schubert_type != "A":
+            from schubmult._scripts._classical_groth import classical_product
 
-        if ascode:
-            perms = [Permutation(uncode(perm)) for perm in perms]
+            coeff_dict = classical_product(args)
         else:
-            perms = [Permutation(perm) for perm in perms]
-        perms.sort(reverse=True, key=lambda perm: sum((~perm).theta()) - perm.inv)
+            beta = sympify(args.beta) if args.beta is not None else Gx._beta
+            if ascode:
+                perms = [Permutation(uncode(perm)) for perm in perms]
+            else:
+                perms = [Permutation(perm) for perm in perms]
+            perms.sort(reverse=True, key=lambda perm: sum((~perm).theta()) - perm.inv)
 
-        coeff_dict = {Permutation([*perms[0]]): 1}
+            coeff_dict = {Permutation([*perms[0]]): 1}
 
-        for perm in perms[1:]:
-            coeff_dict = grothmult_py(coeff_dict, Permutation(perm), beta)
-        if mult:
-            mul_exp = sympify(mulstring)
-            coeff_dict = mult_poly_groth(coeff_dict, mul_exp, x, beta)
+            for perm in perms[1:]:
+                coeff_dict = grothmult_py(coeff_dict, Permutation(perm), beta)
+            if mult:
+                mul_exp = sympify(mulstring)
+                coeff_dict = mult_poly_groth(coeff_dict, mul_exp, x, beta)
 
         if pr or formatter is None:
             for perm, val in coeff_dict.items():

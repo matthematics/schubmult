@@ -32,13 +32,14 @@ frame-ancestors` header on the server).
 | Field              | Type    | Default | Description                                                             |
 |--------------------|---------|---------|-------------------------------------------------------------------------|
 | `flavor`           | string  | `"py"`  | Which kernel: `py`, `groth`, `double`, `groth_double`, `q`, `groth_q`, `q_double`, or `groth_q_double`. See below. |
+| `type`             | string  | `"A"`   | Classical type (case-insensitive). `py`, `double`, `groth`, and `groth_double` accept A, B, C, D. All quantum flavors accept only A. Unsupported types return HTTP 400. |
 | `perms`            | string  | `""`    | One-line permutations separated by `-`. E.g. `"3 1 2 - 2 1 3"`. With `ascode=true`, these are Lehmer codes instead. |
-| `ascode`           | boolean | `false` | Treat each token sequence as a Lehmer code rather than a permutation.   |
+| `ascode`           | boolean | `false` | Type A only: treat each token sequence as a Lehmer code rather than a permutation. |
 | `coprod`           | boolean | `false` | Compute the coproduct of a single permutation along a split index list. Only honoured for `py`/`double`. With `coprod=true`, `perms` is one permutation followed by `-` followed by the split indices, e.g. `"1 4 2 3 - 1 2"`. |
-| `display_positive` | boolean | `false` | (`double`/`q_double` only) Solve a MILP to display coefficients in the root-positive form. Slower. |
+| `display_positive` | boolean | `false` | (`double`/`q_double` only) Display coefficients in a root-positive form (type A and mixed variables solve a MILP; slower). In B/C/D (`double`), a single variable set gives polynomials in the negative simple roots `r_i = y_{i+1} - y_i` and `r_0 = y_1` (B), `2*y_1` (C) or `y_1 + y_2` (D); with `mixed_var` coefficients are in `Z_{>=0}[y][y_i - z_j]` (D: `Z_{>=0}[y_i + y_j][y_i - z_j]`). |
 | `mixed_var`        | boolean | `false` | (`double`/`groth_double`/`q_double`/`groth_q_double` only) Use two variable sets `y`, `z` instead of just `y`. |
 | `parabolic`        | string  | `""`    | (`q`/`groth_q`/`q_double`/`groth_q_double` only) Space-separated block sizes of the parabolic subgroup, e.g. `"2 2"` for `Gr(2,4)` or `"1 2 1"` for `Fl(1,3;4)`. Input permutations must be increasing on each block (minimal coset representatives). Empty = full flag variety. |
-| `simplify`         | boolean | `false` | (`groth_double`/`groth_q_double` only) Print coefficients in cancelled form `numer / prod (1 + β*y_i)**e` instead of as computed. Slower. |
+| `simplify`         | boolean | `false` | (Type A `groth_double`/`groth_q_double` only) Print coefficients in cancelled form `numer / prod (1 + β*y_i)**e` instead of as computed. Slower. |
 | `multiplicative_variables` | boolean | `false` | (`groth_double`/`groth_q_double` only) Set `β=-1` and calculate with coefficient coordinates `1-1/y_i` (also `1-1/z_i` with `mixed_var=true`), using `ChangeOfVariables`. |
 | `probabilistic`    | boolean | `false` | (`double`/`q_double` only, not with `coprod`) Prune intermediate terms that vanish at random points of a prime field (Schwartz–Zippel). Much faster on large products and the output contains only nonzero coefficients; a product is wrong with probability below 10⁻²⁰. |
 | `mult`             | string  | `""`    | (Disabled by default on this host for security.) Polynomial factor parsed by SymPy. |
@@ -46,10 +47,14 @@ frame-ancestors` header on the server).
 
 ### Permutation input rules (when `ascode=false`)
 
-Each `-`-separated chunk must be a **bona fide permutation of `{1,…,n}`**:
+In type A, each `-`-separated chunk must be a **bona fide permutation of `{1,…,n}`**:
 distinct positive integers forming the initial interval. The server will
 reject input like `1 1 2` or `3 1 4` with an explanatory `400`. If you wanted
 a Lehmer code (which has no such constraint), set `ascode=true`.
+
+In B/C/D, the **absolute values** in each chunk must permute `1..n`. A minus
+sign attached to an integer is its sign; a standalone `-` separates factors.
+In D, every factor must have an even number of negative entries.
 
 ### Flavor / option compatibility matrix
 
@@ -63,8 +68,15 @@ a Lehmer code (which has no such constraint), set `ascode=true`.
 | `multiplicative_variables` | — | — | — | ✓ | — | — | — | ✓ |
 | `probabilistic`    |  —   |    —    |    ✓     |       —        |  —  |     —     |     ✓      |        —         |
 
-Unsupported options are silently ignored for that flavor.  The `groth_q` and `groth_q_double`
-flavors (quantum Grothendieck polynomials) use a conjectural quantum K-theoretic Pieri rule; their
+Options not supported by a flavor are ignored. In B/C/D, options that would
+otherwise be available only in type A (`ascode`, `coprod`, `double`'s
+`probabilistic`, and `groth_double`'s `simplify`) are disabled in the form and
+return HTTP 400 if requested directly. Both `double` and `groth_double` support
+`mixed_var`: the first factor and the result use `y`, and every later factor uses
+`z`. Without it all factors use `y`. Only `double` supports `display_positive`
+for these types.
+The `groth_q` and `groth_q_double`
+flavors (quantum Grothendieck polynomials) use a proved type A quantum K-theoretic Pieri rule; their
 coefficients are polynomials in the quantum parameters `q_i` and `β` (and rational in `y` for
 `groth_q_double`).  With `parabolic`, `q`/`q_double` use the Peterson--Woodward comparison
 (quantum cohomology) while `groth_q`/`groth_q_double` project by Kato's ring homomorphism
@@ -85,8 +97,9 @@ ignored for unsupported flavors.
 - **`SCHUBMULT_MAX_PERM_LENGTH`** integers per request (default 64, may be
   lower on this host). Each integer counts; `-` separators don't.
 - **Per-entry range:** integers must be in `[-64, 64]`.
-- **Compute timeout:** `SCHUBMULT_COMPUTE_TIMEOUT` seconds (default 8). On
-  timeout, the response has `ok: false` and `timed_out: true`.
+- **Compute timeout:** `SCHUBMULT_COMPUTE_TIMEOUT` seconds (default 30). On
+  timeout, the server stops the worker and returns HTTP `200` with `ok: false`,
+  `timed_out: true`, and an `error` message stating the configured limit.
 - **Displayed stdout and stderr:** `SCHUBMULT_MAX_OUTPUT_BYTES` (default
   1,048,576 characters; the legacy setting counts characters, not bytes).
 - **Download stdout:** with `download=true`, `SCHUBMULT_MAX_DOWNLOAD_BYTES`
@@ -157,6 +170,13 @@ curl -X POST https://schubmult.pythonanywhere.com/api/compute \
 curl -X POST https://schubmult.pythonanywhere.com/api/compute \
   -H 'Content-Type: application/json' \
   -d '{"flavor":"groth","perms":"3 1 2 - 2 1 3"}'
+```
+
+### Type C double Schubert product with signed input and mixed variables
+```bash
+curl -X POST https://schubmult.pythonanywhere.com/api/compute \
+  -H 'Content-Type: application/json' \
+  -d '{"flavor":"double","type":"C","perms":"-1 - 2 1","mixed_var":true}'
 ```
 
 ### Double Schubert product, mixed variables, root-positive display
@@ -251,7 +271,8 @@ print(data["stdout"])
 | 400  | Missing `-` separator (and not `coprod`)             | `Need at least two permutations separated by '-'.`   |
 | 400  | Tokens are not a real permutation (and not `ascode`) | `Permutation #1 (3 1 4) is not a permutation of 1..3 ...` |
 | 400  | Bad parabolic block size                             | `Parabolic block size 0 out of range [1, 64].`       |
-| 200, `timed_out=true` | Computation exceeded the timeout       | `stderr` may contain partial diagnostics.            |
+| 200, `timed_out=true` | Computation exceeded the timeout       | `Computation exceeded the 30-second limit and was stopped. Try smaller permutations or run the command locally.` |
+| 503  | The compute worker exited mid-computation (e.g. out of memory) | `The compute worker exited without returning a result. Try smaller permutations or run the command locally.` |
 
 ---
 

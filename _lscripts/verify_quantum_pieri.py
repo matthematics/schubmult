@@ -1,4 +1,4 @@
-"""Numerically verify the conjectured quantum-double Pieri formula (Theorem 1.2 of
+"""Numerically verify the type A quantum-double Pieri formula (Theorem 1.2 of
 "A Molev-Sagan type formula for quantum double Schubert polynomials").
 
 Statement:
@@ -9,7 +9,7 @@ We test it as:  (honest generic quantum-double product of two double Schuberts i
 DIFFERENT coefficient sets y and z)  ==  (the ring's `elem_mul` Pieri shortcut).
 
     LHS = S^q_u(x;y) * S^q_{c_{p,k}}(x;z)         [ generic pair product ]
-    RHS = elem_mul( S^q_u(x;y), E^q_{p,k}(x;z) )  [ conjectured Pieri expansion ]
+    RHS = elem_mul( S^q_u(x;y), E^q_{p,k}(x;z) )  [ Pieri expansion ]
 
 where c_{p,k} = s_{k-p+1} s_{k-p+2} ... s_k is the cycle with S_{c_{p,k}} = E_{p,k}.
 

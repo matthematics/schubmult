@@ -3,15 +3,17 @@
 Example:
     schubmult_double 3 1 2 - 2 1 3 --display-positive
     schubmult_double --code 2 0 - 1 0 --mixed-var
+    schubmult_double --type C -1 - 2 1 --mixed-var
 """
 
+import math
 import sys
 from functools import cached_property
 
 from schubmult.combinatorics.permutation import Permutation, split_perms, uncode
 from schubmult.mult.double import mult_poly_double, schub_coprod_double, schubmult_double, schubmult_double_alt_from_elems
-from schubmult.mult.positivity import posify
-from schubmult.symbolic import S, expand, expand_func, simplify, sympify
+from schubmult.mult.positivity import compute_positive_rep, posify
+from schubmult.symbolic import Add, Mul, S, expand, expand_func, sympify
 from schubmult.symbolic.functions import efficient_subs
 from schubmult.symbolic.poly.variables import GeneratingSet
 from schubmult.utils.argparse import schub_argparse
@@ -51,32 +53,56 @@ def _display(val):
     print(val)
 
 
-subs_dict = {}
-for i in range(1, 100):
-    sm = _vars.var2[1]
-    for j in range(1, i):
-        sm += _vars.var_r[j]
-    subs_dict[_vars.var2[i]] = sm
+def _root_expand(expr, typ, memo):
+    """``expr`` expanded as a polynomial in the roots ``r_i`` of `sv_posify`.
+
+    Coefficients from the kernels can share subexpressions heavily (a few thousand distinct nodes can print as
+    millions of characters), so each distinct node is substituted and expanded once, bottom-up, via ``memo``.
+    """
+    res = memo.get(expr)
+    if res is not None:
+        return res
+    if expr.is_Number:
+        res = expr
+    elif expr.is_Symbol:
+        y, r = _vars.var2, _vars.var_r
+        i = y.index(expr)
+        c = {"A": y[1], "B": r[0], "C": r[0] / 2, "D": (r[0] - r[1]) / 2}[typ]
+        # expanded, so D's (r_0 - r_1)/2 is not kept as a nested sum when Add nodes combine terms
+        res = expand(c + Add(*[r[j] for j in range(1, i)])) if i > 0 else expr
+    elif expr.is_Add:
+        res = Add(*[_root_expand(a, typ, memo) for a in expr.args])
+    elif expr.is_Mul:
+        res = expand(Mul(*[_root_expand(a, typ, memo) for a in expr.args]))
+    elif expr.is_Pow:
+        base, exp = expr.args
+        res = expand(_root_expand(base, typ, memo) ** exp)
+    else:
+        res = expand(expr.xreplace({s: _root_expand(s, typ, memo) for s in expr.free_symbols}))
+    memo[expr] = res
+    return res
 
 
-def sv_posify(val):
-    # this has just y's, we want to rearrange
-    # can we do this without an optimization
-    val = sympify(simplify(val.subs(subs_dict)))
-    bingle_dict = {}
-    for i in range(1, len(_vars.var_r) - 1):
-        bingle_dict[_vars.var_r[i]] = _vars.var2[i + 1] - _vars.var2[i]  # Add(*[_vars.var2[i+1], - _vars.var2[i]],evaluate=False)
-        # oh bay does that bar bangled banber bet bave space buckets of cheese
-    # val = simplify(val)
-    return val.xreplace(bingle_dict)
+def sv_posify(val, typ="A", memo=None):
+    """A same-variable coefficient as a polynomial in the negative simple roots ``r_i`` (Graham positivity).
+
+    The roots are ``r_i = y_{i+1} - y_i`` for ``i >= 1`` and, in types B/C/D, ``r_0 = y_1``, ``2 y_1`` or ``y_1 + y_2``,
+    so ``y_i = c + r_1 + ... + r_{i-1}`` with ``c = y_1`` (A, where it cancels), ``r_0``, ``r_0/2`` or ``(r_0 - r_1)/2``.
+    The result is expanded in the roots and the halves from C/D are cleared; a denominator survives (as an overall
+    factor) only if the coefficient is not in the integer span of the roots.  Share ``memo`` across the coefficients
+    of one product (same ``typ``).
+    """
+    num = _root_expand(sympify(val), typ, {} if memo is None else memo)
+    den = math.lcm(*(int(sympify(coeff).get_num_den()[1]) for coeff in num.as_coefficients_dict().values()))
+    return num if den == 1 else expand(den * num) / den
 
 
-def pre_posify(perms, perm, val, check, check_val, same, down, var2, var3, msg, elem_dict):
+def pre_posify(perms, perm, val, check, check_val, same, down, var2, var3, msg, elem_dict, memo=None):
     try:
         return int(val)
     except Exception:
         if same:
-            val = sv_posify(val)  # efficient_subs(sympify(val), subs_dict).expand()  # expand(sympify(val).xreplace(subs_dict))
+            val = sv_posify(val, memo=memo)
         else:
             if elem_dict:
                 val2 = expand(elem_dict.get(perm, S.Zero))
@@ -126,6 +152,87 @@ def flip_symbol_signs(val):
     return efficient_subs(val, subs_dict)
 
 
+def _classical_product(args, var2, var3):
+    from schubmult.rings.schubert.classical_schubert_ring import DSBx, DSCx, DSDx
+
+    basis = {"B": DSBx, "C": DSCx, "D": DSDx}[args.schubert_type]
+    product = basis(args.perms[0], var2)
+    for perm in args.perms[1:]:
+        product *= basis(perm, var3)
+    if args.mult:
+        product *= sympify(args.mulstring)
+    return product.expand(deep=False) if args.expa else product
+
+
+def _format_positive_terms(terms, formatter):
+    """Render ``{prod_b: [(count, y_factors)]}`` as ``sum_b F_b * prod_b`` without flattening the sums of ``y``'s."""
+    a, b = sympify("A"), sympify("B")
+    sep = formatter(a * b)[1:-1] or " "
+
+    def paren(e):
+        text = formatter(e)
+        return f"({text})" if e.is_Add else text
+
+    def scaled(c, e):
+        if e == S.One:
+            return str(c)
+        return paren(e) if c == 1 else f"{c}{sep}{paren(e)}"
+
+    pieces = []
+    for d, entries in terms.items():
+        parts = [scaled(c, Mul(*ys)) for c, ys in entries]
+        if d == S.One:
+            pieces.extend(parts)
+        elif len(parts) == 1:
+            pieces.append(scaled(entries[0][0], Mul(*entries[0][1], d)) if not entries[0][1] else f"{parts[0]}{sep}{paren(d)}")
+        else:
+            pieces.append(f"({' + '.join(parts)}){sep}{paren(d)}")
+    if len(terms) == 1 and len(entries) == 1:
+        c, ys = entries[0]
+        e = Mul(*ys, d)
+        return str(c) if e == S.One else formatter(e) if c == 1 else f"{c}{sep}{paren(e)}"
+    return " + ".join(pieces) or "0"
+
+
+def _display_classical_positive(coeff_dict, formatter, typ, var2, var3, msg=False):
+    """Display each coefficient in its conjectured positive form (see `compute_positive_rep`).
+
+    Types B/C: an element of ``Z_{>=0}[y_i][y_i - z_j]``; type D: of ``Z_{>=0}[y_i + y_j][y_i - z_j]``.  A coefficient
+    with no such form is shown expanded after ``NOT POSITIVE:``, and one too large to decide after ``UNDECIDED:``.
+    Returns ``{w: positive form}`` (``None`` when there is none), or 0 after printing.
+    """
+    result = {}
+    width = max((len(str(w)) for w in coeff_dict), default=0) if formatter else 0
+    for w in sorted(coeff_dict, key=lambda w: (w.inv - w.sign_changes if typ == "D" else w.inv, *w)):
+        val = coeff_dict[w]
+        if val == 0:
+            continue
+        try:
+            rep = compute_positive_rep(val, var2, var3, msg, schubert_type=typ, as_terms=True)
+        except (ValueError, RuntimeError) as e:
+            result[w] = None
+            if formatter:
+                label = "NOT POSITIVE" if isinstance(e, ValueError) else "UNDECIDED"
+                _display(f"{str(w):>{width}}  {label}: {formatter(expand(val))}")
+            continue
+        result[w] = Add(*[Mul(c, *ys, d) for d, entries in rep.items() for c, ys in entries])
+        if formatter:
+            _display(f"{str(w):>{width}}  {_format_positive_terms(rep, formatter)}")
+    return result if formatter is None else 0
+
+
+def _display_product(coeff_dict, formatter, typ="A"):
+    width = max((len(str(w)) for w in coeff_dict), default=0) if formatter else 0
+    result = {}
+    for w in sorted(coeff_dict, key=lambda w: (w.inv - w.sign_changes if typ == "D" else w.inv, *w)):
+        val = coeff_dict[w]
+        if val != 0:
+            result[w] = val
+            if formatter:
+                _display(f"{str(w):>{width}}  {formatter(val)}")
+    return result
+
+
 def _display_full(
     coeff_dict,
     args,
@@ -134,12 +241,6 @@ def _display_full(
     var3,
     check=True,
 ):
-    subs_dict2 = {}
-    for i in range(1, 100):
-        sm = var2[1]
-        for j in range(1, i):
-            sm += _vars.var_r[j]
-        subs_dict2[var2[i]] = sm
     raw_result_dict = {}
     perms = args.perms
     ascode = args.ascode
@@ -173,11 +274,12 @@ def _display_full(
     if coprod:
         perm_pairs = coeff_perms
         width = max([len(str(perm[0]) + " " + str(perm[1])) for perm in perm_pairs])
+        memo = {}
 
         for firstperm, secondperm in perm_pairs:
             val = coeff_dict[(firstperm, secondperm)]
             if same and display_positive:
-                val = sv_posify(val)  # efficient_subs(sympify(val), subs_dict2).expand()
+                val = sv_posify(val, memo=memo)
             if val != 0:
                 if display_positive and not same:
                     if val != 0:
@@ -210,35 +312,22 @@ def _display_full(
                         _display(
                             f"{str(Permutation(firstperm))}{' ':>{width2}}{str(Permutation(secondperm))}  {formatter(val)}",
                         )
-    else:
-        width = max([len(str(perm)) for perm in coeff_dict.keys()])
-
-        coeff_perms = list(coeff_dict.keys())
-        coeff_perms.sort(key=lambda x: (x.inv, *x))
-
-        for perm in coeff_perms:
-            val = coeff_dict[perm]
-            # if val != 0:
-            if val != 0:
-                raw_result_dict[perm] = val
-                if formatter:
-                    _display(f"{str(perm)!s:>{width}}  {formatter(val)}")
-    return raw_result_dict
+        return raw_result_dict
+    return _display_product(coeff_dict, formatter)
 
 
 def main(argv=None):
     """Entry point for the ``schubmult_double`` console script.
 
-    Parses permutations (or, with ``--code``, Lehmer codes) from ``argv``, multiplies
-    their double Schubert polynomials via `schubmult.mult.double.schubmult_double`, and
-    prints the resulting coefficient dictionary ``{Permutation: coefficient}`` in the
-    ``y``/``z`` coefficient variables. By default the two coefficient variable sets are
-    the same (``y``); pass ``--mixed-var`` to use distinct ``y``/``z`` sets. With
-    ``--display-positive``, coefficients are rewritten as positive combinations of
-    ``y_i - z_j`` (or verified positive in the single-variable case) via an integer
-    program (`schubmult.mult.positivity.posify`). Returns the raw result dict when the
-    caller passes a ``None`` formatter (e.g. from tests); otherwise prints and returns
-    ``None``.
+    Type A (default) accepts permutations or ``--code``; types B/C/D accept signed
+    permutations. All factors use coefficient variables ``y`` unless ``--mixed-var``
+    selects ``z`` for every factor after the first. The output basis always uses ``y``.
+    With ``--display-positive``, same-variable coefficients are written as polynomials in the
+    negative simple roots ``r_i = y_{i+1} - y_i`` and, in types B/C/D, ``r_0 = y_1`` (B), ``2 y_1`` (C)
+    or ``y_1 + y_2`` (D). Mixed-variable type A coefficients are written positively in ``y_i - z_j``;
+    types B/C/D display each in ``Z_{>=0}[y][y_i - z_j]`` (type D: ``Z_{>=0}[y_i + y_j][y_i - z_j]``).
+    In raw display mode return the coefficient dict (or positive forms); otherwise
+    print the formatted result unless ``--no-print``.
     """
     if argv is None:
         argv = sys.argv
@@ -273,6 +362,18 @@ def main(argv=None):
         # logger.log(logging.DEBUG, f"main boing 1 {var2=}{var3=}{same=}")
         if same:
             var3 = var2
+        if args.schubert_type != "A":
+            product = _classical_product(args, var2, var3)
+            if display_positive and not same:
+                return _display_classical_positive(product, formatter, args.schubert_type, var2, var3, msg)
+            if pr or formatter is None:
+                if display_positive:
+                    memo = {}
+                    product = {w: sv_posify(v, args.schubert_type, memo) for w, v in product.items()}
+                result = _display_product(product, formatter, args.schubert_type)
+                if formatter is None:
+                    return result
+            return 0
         # logger.log(logging.DEBUG, f"main boing 2 {var2=}{var3=}{same=}")
         posified = False
         if coprod:
@@ -390,7 +491,8 @@ def main(argv=None):
             elif not posified:
                 coeff_dict = check_coeff_dict
             if not posified and display_positive:
-                coeff_dict = {k: pre_posify(perms, k, v, check, check_coeff_dict.get(k, 0), same, down, var2, var3, msg, elem_dict) for k, v in coeff_dict.items()}
+                memo = {}
+                coeff_dict = {k: pre_posify(perms, k, v, check, check_coeff_dict.get(k, 0), same, down, var2, var3, msg, elem_dict, memo) for k, v in coeff_dict.items()}
 
             if pr or formatter is None:
                 raw_result_dict = _display_full(

@@ -22,7 +22,8 @@
    - `schubmult_py`: Ordinary Schubert polynomial multiplication via theta codes and v-path dictionaries
    - `schubmult_double`: Double Schubert polynomials with y/z variable support
    - `schubmult_q`: Quantum multiplication with parabolic support (Peterson-Woodward theorem)
-   - `schubmult_q_double`: Quantum double (conjectural for most cases)
+   - `schubmult_q_double`: Type A quantum double Schubert multiplication (proved)
+   - `grothmult_q_double`: Type A quantum double Grothendieck multiplication (proved, including its non-equivariant, classical, and cohomological specializations)
 
 4. **CLI Scripts** ([src/schubmult/_scripts/](src/schubmult/_scripts/))
    - All use `schub_argparse()` for consistent argument parsing
@@ -75,6 +76,10 @@ schubmult_py --code 2 0 - 1 0                 # Using Lehmer codes
 - Import pattern: `from schubmult.symbolic import sympify, Add, Mul, S` (wraps both libraries)
 - Variable generation: `GeneratingSet("x")` creates indexed variable sets (x₁, x₂, ...)
 - DO NOT import directly from sympy/symengine; use `schubmult.symbolic` facade
+- Avoid calling symbolic `expand()` in computation paths. It can be extremely expensive and destroys
+  useful factored structure. Preserve expressions as constructed; do not expand just to normalize
+  coefficients or test whether they are zero. Use expansion only when explicitly requested or when
+  a specific algorithm requires it.
 
 ### Permutation Representations
 - **Array form**: `[3, 1, 2]` means π(1)=3, π(2)=1, π(3)=2

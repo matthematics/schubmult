@@ -8,15 +8,27 @@ in various settings:
 - schubmult_double: Double Schubert polynomial multiplication
 - schubmult_q: Quantum Schubert polynomial multiplication
 - schubmult_q_double: Quantum double Schubert polynomial multiplication
-- grothmult_double: Double Grothendieck multiplication by a degree-one class
-- grothmult_q_double: Quantum double Grothendieck multiplication (conjectural Molev--Sagan rule)
+- grothmult_double: Double Grothendieck multiplication
+- grothmult_q_double: Quantum double Grothendieck multiplication
 - grothmult_q: Quantum (single) Grothendieck multiplication
+- schubmult_classical_double: Type B/C/D (double) Schubert multiplication via Ikeda–Mihalcea–Naruse polynomials
+- grothmult_classical: Type B/C/D K-theoretic (single and double Grothendieck) multiplication via Kirillov–Naruse polynomials
 
-Also includes positivity utilities (posify, compute_positive_rep) for root-based representations.
+Also includes positivity utilities (posify, compute_positive_rep, groth_posify, groth_posify_many) for root-based and FGL representations.
 Exports resolve lazily (PEP 562) so that importing one kernel does not load all the others.
 """
 
 _exports = {
+    "grothmult_classical": ("classical_groth", "grothmult_classical"),
+    "k_stanley_expansion": ("classical_groth", "k_stanley_expansion"),
+    "classical_localization": ("classical_double", "classical_localization"),
+    "classical_mixed_expansion": ("classical_double", "classical_mixed_expansion"),
+    "mixed_to_classical": ("classical_double", "mixed_to_classical"),
+    "schubmult_classical_double": ("classical_double", "schubmult_classical_double"),
+    "stanley_q_expansion": ("classical_double", "stanley_q_expansion"),
+    "stanley_d_expansion": ("classical_double", "stanley_d_expansion"),
+    "p_product": ("schur_q", "p_product"),
+    "q_product": ("schur_q", "q_product"),
     "mult_poly_double": ("double", "mult_poly_double"),
     "schubmult_double": ("double", "schubmult_double"),
     "grothmult_py": ("groth", "grothmult_py"),
@@ -25,6 +37,8 @@ _exports = {
     "grothmult_q_dict": ("groth_quantum", "grothmult_q_dict"),
     "grothmult_q_pieri": ("groth_quantum", "grothmult_q_pieri"),
     "compute_positive_rep": ("positivity", "compute_positive_rep"),
+    "groth_posify": ("positivity", "groth_posify"),
+    "groth_posify_many": ("positivity", "groth_posify_many"),
     "posify": ("positivity", "posify"),
     "schubmult_q": ("quantum", "schubmult_q"),
     "factor_out_q": ("quantum_double", "factor_out_q"),
@@ -89,12 +103,17 @@ def __dir__():
 
 
 __all__ = [
+    "classical_localization",
+    "classical_mixed_expansion",
     "compute_positive_rep",
     "elem_sym_perms_groth",
     "epsilon_chain",
     "factor_out_q",
     "groth_elem_sym_poly",
     "groth_elem_sym_poly_q",
+    "groth_posify",
+    "groth_posify_many",
+    "grothmult_classical",
     "grothmult_double",
     "grothmult_double_block",
     "grothmult_double_pieri",
@@ -106,18 +125,23 @@ __all__ = [
     "grothmult_q_double_pieri",
     "grothmult_q_double_top",
     "grothmult_q_pieri",
+    "k_stanley_expansion",
     "lm_quantize",
+    "mixed_to_classical",
     "monk_chain",
     "mult_poly_double",
     "mult_poly_groth",
     "mult_poly_groth_double",
     "mult_poly_py",
     "one_plus_beta_x_groth",
+    "p_product",
     "pipe_dream_count",
     "posify",
+    "q_product",
     "qgroth_poly",
     "quantum_elem_sym",
     "quantum_pieri_chains",
+    "schubmult_classical_double",
     "schubmult_double",
     "schubmult_py",
     "schubmult_py_hybrid",
@@ -127,5 +151,7 @@ __all__ = [
     "separated_descents_coeffs",
     "separated_descents_grothmult_double",
     "single_variable_groth",
+    "stanley_d_expansion",
+    "stanley_q_expansion",
     "transition_monomials",
 ]

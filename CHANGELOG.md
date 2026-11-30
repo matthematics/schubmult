@@ -1,5 +1,135 @@
 # Changelog
 
+## 6.0.0
+
+Schubert and Grothendieck calculus for the classical types B, C and D: single and double
+(equivariant) Schubert polynomials, K-theoretic products, signed-permutation input on the
+ordinary and double CLIs, and the web calculator. Type A quantum double Grothendieck
+multiplication and its specializations are now documented as proved.
+
+This is a major release because of incompatible changes: `--display-positive` output without
+`--mixed-var` now uses root variables, `groth_posify` moved, and `posify` dropped its
+`sign_only` argument. See **Changed** and **Removed**.
+
+### Added
+
+- **Type D Schubert polynomials.** `SDx` (single) and `DSDx` (double) implement the even orthogonal
+  case, indexed by signed permutations with an even number of negative entries. They support
+  mixed coefficient alphabets, Schur P mixed-basis conversion, and fixed-point localization for
+  double classes. Full polynomial expansion requires optional SageMath; multiplication does not.
+- **Type B and C double Schubert polynomials.** `DSCx`/`DSBx` (equivariant) and `SCx`/`SBx`
+  (Billey--Haiman) are built on `ClassicalSchubertRing`. They implement the Ikeda--Mihalcea--Naruse
+  polynomials indexed by the new `SignedPermutation` class. Structure constants are the
+  torus-equivariant ones for $Sp_{2n}/B$ and $SO_{2n+1}/B$. Elements support multiplication by
+  the $x$ variables, expansion in the mixed basis $Q_\lambda\,\mathfrak S_b(x)$ (`as_mixed`) and
+  torus-fixed-point localization (`localize`). Products allow mixed coefficient alphabets and
+  single/double factors of the same type, with shared primary and auxiliary variables and output
+  in the left operand's basis. The full type B/C polynomial API depends on optional SageMath:
+  `.expand()` and arithmetic with its Schur P/Q output require SageMath, which is not a general
+  schubmult dependency. Multiplication and `as_mixed()` remain available without it. `.expand()` returns an element
+  of Sage's Schur $Q$-/$P$-functions (Hall--Littlewood at $t=-1$) over $\mathbb Q[x,y]$, so expansion
+  respects products. The kernel is `schubmult.mult.schubmult_classical_double`,
+  with Schur $Q$-function arithmetic in `schubmult.mult.schur_q`. Products were checked against
+  GKM localization on $W_3$ (all pairs) and $W_4$ (127 random pairs in type C, 47 in type B, each at
+  all 384 fixed points).
+- **K-theoretic types B, C and D.** `schubmult.mult.grothmult_classical` multiplies the Grothendieck
+  classes of $Sp_{2n}/B$, $SO_{2n+1}/B$ and $SO_{2n}/B$, built on the Kirillov--Naruse construction
+  (arXiv:1504.08089, Def. 9) and indexed by `SignedPermutation`. Single products have integer
+  structure constants times powers of $\beta$; with a coefficient alphabet $y$ the equivariant constants are
+  rational in $y$ with denominators powers of $1+\beta y_i$, as in `grothmult_double`. At $\beta=0$ the
+  result is `schubmult_classical_double` (with $t_i=-y_i$ in the equivariant case). The type A
+  ingredients are the 0-Hecke algebra change of basis $\Psi(y)$ and the K-theoretic Stanley functions
+  `schubmult.mult.k_stanley_expansion`, so no symbolic expansion is used. The K-theoretic Stanley
+  expansion is truncated to a box of monomials that was checked against the unboxed expansion only for
+  ranks $\le 4$. Products were checked against an independent fixed-point localization of Def. 9 on all
+  rank 2 pairs (types B, C, D, several $\beta$), all 276 rank 3 pairs in type D and sampled rank 3 pairs
+  in types B and C. Rank $\ge 4$ products are not checked.
+- **Classical Grothendieck rings.** `ClassicalGrothendieckRing` exposes the B/C/D K-theoretic
+  multiplication kernel through `GBx`/`GCx`/`GDx` (single) and `DGBx`/`DGCx`/`DGDx` (double).
+  Double constructors accept a coefficient alphabet and `beta`, e.g.
+  `DGCx([-1], "y", beta=-1) * DGCx([2, 1], "z", beta=-1)`. Products, including single/double
+  combinations, stay in the left operand's basis and require the same classical type, primary
+  alphabet and beta. Use `ring.one * element` to change coefficient alphabets before addition.
+  This is the multiplication API: constructors, arithmetic and printing are available without
+  SageMath or symbolic expansion; full expansion, localization, mixed-basis conversion and
+  primary-variable polynomial conversion are not implemented. `expand(deep=False)` expands
+  coefficients only.
+- **Types B, C and D on the CLIs** (`--type {A,B,C,D}`). `schubmult_py`, `schubmult_double`,
+  `grothmult_py` and `grothmult_double` accept permutations in signed one-line notation, e.g.
+  `schubmult_double --type C -1 - 2 1 --mixed-var`. Type D inputs must have an even number of
+  negative entries. `--mixed-var` is supported. `--code`, `--coprod`, `--simplify`, `--down`,
+  `--probabilistic` and `--no-check` are type A only, as are `--display-positive` and `--jobs`
+  for `grothmult_double`. The Grothendieck CLIs accept only scalar `--mult` coefficients in these types.
+  The quantum CLIs remain type A only.
+- **`--display-positive` for types B, C and D** (`schubmult_double`). Without `--mixed-var`,
+  coefficients are written in the negative simple roots (see **Changed**). With
+  `--mixed-var`, the search looks for nonnegative integer combinations of $y_i$ and
+  $y_i - z_j$ (types B, C), or of $y_i + y_j$ ($i<j$) and $y_i - z_j$ (type D). It uses
+  `compute_positive_rep(..., schubert_type=...)`. That a representation always exists is
+  conjectural.
+- **Classical types in the web calculator.** A type selector adds B, C and D to the
+  `py`, `double`, `groth` and `groth_double` flavors (`"type"` in the JSON API). It accepts
+  signed permutations, checks type D parity and greys out inapplicable options: Lehmer code
+  input, coproducts, and `--display-positive` for Grothendieck flavors. Quantum flavors
+  remain type A only.
+- **Parallel Grothendieck positivity.** `grothmult_double --mixed-var --display-positive -j N`
+  (`--jobs`) solves up to `N` integer programs at once (default 1). In the library,
+  `schubmult.mult.groth_posify` and `groth_posify_many(..., max_workers=...)` are exported from
+  `schubmult.mult.positivity`.
+- **Bounded RC factor algebra helpers.** `BoundedRCFactorAlgebra.full_schub_elem` accepts an
+  optional `dominant` envelope and then uses its v-path expansion. New divided-difference
+  helpers: `div_diff_desc_key` and `div_diff_perm_key`.
+- **Experimental Schubert-times-Schur counts.**
+  `schubmult.combinatorics.experimental.schubert_schur` computes the unsigned marginal counts
+  of a Schubert polynomial times a Schur polynomial from Pawlowski's positroid diagram theorem
+  (arXiv:1612.00097). It is not a fast multiplication kernel.
+- **Maximal principal specialization example.** `examples/max_principal_specialization.c` is a
+  standalone C/OpenMP program. It computes $u(n)=\max_{w\in S_n}\mathfrak S_w(1^n)$
+  ([OEIS A284661](https://oeis.org/A284661)) by exhaustive search and lists all maximizers. It uses
+  the first-row pipe dream recursion on Lehmer codes, and pruning makes $n=13$ take about 4 GB.
+
+### Changed
+
+- **Type A multiplication proof status.** Quantum double Grothendieck multiplication and
+  its non-equivariant, classical (`q = 0`), and cohomological (`beta = 0`) specializations
+  are documented as proved across the ring API, CLI, examples, and reference documentation.
+  Multiplication algorithms and supported options are unchanged; this does not change
+  the status of types B/C/D or unrelated positivity conjectures. The `grothmult_q` and
+  `grothmult_q_double` docstrings now say that `--parabolic` is supported.
+- **Breaking: `schubmult_double --display-positive` without `--mixed-var` uses root
+  variables.** Coefficients are expanded polynomials in the negative simple roots
+  $r_i = y_{i+1} - y_i$, plus $r_0 = y_1$ (B), $2y_1$ (C) or $y_1 + y_2$ (D) in the
+  classical types. In type A they used to be converted back to $y$ and simplified by
+  SymPy. For example, `schubmult_double 1 3 2 - 1 3 2 --display-positive` now prints `r_2`
+  for $\sigma_{1324}$ instead of `-y_2 + y_3`. Repeated subexpressions are expanded only once,
+  so large classical products finish where they used to hang.
+- **Breaking: `groth_posify` moved** from the `grothmult_double` script into
+  `schubmult.mult.positivity` (also exported lazily from `schubmult.mult`). Its solver was
+  rewritten and now minimizes the total variable multiplicity, which is faster. The positive
+  forms it finds can differ from 5.4.
+- **`q_posify` peels quantum 1-dominated pieces.** Positive-degree coefficients that qualify
+  are peeled recursively, keeping their $q$-monomials. The Huang--Li reduction and the LP
+  remain as fallbacks. Custom quantum alphabets and the empty permutation are handled. The
+  positive forms found can differ from earlier releases.
+- **Web calculator timeouts.** The default `SCHUBMULT_COMPUTE_TIMEOUT` rises from 8 to 30
+  seconds. If compute workers are disabled or fail to start, the request process runs the
+  computation inline, and a `SIGALRM` deadline stops it at the same limit. The widget page loads
+  without starting a worker or computing sample products.
+- **Type checking.** Each lazy top-level export in `schubmult/__init__.py` has a matching
+  `TYPE_CHECKING` import, and `schubmult.symbolic` declares its facade names. Pylance and other
+  type checkers now resolve `from schubmult import X` correctly.
+
+### Removed
+
+- **Breaking:** the `sign_only` argument of `schubmult.mult.positivity.posify`. It was not used
+  anywhere in the package. It is also no longer part of the cache key.
+
+### Fixed
+
+- **Web timeout errors.** The widget names the time limit or the worker failure in its
+  messages instead of failing generically. A request can no longer run without a time limit
+  when compute workers are unavailable.
+
 ## 5.4.1
 
 Hotfix release: parabolic quantum products from `schubmult_q` and `schubmult_q_double`, and
@@ -55,7 +185,7 @@ multiplicative equivariant variables, on-demand generating-set growth, and Pytho
   $x_i \mapsto 1 - 1/t_i$. Indexing computes individual images on demand, and `.subs(expr)`
   substitutes source variables in an expression. Exported from `schubmult`.
 - **Quantum double Grothendieck ring** (#44). `QDGx` and `QuantumDoubleGrothendieckRing`
-  provide stable elements supporting linear combinations, multiplication through the conjectural
+  provide stable elements supporting linear combinations, multiplication through the
   equivariant quantum K-Pieri kernel, coefficient simplification, and explicit Lenart--Maeno
   quantum polynomial expansion. Beta is symbolic by default; `QDGx(w, beta=-1)` specializes it,
   mixed coefficient alphabets are supported, and `QDGx(w, "0")` uses the zero alphabet.
@@ -451,7 +581,8 @@ and quantum double cases; the multiplication kernels stop expanding coefficients
   $Q_j = \beta^2 q_j$ so that $\beta = 0$ recovers the quantum double Schubert polynomials
   and $\beta = -1$ the Lenart-Maeno polynomials representing $QK_T(Fl_n)$. The rule is an
   equivariant quantum $K$-Pieri formula over Naito-Sagaki chains in the quantum Bruhat
-  graph, assembled Molev-Sagan style. It is **conjectural**: verified symbolically in
+  graph, assembled Molev-Sagan style. The type A rule and its specializations are proved.
+  The implementation was also verified symbolically in
   $QK_T(Fl_3)$ and under random specializations in $QK_T(Fl_4)$ against the
   Maeno-Naito-Sagaki presentation, and its specializations ($q = 0$, $\beta = 0$,
   $y = 0$ with $\beta = -1$) are theorems or existing kernels. Also exported:

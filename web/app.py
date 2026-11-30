@@ -17,7 +17,7 @@ Configuration via environment variables:
                                 Default: 'self' only.
                                 Example: "https://your-site.com,https://www.your-site.com"
     SCHUBMULT_COMPUTE_TIMEOUT   Per-request compute timeout in seconds.
-                                Default: 8.
+                                Default: 30.
     SCHUBMULT_MAX_PERM_LENGTH   Max integers across all permutations in a
                                 single request. Default: 64.
     SCHUBMULT_ENABLE_MULT       Set to "1" to enable the --mult polynomial
@@ -25,18 +25,18 @@ Configuration via environment variables:
                                 untrusted). Default: disabled.
     SCHUBMULT_MP_START_METHOD  multiprocessing start method for the compute
                                 workers: "fork" or "spawn". Default: "fork"
-                                on Linux (reuses this process's already-
-                                imported sympy/symengine/schubmult via
-                                copy-on-write, avoiding per-request re-import
-                                cost), "spawn" elsewhere.
+                                on Linux, "spawn" elsewhere.
     SCHUBMULT_WORKER_MAX_REQUESTS  Requests a compute worker serves before it
                                 is recycled (bounds memoization-cache memory).
                                 Default: 200.
     SCHUBMULT_MAX_DOWNLOAD_BYTES  Captured stdout limit for download requests,
                                 measured in UTF-8 bytes. Default: 100,000,000.
+    SCHUBMULT_DISABLE_SUBPROCESS  Set to "1" to compute in the request process
+                                instead of a worker. The time limit then uses
+                                SIGALRM, which needs requests on the main
+                                thread (uWSGI or gunicorn sync workers).
 """
 
-import gc
 import io
 import logging
 import logging.handlers
@@ -44,13 +44,16 @@ import multiprocessing as mp
 import os
 import re
 import shlex
+import signal
 import sys
 import threading
 import time
 import traceback
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 
 from flask import Flask, jsonify, render_template, request
+
+from schubmult.utils.argparse import supported_schubert_types
 
 app = Flask(__name__)
 
@@ -113,9 +116,6 @@ FLAVORS = {
     "groth_q_double": ("grothmult_q_double", "grothmult_q_double"),
 }
 
-# must match the sm-perms value in templates/index.html; warmed up at startup
-DEFAULT_PERMS = "1 2 4 7 5 3 6 - 1 3 5 6 2 7 4"
-
 
 def _script_module(flavor: str):
     import importlib
@@ -125,75 +125,12 @@ def _script_module(flavor: str):
     return importlib.import_module(f"schubmult._scripts.{FLAVORS[flavor][0]}")
 
 
-def _warm_up() -> None:
-    """Load everything a request could touch, once, right now, in this process.
-
-    The package imports lazily (SymPy/SymEngine/PuLP load on first use), which is
-    what the CLI wants but not this server: per-request computation runs in a
-    forked child that inherits this process's memory via copy-on-write, so any
-    import or first-use cost not paid here would be paid by every request.
-    Import eagerly, resolve the lazy proxies, and run each script on a tiny input
-    and on the form's default input so runtime-only imports and the kernels'
-    memoization caches are populated before forking.
-    """
-    import importlib
-
-    for modname in (
-        "symengine",
-        "sympy",
-        "sympy.printing.str",
-        "sympy.printing.pretty",
-        "sympy.printing.latex",
-        "sympy.polys",
-        "pulp",
-        "schubmult.abc",
-        "schubmult.symbolic.functions",
-        "schubmult.symbolic.symmetric_polynomials",
-        "schubmult.mult.positivity",
-    ):
-        try:
-            importlib.import_module(modname)
-        except Exception:
-            pass  # missing optional deps (e.g. pulp) shouldn't block startup
-
-    import schubmult
-    import schubmult.symbolic
-    from schubmult.utils._lazy import LazyAttr
-
-    for name in schubmult._lazy_exports:
-        try:
-            getattr(schubmult, name)
-        except Exception:
-            pass
-    for name in schubmult.symbolic.__all__:
-        try:
-            val = getattr(schubmult.symbolic, name)
-            if isinstance(val, LazyAttr):
-                val._resolve()
-        except Exception:
-            pass
-
-    for flavor, (_module, prog) in FLAVORS.items():
-        runs = [["3", "1", "2", "-", "2", "1", "3"]]
-        if "double" in flavor:
-            runs += [[*runs[0], "--display-positive"], [*runs[0], "--display-positive", "--mixed-var"]]
-        runs.append(DEFAULT_PERMS.split())
-        for args in runs:
-            try:
-                mod = _script_module(flavor)
-                # capped like a real request: some default outputs are hundreds of MB
-                with redirect_stdout(_CappedBuffer(MAX_OUTPUT_BYTES, stop_on_cap=True)), redirect_stderr(io.StringIO()):
-                    mod.main([prog, *args])
-            except (Exception, SystemExit):
-                pass
-
-
 # ---------- config ----------
 ALLOWED_ORIGINS = [
     o.strip() for o in os.environ.get("SCHUBMULT_ALLOWED_ORIGINS", "").split(",")
     if o.strip()
 ]
-COMPUTE_TIMEOUT = float(os.environ.get("SCHUBMULT_COMPUTE_TIMEOUT", "8"))
+COMPUTE_TIMEOUT = float(os.environ.get("SCHUBMULT_COMPUTE_TIMEOUT", "30"))
 MAX_PERM_LENGTH = int(os.environ.get("SCHUBMULT_MAX_PERM_LENGTH", "64"))  # the compute timeout is the real guard
 ENABLE_MULT = os.environ.get("SCHUBMULT_ENABLE_MULT", "0") == "1"
 MAX_INT_VALUE = 64  # reject permutation entries above this
@@ -201,11 +138,6 @@ MAX_INT_VALUE = 64  # reject permutation entries above this
 # stdout/stderr so a runaway script can't exhaust memory or the response body.
 MAX_OUTPUT_BYTES = int(os.environ.get("SCHUBMULT_MAX_OUTPUT_BYTES", str(1024 * 1024)))
 MAX_DOWNLOAD_BYTES = int(os.environ.get("SCHUBMULT_MAX_DOWNLOAD_BYTES", "100000000"))
-# fork() lets each request's child process reuse this (already warmed-up)
-# process's imported sympy/symengine/schubmult modules via copy-on-write,
-# instead of re-importing them from scratch (the ~seconds-long "warmup").
-# fork is only safe/available on Linux (which is what PythonAnywhere runs);
-# elsewhere fall back to spawn.
 MP_START_METHOD = os.environ.get(
     "SCHUBMULT_MP_START_METHOD",
     "fork" if sys.platform.startswith("linux") else "spawn",
@@ -270,9 +202,20 @@ def _tokenize(s: str) -> list[str]:
 def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
                 display_positive: bool, mixed_var: bool, parabolic: str | None,
                 mult: str | None, simplify: bool = False, probabilistic: bool = False,
-                multiplicative_variables: bool = False) -> list[str]:
+                multiplicative_variables: bool = False, schubert_type: str = "A") -> list[str]:
     """Build sys.argv-like list to pass to the script's main(). Validates input."""
     argv: list[str] = [prog]
+    allowed = supported_schubert_types(prog)
+    if not isinstance(schubert_type, str) or schubert_type.upper() not in allowed:
+        raise ValueError(f"Invalid type {schubert_type!r} for {prog}; choose from {', '.join(allowed)}.")
+    schubert_type = schubert_type.upper()
+    signed = schubert_type != "A"
+    if signed:
+        for enabled, flag in ((ascode, "--code"), (coprod, "--coprod"), (probabilistic, "--probabilistic"), (simplify, "--simplify")):
+            if enabled:
+                raise ValueError(f"{flag} is not available for type {schubert_type}.")
+        argv.extend(("--type", schubert_type))
+
     tokens = _tokenize(perms_raw)
     if not tokens:
         raise ValueError("No permutation supplied.")
@@ -284,12 +227,14 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
         if not PERM_TOKEN_RE.match(tok):
             raise ValueError(f"Invalid token {tok!r}: expected integers and '-' separators.")
         v = int(tok)
-        if v < 0:
+        if not signed and v < 0:
             raise ValueError(f"Negative entry {v} not allowed.")
-        if v > MAX_INT_VALUE:
+        if abs(v) > MAX_INT_VALUE:
             raise ValueError(f"Permutation entry {v} out of allowed range "
-                             f"[0, {MAX_INT_VALUE}].")
-        if not ascode and v < 1:
+                             f"[{-MAX_INT_VALUE if signed else 0}, {MAX_INT_VALUE}].")
+        if not ascode and v == 0:
+            if signed:
+                raise ValueError("Signed permutation entries must be nonzero.")
             raise ValueError(f"Permutation entry {v} not allowed: "
                              f"one-line entries must be >= 1. "
                              f"(Use --code if you meant a Lehmer code.)")
@@ -303,9 +248,7 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
         raise ValueError("Need at least two permutations separated by '-'. "
                          "Example:  3 1 4 2 - 2 5 1 4 3")
 
-    # When tokens are interpreted as one-line permutations (not Lehmer codes),
-    # each '-'-separated chunk must be a permutation of {1,...,n}: distinct
-    # positive integers forming an initial interval.
+    # In signed one-line notation, the absolute values must permute 1..n.
     if not ascode:
         chunks: list[list[str]] = [[]]
         for tok in tokens:
@@ -321,13 +264,17 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
             except ValueError as e:  # pragma: no cover -- already validated
                 raise ValueError(str(e)) from None
             n = len(vals)
-            if sorted(vals) != list(range(1, n + 1)):
+            if sorted(map(abs, vals)) != list(range(1, n + 1)):
+                if signed:
+                    raise ValueError(f"Permutation #{idx} ({' '.join(chunk)}) must use each absolute value from 1 to {n} exactly once.")
                 raise ValueError(
                     f"Permutation #{idx} ({' '.join(chunk)}) is not a permutation "
                     f"of 1..{n}: entries must be distinct positive integers forming "
                     f"the initial interval 1..{n}. "
                     f"(Use --code if you meant a Lehmer code.)"
                 )
+            if schubert_type == "D" and sum(v < 0 for v in vals) % 2:
+                raise ValueError(f"Permutation #{idx}: type D requires an even number of negative entries in each permutation.")
 
     if coprod:
         argv.append("--coprod")
@@ -382,22 +329,36 @@ def _serve(conn) -> None:
         conn.send((out, err, elapsed))
 
 
+def _worker_main(conn) -> None:
+    if os.name == "posix":
+        os.setsid()  # Let a timeout stop external solvers along with this worker.
+    _serve(conn)
+
+
+class _WorkerUnavailable(RuntimeError):
+    pass
+
+
 class _Worker:
     def __init__(self, ctx):
         self.owner = os.getpid()
         self.conn, child_conn = ctx.Pipe()
-        self.proc = ctx.Process(target=_serve, args=(child_conn,), daemon=True)
+        self.proc = ctx.Process(target=_worker_main, args=(child_conn,), daemon=True)
         self.proc.start()
         child_conn.close()
         self.uses = 0
 
     def kill(self) -> None:
         self.conn.close()
-        self.proc.terminate()
-        self.proc.join(1.0)
         if self.proc.is_alive():
-            self.proc.kill()
-            self.proc.join()
+            if os.name == "posix":
+                try:
+                    os.killpg(self.proc.pid, signal.SIGKILL)
+                except ProcessLookupError:  # worker hasn't called setsid() yet
+                    self.proc.kill()
+            else:
+                self.proc.kill()
+        self.proc.join(1.0)
 
 
 _idle_workers: list[_Worker] = []
@@ -405,6 +366,7 @@ _idle_lock = threading.Lock()
 
 
 def _acquire_worker() -> _Worker:
+    # Create workers only in the serving process, never while a WSGI master is importing the app.
     with _idle_lock:
         while _idle_workers:
             worker = _idle_workers.pop()
@@ -426,40 +388,63 @@ def _release_worker(worker: _Worker) -> None:
     worker.kill()
 
 
-def _prime_worker() -> None:
-    """Start a worker and run the default input through it, so the first visitor
-    doesn't pay the worker's copy-on-write page faults on the warmed-up heap."""
-    try:
-        worker = _Worker(mp.get_context(MP_START_METHOD))
-        for flavor, (_module, prog) in FLAVORS.items():
-            worker.conn.send((flavor, [prog, *DEFAULT_PERMS.split()], False))
-            if not worker.conn.poll(COMPUTE_TIMEOUT):
-                worker.kill()
-                return
-            worker.conn.recv()
-    except Exception:
+class _ComputeTimeout(KeyboardInterrupt):
+    """Raised at an inline deadline. A KeyboardInterrupt, so the kernels' Ctrl-C cleanup (e.g. killing MILP solvers) runs."""
+
+
+@contextmanager
+def _deadline(seconds: float | None):
+    """Raise _ComputeTimeout in this thread after ``seconds``, via SIGALRM.
+
+    Signals only reach the main thread, so elsewhere this does nothing. Python
+    runs the handler between bytecodes: a long native call (e.g. a large
+    SymEngine expansion) overruns the deadline until it returns.
+    """
+    if seconds is None or not hasattr(signal, "setitimer") or threading.current_thread() is not threading.main_thread():
+        yield
         return
-    with _idle_lock:
-        _idle_workers.append(worker)
+    armed = True
+
+    def on_alarm(signum, frame):
+        if armed:
+            raise _ComputeTimeout
+
+    previous = signal.signal(signal.SIGALRM, on_alarm)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        armed = False
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, signal.SIG_DFL if previous is None else previous)
 
 
-def _run_inline(flavor: str, argv: list[str], *, download: bool = False) -> tuple[str, str, bool, float]:
-    """Fallback: run in-process (no timeout). Used when multiprocessing fails."""
+def _timeout_result() -> tuple[str, str, bool, float]:
+    return ("", f"Computation exceeded the {COMPUTE_TIMEOUT:g}-second limit and was stopped. "
+                "Try smaller permutations or run the command locally.\n", True, COMPUTE_TIMEOUT)
+
+
+def _run_inline(flavor: str, argv: list[str], *, download: bool = False,
+                timeout: float | None = None) -> tuple[str, str, bool, float]:
+    """Capture CLI output in this process, stopping after ``timeout`` seconds where _deadline can."""
     out = _CappedBuffer(MAX_DOWNLOAD_BYTES if download else MAX_OUTPUT_BYTES, stop_on_cap=True, count_bytes=download)
     err = _CappedBuffer(MAX_OUTPUT_BYTES)
     start = time.perf_counter()
     try:
-        try:
-            mod = _script_module(flavor)
-        except ValueError as e:
-            return ("", f"{e}\n", False, 0.0)
-        with redirect_stdout(out), redirect_stderr(err):
+        with _deadline(timeout):
             try:
-                mod.main(argv)
-            except (SystemExit, BrokenPipeError):
-                pass
-            except Exception:
-                err.write(traceback.format_exc())
+                mod = _script_module(flavor)
+            except ValueError as e:
+                return ("", f"{e}\n", False, 0.0)
+            with redirect_stdout(out), redirect_stderr(err):
+                try:
+                    mod.main(argv)
+                except (SystemExit, BrokenPipeError):
+                    pass
+                except Exception:
+                    err.write(traceback.format_exc())
+    except _ComputeTimeout:
+        return _timeout_result()
     except Exception:
         err.write(traceback.format_exc())
     return (out.getvalue(), err.getvalue(), False, time.perf_counter() - start)
@@ -467,35 +452,45 @@ def _run_inline(flavor: str, argv: list[str], *, download: bool = False) -> tupl
 
 def _run_script(flavor: str, argv: list[str], *, download: bool = False) -> tuple[str, str, bool, float]:
     """Run the script in a (reused) worker process with a hard timeout, falling
-    back to in-process execution if multiprocessing isn't available.
+    back to computing in this process with a deadline (see _deadline) if workers
+    are disabled or cannot start.
 
     Returns (stdout, stderr, timed_out, elapsed_seconds). elapsed_seconds
     times only the script's main() call, not process spawn/import overhead.
     """
     if os.environ.get("SCHUBMULT_DISABLE_SUBPROCESS") == "1":
-        return _run_inline(flavor, argv, download=download)
+        return _run_inline(flavor, argv, download=download, timeout=COMPUTE_TIMEOUT)
+    deadline = time.monotonic() + COMPUTE_TIMEOUT
     try:
         worker = _acquire_worker()
     except Exception:
-        # Fall back to inline if subprocess machinery fails (e.g. some
-        # restricted hosts disallow exec/fork).
-        return _run_inline(flavor, argv, download=download)
+        # some restricted hosts disallow fork/exec
+        return _run_inline(flavor, argv, download=download, timeout=COMPUTE_TIMEOUT)
     try:
         worker.conn.send((flavor, argv, download))
         # read before joining: a child blocked writing a large result into the pipe never exits
-        if not worker.conn.poll(COMPUTE_TIMEOUT):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not worker.conn.poll(remaining):
             worker.kill()
-            return ("", f"Computation exceeded {COMPUTE_TIMEOUT}s timeout.\n", True, COMPUTE_TIMEOUT)
+            return _timeout_result()
         out, err, elapsed = worker.conn.recv()
-    except (EOFError, OSError):
+    except (EOFError, OSError) as e:
         worker.kill()
-        return ("", "Worker exited without producing output. "
-                    "Set SCHUBMULT_DISABLE_SUBPROCESS=1 to run inline.\n", False, 0.0)
+        raise _WorkerUnavailable("The compute worker exited without returning a result. "
+                                 "Try smaller permutations or run the command locally.") from e
     _release_worker(worker)
     return (out, err, False, elapsed)
 
 
 # ---------- routes ----------
+
+@app.context_processor
+def _widget_types():
+    return {
+        "types_by_flavor": {flavor: supported_schubert_types(prog) for flavor, (_, prog) in FLAVORS.items()},
+        "compute_timeout": COMPUTE_TIMEOUT,
+    }
+
 
 def _csp_header() -> str:
     if ALLOWED_ORIGINS:
@@ -600,13 +595,18 @@ def compute():
                            display_positive=display_positive,
                            mixed_var=mixed_var, parabolic=parabolic, mult=mult,
                            simplify=simplify, probabilistic=probabilistic,
-                           multiplicative_variables=multiplicative_variables)
+                           multiplicative_variables=multiplicative_variables,
+                           schubert_type=data.get("type", "A"))
     except ValueError as e:
         _log_access(flavor, None, status="reject", error=str(e))
         return jsonify({"ok": False, "error": str(e)}), 400
 
     _log_access(flavor, argv, status="run")
-    stdout, stderr, timed_out, elapsed_seconds = _run_script(flavor, argv, download=download)
+    try:
+        stdout, stderr, timed_out, elapsed_seconds = _run_script(flavor, argv, download=download)
+    except _WorkerUnavailable as e:
+        _log_access(flavor, argv, status="unavailable", error=str(e.__cause__ or e))
+        return jsonify({"ok": False, "error": str(e), "argv": argv}), 503
     if timed_out:
         _log_access(flavor, argv, status="timeout")
     return jsonify({
@@ -615,21 +615,10 @@ def compute():
         "stdout": stdout,
         "stderr": stderr,
         "timed_out": timed_out,
+        **({"error": stderr.strip()} if timed_out else {}),
         "elapsed_seconds": round(elapsed_seconds, 3),
     })
 
-
-if mp.current_process().name == "MainProcess":
-    # main process only. A spawned worker re-imports this module while unpickling its target,
-    # *before* multiprocessing sets parent_process(), so that check is None in the child too;
-    # current_process().name is already set to "SpawnProcess-N" at that point. Without this the
-    # child would repeat the seconds-long warm-up (eating into the compute timeout) and start a
-    # prime worker of its own, which would recurse.
-    _warm_up()
-    # keep the warmed-up heap out of GC passes, so forked workers don't copy-on-write it
-    gc.freeze()
-    if os.environ.get("SCHUBMULT_DISABLE_SUBPROCESS") != "1":
-        threading.Thread(target=_prime_worker, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)

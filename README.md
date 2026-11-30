@@ -70,7 +70,7 @@ Gx([2, 1, 3]) * Gx([2, 1, 3])                # 𝔊_(3, 1, 2)(x)
 # -------------------------- + -----------------------------
 #         y_2*β + 1                      y_2*β + 1
 
-# Quantum double Grothendieck polynomials (conjectural equivariant quantum K-Pieri rule)
+# Quantum double Grothendieck polynomials (proved type A equivariant quantum K-Pieri rule)
 g = QDGx([1, 3, 2], beta=-1)
 h = QDGx([2, 1, 3], beta=-1)
 product = (g * h).simplify()                 # multiplication uses the combinatorial kernel
@@ -90,6 +90,63 @@ polynomial expansion; `QDGx(w, "0")` uses the zero coefficient alphabet. The rin
 `QuantumDoubleGrothendieckRing(x_alphabet, y_alphabet, beta=None)`. Arbitrary x-polynomial
 conversion and coproducts are not implemented. Products retain permutations outside any chosen
 finite symmetric group; a finite-flag comparison must handle those separately.
+
+The type A quantum double Grothendieck multiplication formula is proved, including its
+non-equivariant, classical (`q = 0`), and cohomological (`beta = 0`) specializations.
+
+### Types B, C and D
+
+**Optional SageMath support:** the full type B/C/D Schubert and double Schubert polynomial API
+currently requires SageMath for `.expand()` and arithmetic with the resulting Schur P/Q-functions.
+SageMath is **not a general dependency of schubmult**; those operations are available only in an
+environment with SageMath installed. The multiplication kernel and `as_mixed()` remain Sage-free.
+
+`DSBx`, `DSCx` and `DSDx` are the type B, C and D double Schubert polynomials of Ikeda--Mihalcea--Naruse
+([arXiv:0810.1348](https://arxiv.org/abs/0810.1348)). Their non-equivariant (Billey--Haiman)
+versions are `SBx`, `SCx` and `SDx`. The `S` marks these as Schubert polynomials, with the type A
+`A` omitted because `Sx` is the package's default Schubert basis. A leading `D` marks the double
+equivariant versions. All use signed one-line notation. Type D requires an **even number
+of negative entries** (not an even underlying permutation). Its two fork generators are `[-2, -1]`
+and `[2, 1]`; `[-1]` is not a type D index. The index object is still a `SignedPermutation`:
+`w.inv` is its B/C length, and its type D length is `w.inv - w.sign_changes`.
+
+```python
+from schubmult import DSCx, DSBx, DSDx, SCx, SBx, SDx
+from schubmult.abc import x
+
+DSCx([-1]) * DSCx([2, 1])          # DSCx((-2, 1), y) + DSCx((2, -1), y)
+DSCx([-1]) * DSCx([2, 1], "z")    # mixed y/z coefficients; result uses the left (y) basis
+DSBx([-1]) * DSBx([-1])            # y_1*DSBx((-1,), y) + DSBx((-2, 1), y)
+SCx([-1]) ** 2, SBx([-1]) ** 2     # 2*SCx((-2, 1)), SBx((-2, 1))
+SDx([-2, -1]) ** 2                 # SDx((-3, -1, 2))
+DSDx([-2, -1]).localize([-2, -1])  # y_1 + y_2
+DSCx([2, -1]) * x[1]               # multiply by the z-variables x_i
+DSCx([-2, 1]).as_mixed()            # {((2,), ()): 1, ((1,), ()): -y_1}, i.e. Q_2(x) - y_1 Q_1(x)
+DSCx([-2, 1]).localize([-2, -1])   # 2*y_2*y_1 + 2*y_2**2, restriction to a torus-fixed point
+DSCx([2, 1]).expand()              # (x_1-y_1)*HLQ[] + HLQ[1]   (requires SageMath)
+```
+
+The polynomials live in Z[y] ⊗ Γ ⊗ Z[x], where Γ is spanned by Schur Q-functions in an auxiliary
+alphabet (Schur P-functions in types B and D). Products are computed in a mixed Schur Q/P and
+type A Schubert basis from IMN's explicit formula, by combining shifted Littlewood--Richardson products, type A products, and
+triangularity. As in type A, products may include signed permutations outside W_n; drop these to
+compute in Sp(2n)/B (type C), SO(2n+1)/B (type B), or SO(2n)/B (type D).
+
+Multiplication allows different `coeff_genset` alphabets (including single/double mixtures), with
+the result expressed in the left operand's basis. Both factors must have the same classical type and
+primary generating set; their auxiliary Schur Q/P variables are shared. Coefficients are not
+automatically expanded or tested for polynomial cancellation; use `.expand(deep=False)` to
+explicitly expand just the coefficients.
+
+`as_mixed()` gives the expansion as a dict and needs nothing beyond schubmult. `.expand()` needs
+SageMath and raises `ImportError` without it. It returns an element of Sage's Schur Q-functions
+(type C) or P-functions (types B/D), i.e. the Hall--Littlewood Q/P basis at t = -1 (printed `HLQ`/`HLP`),
+with coefficients in QQ[x, y] (and any additional coefficient alphabets in mixed products).
+Indices are not shifted: schubmult's x_1 is Sage's x_1. Because Sage
+multiplies the Q_λ, `.expand()` respects products: `(SCx(w)**2).expand() == SCx(w).expand()**2`.
+Mixed products include the extra coefficient alphabets in the Sage parent. To multiply separately
+expanded elements with different alphabets, coerce them into a common parent, for example
+`F = (a*b).expand().parent()` followed by `F(a.expand()) * F(b.expand())`.
 
 ### Paper examples: equivariant quantum K-theory
 
@@ -113,7 +170,27 @@ projection removes stable terms outside `S_n`; partial flags additionally use th
 Kato projection, with consecutive quantum-parameter indices. TeX output is a standalone
 document using `\widetilde{\mathfrak{G}}_w(x;y)`. Add `--non-equivariant` to specialize the
 selected products at `y_i=1`. The underlying equivariant quantum K-Pieri multiplication
-rule remains conjectural.
+rule is proved for type A.
+
+### Example: maximal principal specialization
+
+[examples/max_principal_specialization.c](examples/max_principal_specialization.c) is a
+standalone C/OpenMP program, independent of the Python package. It computes
+u(n) = max over w in S_n of S_w(1,...,1) ([OEIS A284661](https://oeis.org/A284661)) by
+exhaustive search and lists every maximizer, labeling layered permutations by their block sizes.
+
+```bash
+mkdir -p build
+gcc -O3 -march=native -fopenmp -o build/max_principal_specialization examples/max_principal_specialization.c
+build/max_principal_specialization 13
+build/max_principal_specialization 6 --all
+```
+
+Splitting off the first row of a reduced pipe dream writes S_w(1^n) as a sum of values for
+S_(n-1). The program stores these values for smaller symmetric groups and streams S_n. It skips w
+when w^-1 is lexicographically smaller, and it skips w when a child-count bound falls below the
+current best, so n = 13 needs about 4 GB. `--mem-gb` caps table memory, `--all` prints every value
+for n <= 10, and `OMP_NUM_THREADS` sets the thread count.
 
 ### Generating sets
 
@@ -140,25 +217,46 @@ Each ring has a CLI. Permutations are space-separated, factors are separated by 
 ```bash
 schubmult_py 3 1 2 - 2 1 3                         # 1  (4, 1, 2, 3)
 schubmult_py --code 2 0 - 1 0                      # same product via Lehmer codes
+schubmult_py --type B 3 -1 -2 - 2 3 -4 1           # signed one-line notation; standalone - separates factors
+schubmult_py --type D -1 -2 - 2 1                 # type D: each factor must have even sign parity
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double Schubert, coefficients displayed positively
+schubmult_double --type C -1 - 2 1 --mixed-var      # first factor in y, second in z; result in the y basis
 schubmult_q 2 1 3 - 2 1 3                          # quantum
 schubmult_q_double 2 1 3 - 2 1 3 --parabolic 1     # parabolic quantum double
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
+grothmult_py --type B -1 - -1 --beta=-1             # single type B Grothendieck
 grothmult_double 2 1 3 - 2 1 3                     # double Grothendieck (coefficients in y and β)
-grothmult_q 2 1 - 2 1                              # quantum Grothendieck (conjectural quantum K-Pieri rule; coefficients in q and β)
+grothmult_double --type D -2 -1 - 2 1 --mixed-var   # type D, left in y and right in z
+grothmult_q 2 1 - 2 1                              # quantum Grothendieck (quantum K-Pieri rule; coefficients in q and β)
 grothmult_q_double 2 1 - 2 1 --mixed-var           # quantum double Grothendieck (coefficients in y, z, q and β)
 grothmult_q_double 2 1 - 2 1 --multiplicative-variables --simplify  # beta=-1, coordinates 1-1/y_i
 ```
+
+For `schubmult_py`, `schubmult_double`, `grothmult_py`, and `grothmult_double`,
+`--type` selects A (the default), B, C, or D. Types B/C/D
+take signed one-line entries; the standalone `-` separates factors and does
+not conflict with negative entries. `--code` and `--coprod` are currently
+supported only for type A. In type D, each factor must have an even number of
+negative entries.
+
+For double products, all factors use the `y` coefficient variables by default.
+With `--mixed-var`, the first factor and the output basis use `y`, and every
+later factor uses `z`. In B/C/D, the auxiliary Schur P/Q variables are shared;
+`--expand` expands only coefficients, not basis elements.
+For B/C/D Grothendieck products, `--mult` accepts scalar coefficients only;
+`--display-positive` and `--simplify` are not available.
 
 Both `grothmult_double` and `grothmult_q_double` support
 `--multiplicative-variables`: this uses `ChangeOfVariables` to calculate with
 `1-1/y_i` coefficient coordinates and fixes `beta=-1`. With `--mixed-var`, the
 second coefficient alphabet is also changed to `1-1/z_i`. Explicit
 `--beta=-1` is allowed; other beta values and `--display-positive` conflict
-with this mode and are rejected. Add `--simplify` to cancel the rational
+with this mode and are rejected. In type A, add `--simplify` to cancel the rational
 coefficients. Without the flag, the existing conventions are unchanged.
 
-`--display-positive` writes double and quantum double coefficients as manifestly positive expressions in the differences `y_i - z_j` (Graham positivity), using integer programming to find a positive representative. Run any script with `--help` for the full option list.
+`--display-positive` writes double and quantum double coefficients as manifestly positive expressions in the differences `y_i - z_j` (Graham positivity), using integer programming to find a positive representative. For `schubmult_double` with a single variable set, each coefficient is instead written as an expanded polynomial in the negative simple roots `r_i = y_{i+1} - y_i`, together with `r_0 = y_1` (B), `r_0 = 2*y_1` (C) or `r_0 = y_1 + y_2` (D) in the classical types. Types B/C/D also support `--mixed-var`, writing each coefficient in `Z_{>=0}[y_i][y_i - z_j]` (type D: `Z_{>=0}[y_i + y_j][y_i - z_j]`). Run any script with `--help` for the full option list.
+
+For `grothmult_double --mixed-var --display-positive`, `--jobs N` (`-j N`) sets how many coefficient integer programs to solve concurrently. The default is 1; increase it to enable parallelism. The output does not depend on the number of jobs. Each solver runs as a separate process with its own memory, which is large for the hardest products, so lower `--jobs` if memory is tight. From Python, use `schubmult.mult.groth_posify_many` with `max_workers` (default 1).
 
 All four `grothmult_*` scripts accept `--beta EXPR` to use a sympified expression as beta in the multiplication, for example `--beta=-1`, `--beta 0`, or `--beta "1/2"`. Without this option, beta remains symbolic.
 For `--display-positive`, the positive expression is constructed with symbolic beta before specialization. With `--parabolic --beta 0`, specialization is deferred until after Kato projection so inverse powers of beta can cancel.
@@ -168,6 +266,7 @@ For `--display-positive`, the positive expression is constructed with symbolic b
 The `schubmult.combinatorics` package provides the objects that index Schubert calculus, with conversions between them:
 
 - **`Permutation`** -- one-line notation, Lehmer codes (`uncode`), reduced words, Bruhat order, descents, dominant/Grassmannian tests.
+- **`SignedPermutation`** -- signed permutations (the type B/C Weyl group), subclassing `Permutation`: type B length, descents including s_0, reduced words, Bruhat order, and the Grassmannian decomposition w = w_λ b.
 - **`RCGraph`** -- reduced compatible sequences / pipe dreams, with enumeration (`RCGraph.all_rc_graphs(w, n)`), Kashiwara crystal operators (`raising_operator(i)`, `lowering_operator(i)`), Edelman-Greene insertion, and the crystal products used in the transition formulas.
 - **`BPD`** -- bumpless pipe dreams with droop moves, the Gao-Huang bijection to RC graphs (`BPD.from_rc_graph`, `.to_rc_graph()`), and marked/unreduced variants for Grothendieck polynomials.
 - **`WCGraph`**, **`PipeDream`** -- K-theoretic pipe dream models.

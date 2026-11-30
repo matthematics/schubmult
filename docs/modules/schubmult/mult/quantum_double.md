@@ -120,13 +120,8 @@ def q_posify_monomial(u, v, w, monomial, coeff, var2, var3, q_var, msg)
 
 Manifestly positive form of ``coeff``, the coefficient of the ``q``-monomial ``monomial`` in ``c^w_{u,v}``.
 
-Takes ``coeff`` as-is if it is an integer or ``v``'s inverse code is already in medium-theta
-form. Otherwise reduces the triple ``(u, v, w)`` via ``reduce_q_coeff`` until the ``q``-monomial
-becomes trivial and delegates to the classical ``posify``, or falls back to
-``compute_positive_rep``. Raises if the reconstruction does not equal ``coeff``.
-
-The per-degree step of ``q_posify``. Also used as the ``coeff_map`` of
-``apply_peterson_woodward``, whose output is no longer indexed by the full-flag ``w``.
+The per-degree step of ``q_posify``, checked against ``coeff``. Also used as the ``coeff_map``
+of ``apply_peterson_woodward``, whose output is no longer indexed by the full-flag ``w``.
 
 <a id="schubmult.mult.quantum_double.q_posify"></a>
 
@@ -138,8 +133,10 @@ def q_posify(u, v, w, val, var2, var3, q_var, msg)
 
 Manifestly positive representation of the quantum double structure constant ``c^w_{u,v}``.
 
-Splits ``val`` by ``q``-monomial (``factor_out_q``) and rewrites each piece with
-``q_posify_monomial``, which checks its reconstruction.
+Split by q-monomial, keeping integers and medium-theta coefficients as-is. At positive
+degree, recursively peel by quantum 1-domination when its strip has degree zero; otherwise
+try a Huang--Li step and retest. Delegate degree zero to classical ``posify`` and use the
+LP only if neither quantum reduction applies. Check each piece's reconstruction.
 
 ``w`` must index the full-flag product: for parabolic output, posify before projecting via
 the ``coeff_map`` of ``apply_peterson_woodward``.
@@ -325,7 +322,7 @@ Multiply two ``{q_monomial: coeff}`` dicts (convolution over monomials).
 #### factor\_out\_q
 
 ```python
-def factor_out_q(poly, q_var=_vars.q_var)
+def factor_out_q(poly, q_var: "Alphabet" = _vars.q_var)
 ```
 
 Split ``poly`` by its ``q``-monomials: return ``{q_monomial: coefficient}`` with coefficients

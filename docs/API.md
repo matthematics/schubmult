@@ -40,25 +40,6 @@ Console and helper scripts shipped with schubmult.
   grothmult_double 3 1 2 - 2 1 3 --display-positive
   grothmult_double --code 2 0 - 1 0 --mixed-var
 
-<a id="schubmult._scripts.grothmult_double.groth_posify"></a>
-
-#### groth\_posify
-
-```python
-def groth_posify(val, var2, var3, msg)
-```
-
-Positive FGL form of a coefficient, at ``beta = 1``.
-
-Basis: all products of ``z_i - y_j``, ``(1 + y_j)^{-1}``, ``(1 + z_i)^{-1}``.
-Substituting ``u_j = 1 + y_j``, ``v_i = 1 + z_i`` (so ``y = u - 1``,
-``z = v - 1``) turns the value into a Laurent polynomial in ``u, v``; clearing
-the monomial denominator makes everything polynomial.  Candidates are
-difference products times leftover clearing monomials, expanded once, with
-``as_coefficients_dict`` terms used as opaque basis vectors for an integer
-LP.  ``beta`` is restored as ``beta**(`diffs` - d)`` with the Laurent atoms
-``(1 + beta*y)`` degree 0 by construction.
-
 <a id="schubmult._scripts.grothmult_double.main"></a>
 
 #### main
@@ -75,7 +56,9 @@ and prints the resulting coefficient dictionary ``{Permutation: coefficient}`` i
 ``y``/``z`` coefficient variables and the K-theory parameter ``beta``. With
 ``--display-positive`` (only supported together with ``--mixed-var``), coefficients
 are rewritten in the positive FGL basis of ``z_i - y_j``, ``(1 + y_j)^{-1}``, and
-``(1 + z_i)^{-1}`` via an integer program (see `groth_posify`). Returns the raw
+``(1 + z_i)^{-1}`` via an integer program (see `schubmult.mult.positivity.groth_posify`);
+the integer programs of different coefficients are solved concurrently, up to ``--jobs`` at
+a time (default 1; see `schubmult.mult.positivity.groth_posify_many`). Returns the raw
 result dict when the caller passes a ``None`` formatter (e.g. from tests); otherwise
 prints and returns ``None``.
 
@@ -113,7 +96,9 @@ returns ``None``.
 
 ``grothmult_q`` console script: products of quantum Grothendieck polynomials.
 
-Quantum K-theory Pieri rule (Naito--Sagaki); ``--mult`` is not yet supported.
+Proved type A quantum K-theory Pieri rule (Naito--Sagaki), the single-variable specialization
+of ``grothmult_q_double``. ``--parabolic`` projects to ``QK(G/P)`` via Kato's homomorphism;
+``--mult`` is not yet supported.
 
 **Example**:
 
@@ -148,7 +133,8 @@ tests); otherwise prints and returns ``None``.
 
 ``grothmult_q_double`` console script: products of quantum double Grothendieck polynomials.
 
-Conjectural quantum K-theory Pieri rule; ``--display-positive`` and
+Proved type A equivariant quantum K-theory Pieri rule. ``--parabolic`` projects to
+``QK_T(G/P)`` via Kato's homomorphism; ``--display-positive``, ``--mult``, and
 ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported.
 
 **Example**:
@@ -175,7 +161,7 @@ cancelled form ``numer / prod (1 + beta*y_i)**e``. With ``--parabolic g1 g2 ...`
 sizes of a parabolic subgroup) the result is projected to ``QK_T(G/P)`` by the
 ``beta``-homogeneous form of Kato's ring homomorphism
 (`schubmult.mult.groth_quantum_double.apply_kato`); inputs must be minimal coset
-representatives. ``--display-positive``, ``--nil-hecke``, and ``--mult`` are not yet supported
+representatives. ``--display-positive``, ``--nil-hecke``/``--nil-hecke-apply``, and ``--mult`` are not yet supported
 and cause an early exit.
 Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
 tests); otherwise prints and returns ``None``.
@@ -279,7 +265,7 @@ prints and returns ``None``.
 
 ``schubmult_q_double`` console script: products of quantum double Schubert polynomials.
 
-Conjectural for most cases; see `schubmult.mult.quantum_double`.
+Proved type A multiplication rule; see `schubmult.mult.quantum_double`.
 
 **Example**:
 
@@ -10382,10 +10368,10 @@ in various settings:
 - schubmult_q: Quantum Schubert polynomial multiplication
 - schubmult_q_double: Quantum double Schubert polynomial multiplication
 - grothmult_double: Double Grothendieck multiplication by a degree-one class
-- grothmult_q_double: Quantum double Grothendieck multiplication (conjectural Molev--Sagan rule)
+- grothmult_q_double: Quantum double Grothendieck multiplication (Molev--Sagan rule)
 - grothmult_q: Quantum (single) Grothendieck multiplication
 
-Also includes positivity utilities (posify, compute_positive_rep) for root-based representations.
+Also includes positivity utilities (posify, compute_positive_rep, groth_posify, groth_posify_many) for root-based and FGL representations.
 Exports resolve lazily (PEP 562) so that importing one kernel does not load all the others.
 
 <a id="schubmult.mult._accel"></a>
@@ -11221,9 +11207,7 @@ def grothmult_double_top(coeff_dict: PermCoeffDict,
 
 Multiply ``sum_u coeff_u G_u(x, var2)`` by the top linear block ``prod_{i=1}^{k}(x_i + zvar)``.
 
-Closed positive Molev--Sagan Pieri rule (conjectural; verified exhaustively on
-``S_4`` and sampled through ``S_6``, ``k <= 5``, against
-``grothmult_double_block(..., zvar=-zvar, fgl=False)``):
+Closed positive Molev--Sagan Pieri rule:
 
 .. math::
 
@@ -11507,9 +11491,9 @@ the basis ``{G_w(x, var2)}`` and returns it as ``{w: coeff_w}``.
 ``G_v`` is never expanded in double Schubert polynomials of ``x``: the
 Grothendieck v-path kernel ``_groth_groth_vpath_mul`` runs the classical v-path
 over ``theta(v^{-1})`` directly on ``G_v``, using ``dgroth_phantom_expansion`` for
-the handful of ``S_sigma((-)x, var3)`` tops and the closed K-Pieri coefficients
-``_tilde_elem_sym_frac`` (conjectural, like ``grothmult_double_top``; verified
-against the polynomial identity through ``S_4 x S_4``).
+the handful of ``S_sigma((-)x, var3)`` tops and the proved K-Pieri coefficients
+``_tilde_elem_sym_frac``. Iterating the layer expansion gives the proved
+product identity.
 
 <a id="schubmult.mult.groth_quantum"></a>
 
@@ -11529,8 +11513,9 @@ at ``beta = -1`` these are the quantum Grothendieck polynomials of Lenart--Maeno
 ``Q_j = q_j``, and the ``e_p`` Pieri rule ``grothmult_q_pieri`` is then equivalent to the
 Naito--Sagaki quantum K Pieri theorem (arXiv:2211.01578): the sign ``(-1)^{len - p}`` and the
 marking count ```Mark``` there are the ``beta^{len - m} (-beta)^{L - p'} binom(L, p')`` here,
-summed over the ``e_p <-> G_{c[k,p]}`` triangular change of basis.  Conjectural in general;
-see ``groth_quantum_double`` for the evidence.
+summed over the ``e_p <-> G_{c[k,p]}`` triangular change of basis. The resulting
+single-alphabet product identities are the ``y = z = 0`` specialization of the
+proved quantum double Grothendieck product formula.
 
 <a id="schubmult.mult.groth_quantum.grothmult_q_pieri"></a>
 
@@ -11613,11 +11598,10 @@ where ``w`` runs over the endpoints of the Naito--Sagaki ``k``-Pieri chains
 chain and ``q^D`` its quantum weight, and (Fix, Left, Out) sorts the window values ``u(i)``,
 ``i <= k``, exactly as in ``grothmult_double_top`` (``m = |Left| + |Out|``).  Equivalently the
 prefactor is ``beta^{l(w) - l(u) - m} Q^D``.  The pair ``(len, D)`` is an invariant of
-``(u, w, k)`` in every case computed so far; the code raises if that ever fails.  The rule is
-conjectural: it is verified in ``QK_T(Fl_3)`` symbolically and in ``QK_T(Fl_4)`` under random
-specializations against the Maeno--Naito--Sagaki presentation
-(``_lscripts/qk_equivariant_oracle.py``), and as a polynomial identity by
-``_lscripts/qgroth_kernel_check.py``.  Its specializations are theorems or existing kernels:
+``(u, w, k)`` by uniqueness of the quantum ``k``-Pieri chains; the code checks this
+when constructing the support. The equivariant quantum top-block rule follows from
+the quantum Pieri theorem, and iterating the layer factors gives the proved quantum
+double Grothendieck product. Its specializations include:
 ``q = 0`` is ``grothmult_double_top``, ``beta = 0`` is the ``p = k`` quantum Pieri rule of
 ``schubmult_q_double``, and ``y = 0``, ``beta = -1`` is Naito--Sagaki's quantum K Pieri theorem.
 
@@ -11870,7 +11854,7 @@ The quantum double Grothendieck polynomial ``G^q_v(var_x; var_y)`` as an explici
 
 # schubmult.mult.positivity
 
-Manifestly positive representations of double Schubert structure constants.
+Manifestly positive representations of double Schubert and Grothendieck structure constants.
 
 The structure constants ``c^w_{u,v}(y, z)`` of double Schubert polynomial
 multiplication (``schubmult_double``) are known to be polynomials in the
@@ -11889,6 +11873,10 @@ positivity theorem). This module computes that manifestly positive form:
 - ``dualcoeff``/``forwardcoeff``/``dualpieri``: closed-form positive rules for
   special cases (``u`` dominates ``w``, the ``will_formula_work`` forward Monk
   case, and the dual Pieri expansion respectively).
+- ``groth_posify``: positive FGL representations of double Grothendieck
+  coefficients, using an integer program and restoring the symbolic ``beta`` grading.
+  ``groth_posify_many`` does a whole batch of coefficients, solving their integer
+  programs concurrently.
 
 <a id="schubmult.mult.positivity.cbc_solver"></a>
 
@@ -11899,6 +11887,79 @@ def cbc_solver(msg=False)
 ```
 
 PuLP ``COIN_CMD`` using the CBC binary bundled by ``pulp[cbc]``, falling back to ``cbc`` on PATH.
+
+<a id="schubmult.mult.positivity.groth_posify"></a>
+
+#### groth\_posify
+
+```python
+def groth_posify(val, var2, var3, msg=False)
+```
+
+Positive FGL form of a coefficient, at ``beta = 1``.
+
+Basis: all products of ``z_i - y_j``, ``(1 + y_j)^{-1}``, ``(1 + z_i)^{-1}``.
+Substituting ``u_j = 1 + y_j``, ``v_i = 1 + z_i`` (so ``y = u - 1``,
+``z = v - 1``) turns the value into a Laurent polynomial in ``u, v``; clearing
+the monomial denominator makes everything polynomial.  Candidates are
+difference products times leftover clearing monomials, expanded once, with
+``as_coefficients_dict`` terms used as opaque basis vectors for an integer
+LP.  ``beta`` is restored as ``beta**(k - d)`` for a term with ``k`` difference
+factors, where ``d`` is the homogeneous degree of the value (``deg y = deg z = 1``,
+``deg beta = -1``), the Laurent atoms ``(1 + beta*y)`` having degree 0 by construction.
+
+The problem splits into independent blocks by total degree.  Each block is
+reduced by an exact presolve and the remainder is solved
+as an integer program, escalating the number of difference factors.  The
+result is verified exactly: by an integer identity at ``beta = 1`` when
+homogeneity is structurally evident, otherwise by symbolic expansion.
+
+``msg`` is passed through to the solver as its verbosity option.  Use
+:func:`groth_posify_many` for several coefficients, whose integer programs can
+then be solved concurrently.
+
+<a id="schubmult.mult.positivity.groth_posify_many"></a>
+
+#### groth\_posify\_many
+
+```python
+def groth_posify_many(vals,
+                      var2,
+                      var3,
+                      msg=False,
+                      *,
+                      max_workers=None,
+                      progress=None)
+```
+
+:func:`groth_posify` of each coefficient in ``vals``, solving the integer programs concurrently.
+
+The solver subprocesses are driven by up to ``max_workers`` threads, while the symbolic work and the construction
+caches shared between coefficients stay on the calling thread.  The results do not depend on ``max_workers``: they
+are those of sequential :func:`groth_posify` calls, yielded in the order of ``vals`` as soon as each is ready.  If a
+coefficient has no positive representation, the results before it are yielded and then its exception is raised.
+Closing the generator early, or interrupting it, stops the solver processes and removes their temporary files.
+
+**Arguments**:
+
+- `vals` - Coefficients, as for :func:`groth_posify`.
+- `var2` - First secondary alphabet (``y``).
+- `var3` - Second secondary alphabet (``z``).
+- `msg` - Passed through to the solver as its verbosity option.
+- `max_workers` - Number of integer programs solved at once, at least 1; 1 runs everything on the calling
+  thread.  Defaults to 1.  If ``msg`` is enabled with multiple workers, solver logs may interleave.
+  Each solver process needs memory of its own, which is large for the hardest cases.
+- `progress` - Called as ``progress(i)``, on the calling thread, when work on ``vals[i]`` starts.
+  
+
+**Returns**:
+
+  A generator of the ``groth_posify`` results, in the order of ``vals``.
+  
+
+**Raises**:
+
+- `ValueError` - If ``max_workers`` is less than 1.
 
 <a id="schubmult.mult.positivity.compute_positive_rep"></a>
 
@@ -11944,8 +12005,8 @@ integer coefficients ``n_b`` matching ``val`` exactly.
 @cached(
     cache={},
     key=lambda val, u2, v2, w2, var2=None, var3=
-    None, msg=False, sign_only=False, optimize=True: hashkey(
-        val, u2, v2, w2, var2, var3, msg, sign_only, optimize),
+    None, msg=False, optimize=True, n=_vars.n: hashkey(
+        val, u2, v2, w2, var2, var3, msg, optimize, n),
 )
 def posify(val,
            u2,
@@ -11954,7 +12015,6 @@ def posify(val,
            var2=None,
            var3=None,
            msg=False,
-           sign_only=False,
            optimize=True,
            n=_vars.n)
 ```
@@ -11973,7 +12033,7 @@ length-one-difference case built from ``pull_out_var``/``schubpoly``
 directly). Falls back to ``compute_positive_rep`` (an integer-LP search)
 when no reduction or closed formula applies and ``optimize`` is true.
 
-Results are cached by ``(val, u2, v2, w2, var2, var3, msg, sign_only, optimize)``.
+Results are cached by all arguments.
 
 **Arguments**:
 
@@ -11984,8 +12044,6 @@ Results are cached by ``(val, u2, v2, w2, var2, var3, msg, sign_only, optimize)`
 - `var2` - First secondary alphabet.
 - `var3` - Second secondary alphabet.
 - `msg` - Verbosity flag passed down to ``compute_positive_rep``'s LP solver.
-- `sign_only` - If ``True``, only determine and return the sign of ``val``
-  (``-1``, ``0``, or ``1``) rather than a full positive expression.
 - `optimize` - If ``False``, return ``val`` unchanged when no closed-form
   reduction applies (skip the LP fallback); if ``None`` and that
   case is reached, raise.
@@ -11994,8 +12052,8 @@ Results are cached by ``(val, u2, v2, w2, var2, var3, msg, sign_only, optimize)`
 
 **Returns**:
 
-  A manifestly positive expression equal to ``val`` (or, if
-  ``sign_only``, one of ``-1``, ``0``, ``1``).
+  A manifestly positive expression equal to ``val``, or ``val`` itself
+  when no formula applies and optimization is disabled.
 
 <a id="schubmult.mult.positivity.shiftsub"></a>
 
@@ -12303,13 +12361,8 @@ def q_posify_monomial(u, v, w, monomial, coeff, var2, var3, q_var, msg)
 
 Manifestly positive form of ``coeff``, the coefficient of the ``q``-monomial ``monomial`` in ``c^w_{u,v}``.
 
-Takes ``coeff`` as-is if it is an integer or ``v``'s inverse code is already in medium-theta
-form. Otherwise reduces the triple ``(u, v, w)`` via ``reduce_q_coeff`` until the ``q``-monomial
-becomes trivial and delegates to the classical ``posify``, or falls back to
-``compute_positive_rep``. Raises if the reconstruction does not equal ``coeff``.
-
-The per-degree step of ``q_posify``. Also used as the ``coeff_map`` of
-``apply_peterson_woodward``, whose output is no longer indexed by the full-flag ``w``.
+The per-degree step of ``q_posify``, checked against ``coeff``. Also used as the ``coeff_map``
+of ``apply_peterson_woodward``, whose output is no longer indexed by the full-flag ``w``.
 
 <a id="schubmult.mult.quantum_double.q_posify"></a>
 
@@ -12321,8 +12374,10 @@ def q_posify(u, v, w, val, var2, var3, q_var, msg)
 
 Manifestly positive representation of the quantum double structure constant ``c^w_{u,v}``.
 
-Splits ``val`` by ``q``-monomial (``factor_out_q``) and rewrites each piece with
-``q_posify_monomial``, which checks its reconstruction.
+Split by q-monomial, keeping integers and medium-theta coefficients as-is. At positive
+degree, recursively peel by quantum 1-domination when its strip has degree zero; otherwise
+try a Huang--Li step and retest. Delegate degree zero to classical ``posify`` and use the
+LP only if neither quantum reduction applies. Check each piece's reconstruction.
 
 ``w`` must index the full-flag product: for parabolic output, posify before projecting via
 the ``coeff_map`` of ``apply_peterson_woodward``.
@@ -12513,7 +12568,7 @@ Multiply two ``{q_monomial: coeff}`` dicts (convolution over monomials).
 #### factor\_out\_q
 
 ```python
-def factor_out_q(poly, q_var=_vars.q_var)
+def factor_out_q(poly, q_var: "Alphabet" = _vars.q_var)
 ```
 
 Split ``poly`` by its ``q``-monomials: return ``{q_monomial: coefficient}`` with coefficients
@@ -26792,7 +26847,7 @@ Indices of the ``z`` variables entering the elementary symmetric factor for the 
 #### q\_vector
 
 ```python
-def q_vector(q_exp, q_var=_vars.q_var)
+def q_vector(q_exp, q_var: vv.GeneratingSet_base = _vars.q_var)
 ```
 
 Exponent vector of a monomial in the ``q`` variables (``q_1^a q_2^b -> [a, b]``); ``[]`` for 1,

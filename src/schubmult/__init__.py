@@ -4,7 +4,190 @@ import ast
 import importlib
 import importlib.util
 from pathlib import Path
-from typing import Dict, List
+from typing import TYPE_CHECKING, Any, Dict, List
+
+if TYPE_CHECKING:
+    from schubmult.combinatorics.anti_rc_graph import (
+        AntiRCGraph,
+    )
+    from schubmult.combinatorics.bpd import (
+        BPD,
+        TileType,
+    )
+    from schubmult.combinatorics.crystal_graph import (
+        CrystalGraphTensor,
+    )
+    from schubmult.combinatorics.increasing_tableau import (
+        IncreasingTableau,
+    )
+    from schubmult.combinatorics.nilplactic import (
+        NilPlactic,
+    )
+    from schubmult.combinatorics.permutation import (
+        Permutation,
+        uncode,
+    )
+    from schubmult.combinatorics.pipe_dream import (
+        PipeDream,
+    )
+    from schubmult.combinatorics.plactic import (
+        Plactic,
+    )
+    from schubmult.combinatorics.rc_graph import (
+        RCGraph,
+    )
+    from schubmult.combinatorics.set_valued_tableau import (
+        SetValuedTableau,
+    )
+    from schubmult.combinatorics.signed_permutation import (
+        SignedPermutation,
+    )
+    from schubmult.combinatorics.wc_graph import (
+        WCGraph,
+    )
+    from schubmult.rings.base_ring import (
+        BaseRing,
+        BaseRingElement,
+    )
+    from schubmult.rings.combinatorial.bounded_rc_factor_algebra import (
+        BoundedRCFactorAlgebra,
+    )
+    from schubmult.rings.combinatorial.bounded_wc_factor_algebra import (
+        BoundedWCFactorAlgebra,
+    )
+    from schubmult.rings.combinatorial.bpd_ring import (
+        BPDRing,
+        BPDRingElement,
+    )
+    from schubmult.rings.combinatorial.chute_move_ring import (
+        ChuteMoveRing,
+    )
+    from schubmult.rings.combinatorial.dual_rc_graph_ring import (
+        DualRCGraphRing,
+    )
+    from schubmult.rings.combinatorial.eg_plactic_ring import (
+        EGPlacticRing,
+        EGPlacticRingElement,
+    )
+    from schubmult.rings.combinatorial.forest_rc_ring import (
+        ForestRCGraphRing,
+    )
+    from schubmult.rings.combinatorial.grass_tensor_algebra import (
+        GrassTensorAlgebra,
+        GrassTensorAlgebraElement,
+    )
+    from schubmult.rings.combinatorial.plactic_algebra import (
+        NilPlacticAlgebra,
+        PlacticAlgebra,
+        PlacticAlgebraElement,
+    )
+    from schubmult.rings.combinatorial.rc_graph_ring import (
+        GrassRCGraphRing,
+        RCGraphRing,
+        RCGraphRingElement,
+    )
+    from schubmult.rings.combinatorial.schubert_monomial_ring import (
+        SchubertMonomialRing,
+        SchubertMonomialRingElement,
+    )
+    from schubmult.rings.combinatorial.wc_graph_ring import (
+        WCGraphRing,
+        WCGraphRingElement,
+    )
+    from schubmult.rings.direct_product_ring import (
+        DirectProductRing,
+        DirectProductRingElement,
+    )
+    from schubmult.rings.free_algebra import (
+        FA,
+        ADSx,
+        AGx,
+        ASx,
+        CompositionSchubertBasis,
+        ElementaryBasis,
+        FreeAlgebra,
+        FreeAlgebraBasis,
+        GrothendieckBasis,
+        JBasis,
+        JTBasis,
+        NElementaryBasis,
+        SchubertBasis,
+        SchubertSchurBasis,
+        WordBasis,
+        ZBasis,
+    )
+    from schubmult.rings.free_algebra.forest_basis import (
+        ForestBasis,
+        ForestDual,
+    )
+    from schubmult.rings.nsym import (
+        NSym,
+    )
+    from schubmult.rings.polynomial_algebra import (
+        PolynomialAlgebra,
+    )
+    from schubmult.rings.quasisymmetric_functions import (
+        QSym,
+        QSymElement,
+    )
+    from schubmult.rings.schubert.classical_grothendieck_ring import (
+        ClassicalGrothendieckElement,
+        ClassicalGrothendieckRing,
+        DGBx,
+        DGCx,
+        DGDx,
+        GBx,
+        GCx,
+        GDx,
+    )
+    from schubmult.rings.schubert.classical_schubert_ring import (
+        ClassicalSchubertElement,
+        ClassicalSchubertRing,
+        DSBx,
+        DSCx,
+        DSDx,
+        SBx,
+        SCx,
+        SDx,
+    )
+    from schubmult.rings.schubert.double_grothendieck_ring import (
+        DGx,
+        DoubleGrothendieckElement,
+        DoubleGrothendieckRing,
+    )
+    from schubmult.rings.schubert.grothendieck_ring import (
+        GrothendieckElement,
+        GrothendieckRing,
+        Gx,
+    )
+    from schubmult.rings.schubert.nil_hecke import (
+        NilHeckeRing,
+    )
+    from schubmult.rings.schubert.quantum_double_grothendieck_ring import (
+        QDGx,
+        QuantumDoubleGrothendieckElement,
+        QuantumDoubleGrothendieckRing,
+    )
+    from schubmult.rings.schubert.schubert_ring import (
+        DoubleSchubertElement,
+        DoubleSchubertRing,
+        DSx,
+        SingleSchubertRing,
+        Sx,
+    )
+    from schubmult.rings.tensor_ring import (
+        TensorRing,
+    )
+    from schubmult.rings.thompson_algebra import (
+        ThompsonAlgebra,
+    )
+    from schubmult.symbolic.poly.variables import (
+        ChangeOfVariables,
+        GeneratingSet,
+    )
+    from schubmult.utils.schub_lib import (
+        pull_out_var,
+    )
 
 # Version is managed by setuptools-scm
 try:
@@ -25,6 +208,7 @@ _lazy_exports = {
     # Core Schubert structures
     "Permutation": "schubmult.combinatorics.permutation",
     "uncode": "schubmult.combinatorics.permutation",
+    "SignedPermutation": "schubmult.combinatorics.signed_permutation",
     "RCGraph": "schubmult.combinatorics.rc_graph",
     "WCGraph": "schubmult.combinatorics.wc_graph",
     "AntiRCGraph": "schubmult.combinatorics.anti_rc_graph",
@@ -38,6 +222,8 @@ _lazy_exports = {
     # Rings
     "Gx": "schubmult.rings.schubert.grothendieck_ring",
     "DGx": "schubmult.rings.schubert.double_grothendieck_ring",
+    "DoubleGrothendieckRing": "schubmult.rings.schubert.double_grothendieck_ring",
+    "DoubleGrothendieckElement": "schubmult.rings.schubert.double_grothendieck_ring",
     "QDGx": "schubmult.rings.schubert.quantum_double_grothendieck_ring",
     "QuantumDoubleGrothendieckRing": "schubmult.rings.schubert.quantum_double_grothendieck_ring",
     "QuantumDoubleGrothendieckElement": "schubmult.rings.schubert.quantum_double_grothendieck_ring",
@@ -58,6 +244,22 @@ _lazy_exports = {
     "DoubleSchubertRing": "schubmult.rings.schubert.schubert_ring",
     "SingleSchubertRing": "schubmult.rings.schubert.schubert_ring",
     "DoubleSchubertElement": "schubmult.rings.schubert.schubert_ring",
+    "DSBx": "schubmult.rings.schubert.classical_schubert_ring",
+    "DSCx": "schubmult.rings.schubert.classical_schubert_ring",
+    "DSDx": "schubmult.rings.schubert.classical_schubert_ring",
+    "SBx": "schubmult.rings.schubert.classical_schubert_ring",
+    "SCx": "schubmult.rings.schubert.classical_schubert_ring",
+    "SDx": "schubmult.rings.schubert.classical_schubert_ring",
+    "ClassicalSchubertRing": "schubmult.rings.schubert.classical_schubert_ring",
+    "ClassicalSchubertElement": "schubmult.rings.schubert.classical_schubert_ring",
+    "DGBx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "DGCx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "DGDx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GBx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GCx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "GDx": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "ClassicalGrothendieckRing": "schubmult.rings.schubert.classical_grothendieck_ring",
+    "ClassicalGrothendieckElement": "schubmult.rings.schubert.classical_grothendieck_ring",
     "QSym": "schubmult.rings.quasisymmetric_functions",
     "QSymElement": "schubmult.rings.quasisymmetric_functions",
     "RCGraphRing": "schubmult.rings.combinatorial.rc_graph_ring",
@@ -159,7 +361,7 @@ def _scan_modules():
                         if not name.startswith("_") and name not in _module_map:
                             _module_map[name] = modname
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     """
     Lazy import exported names. This allows `import schubmult` to succeed
     even if some optional dependencies are missing.

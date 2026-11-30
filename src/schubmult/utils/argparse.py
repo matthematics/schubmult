@@ -1,12 +1,27 @@
 """Shared command-line parsing for the ``schubmult_*`` scripts (`schub_argparse`)."""
 
 import sys  # noqa: F401
-from argparse import SUPPRESS, ArgumentParser, RawDescriptionHelpFormatter
+from argparse import SUPPRESS, ArgumentParser, ArgumentTypeError, RawDescriptionHelpFormatter
 
 # from sympy import init_printing
 from schubmult.utils.logging import init_logging
 
 # Indexed.sympify_sympystr = lambda x, p: f"{p.doprint(x.args[0])}_{x.args[1]}"
+
+
+def _positive_int(text):
+    try:
+        value = int(text)
+    except ValueError:
+        raise ArgumentTypeError(f"invalid integer value: {text!r}") from None
+    if value < 1:
+        raise ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
+
+
+def supported_schubert_types(prog_name: str) -> tuple[str, ...]:
+    """Types available for a CLI program, also used by the web calculator."""
+    return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double", "grothmult_py", "grothmult_double") else ("A",)
 
 
 def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod=True):
@@ -19,6 +34,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
     raw). Hidden ``-g`` dumps the parsed arguments to a JSON file for the script test suite and
     exits. Also initializes SymPy printing and logging.
     """
+    schubert_types = supported_schubert_types(prog_name)
+    supports_classical = len(schubert_types) > 1
     parser = ArgumentParser(
         prog=prog_name,
         description=description,
@@ -26,8 +43,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         {prog_name} 5 1 7 3 2 6 4 - 2 1 6 3 5 4 {"" if not yz else "[ --display-positive]"}
             or equivalently
         {prog_name} --code 4 0 4 1 0 1 - 1 0 3 0 1 {"" if not yz else "[ --display-positive]"}
-        {"    or alternatively" if not quantum else ""}
-        {prog_name if not quantum else ""} {"--coprod --code 2 0 3 0 1 - 2 4 " if not quantum else ""} {"" if not yz or quantum else "[ --display-positive]"}
+        {f"For signed permutations: {prog_name} --type B -1 - 2 1" if supports_classical else ""}
+        {f"    or alternatively: {prog_name} --coprod --code 2 0 3 0 1 - 2 4" if coprod and not quantum else ""}
     """,
         formatter_class=RawDescriptionHelpFormatter,
     )
@@ -72,6 +89,16 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         help="Permutations represented by the Lehmer code",
     )
 
+    if supports_classical:
+        parser.add_argument(
+            "--type",
+            type=str.upper,
+            choices=schubert_types,
+            default="A",
+            dest="schubert_type",
+            help="Schubert type (default: A); types B/C/D use signed one-line notation",
+        )
+
     parser.add_argument(
         "--mult",
         nargs="+",
@@ -94,7 +121,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             action="store_true",
             default=False,
             dest="display_positive",
-            help="Display the result in terms of the positive roots, or if mixed variable attempt to display the result as a positive algebraic combination of terms of the form y_i - z_j",
+            help="Display a positive form (type A with --mixed-var only)" if prog_name == "grothmult_double" else
+            "Display the result in terms of the positive roots, or if mixed variable attempt to display the result as a positive algebraic combination of terms of the form y_i - z_j",
         )
 
         parser.add_argument(
@@ -104,6 +132,17 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             dest="msg",
             help="Display debug output during integer optimization for --display-positive",
         )
+
+        if prog_name == "grothmult_double":
+            parser.add_argument(
+                "-j",
+                "--jobs",
+                type=_positive_int,
+                default=1,
+                metavar="N",
+                help="Solve up to N integer programs of --display-positive at once (1 disables parallelism). "
+                "Default: 1. Each solver process needs its own memory",
+            )
 
         parser.add_argument(
             "--down",
@@ -166,7 +205,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             action="store_true",
             default=False,
             dest="slow",
-            help="Do not apply conjectural computation optimization to quantum",
+            help="Use basic quantum Pieri computation instead of the optimized algorithm",
         )
         if yz:
             parser.add_argument(
@@ -247,6 +286,34 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         except Exception as e:
             print("Permutations must have integer values")
             raise e
+
+    if getattr(args, "schubert_type", "A") != "A":
+        if args.ascode:
+            parser.error("--code is only supported for type A")
+        if getattr(args, "coprod", False):
+            parser.error("--coprod is only supported for type A")
+        if prog_name.startswith("grothmult_") and args.mult:
+            from schubmult.abc import x
+
+            if any(s in x for s in _sym().sympify(args.mulstring).free_symbols):
+                parser.error(f"--mult only supports scalar coefficients for type {args.schubert_type} Grothendieck products")
+        if prog_name == "grothmult_double":
+            if args.display_positive:
+                parser.error(f"--display-positive is not supported for type {args.schubert_type} Grothendieck products")
+            if args.jobs != 1:
+                parser.error("--jobs is only supported with type A Grothendieck positivity")
+        if yz:
+            for enabled, flag in (
+                (args.probabilistic, "--probabilistic"),
+                (args.down, "--down"),
+                (args.msg and not args.display_positive, "--optimizer-message"),
+                (not args.check, "--no-check"),
+                (args.simplify, "--simplify"),
+            ):
+                if enabled:
+                    parser.error(f"{flag} is not supported for type {args.schubert_type}")
+        if args.schubert_type == "D" and any(sum(value < 0 for value in perm) % 2 for perm in args.perms):
+            parser.error("type D requires an even number of negative entries in each permutation")
 
     if args.gen:
         import json

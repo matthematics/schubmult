@@ -77,22 +77,30 @@
         <option value="groth_q_double">grothmult_q_double (Grothendieck quantum double)</option>
       </select>
     </label>
+    <label id="sm-type-label">Type:
+      <select id="sm-type">
+        {% for typ in types_by_flavor['py'] %}<option>{{ typ }}</option>{% endfor %}
+      </select>
+    </label>
   </div>
 
   <div class="row">
     <label for="sm-perms">Permutations:</label>
-    <input type="text" id="sm-perms" value="1 2 4 7 5 3 6 - 1 3 5 6 2 7 4"
+    <input type="text" id="sm-perms" aria-describedby="sm-perms-hint" value="1 2 4 7 5 3 6 - 1 3 5 6 2 7 4"
            placeholder="e.g. 1 2 4 7 5 3 6 - 1 3 5 6 2 7 4">
-    <div class="hint">Separate permutations with <code>-</code>. With <em>Lehmer code</em> on,
-      enter codes instead (e.g. <code>2 0 - 1 0</code>).</div>
+    <div class="hint" id="sm-perms-hint">Separate permutations with a standalone <code>-</code>.
+      <span id="sm-code-hint">With <em>Lehmer code</em> on, enter codes instead (e.g. <code>2 0 - 1 0</code>).</span>
+      <span id="sm-signed-hint" hidden>Use signed one-line notation (e.g. <code>-2 -1 - 2 1</code>).</span>
+      <span id="sm-even-hint" hidden>Type D requires an even number of negative entries in each permutation.</span>
+    </div>
   </div>
 
   <div class="row">
-    <label id="sm-ascode-label"><input type="checkbox" id="sm-ascode"> Lehmer code input</label>
+    <label id="sm-ascode-label"><input type="checkbox" id="sm-ascode"> Lehmer code input (type A only)</label>
     <label id="sm-coprod-label"><input type="checkbox" id="sm-coprod"> Coproduct (one perm + split index list)</label>
-    <label id="sm-positive-label"><input type="checkbox" id="sm-positive"> Display positive (double / q_double)</label>
+    <label id="sm-positive-label"><input type="checkbox" id="sm-positive"> Display positive (double and quantum double Schubert only)</label>
     <label id="sm-mixedvar-label"><input type="checkbox" id="sm-mixedvar"> Mixed variables y, z (double / q_double / groth_double / groth_q_double)</label>
-    <label id="sm-simplify-label"><input type="checkbox" id="sm-simplify"> Simplify coefficients (groth_double / groth_q_double only; slower)</label>
+    <label id="sm-simplify-label"><input type="checkbox" id="sm-simplify"> Simplify coefficients (type A Grothendieck double flavors only; slower)</label>
     <label id="sm-multiplicative-label"><input type="checkbox" id="sm-multiplicative"> Multiplicative variables: 1 &minus; 1/y<sub>i</sub> (also z with mixed variables), &beta; = &minus;1 (Grothendieck double flavors only)</label>
     <label id="sm-probabilistic-label"><input type="checkbox" id="sm-probabilistic"> Probabilistic zero testing (double / q_double; much faster on large products, error rate below 10<sup>-20</sup>)</label>
   </div>
@@ -118,7 +126,7 @@
 
   <div class="row">
     <button id="sm-go">Compute</button>
-    <span id="sm-status" style="margin-left: 1em; color: #555;"></span>
+    <span id="sm-status" role="status" style="margin-left: 1em; color: #555;"></span>
   </div>
 
   <div class="row">
@@ -143,6 +151,9 @@
   const outEl = $('sm-out');
   const errEl = $('sm-err');
   const errRow = $('sm-err-row');
+  const typesByFlavor = {{ types_by_flavor | tojson }};
+  const computeTimeout = {{ compute_timeout | tojson }};
+  const typeSelect = $('sm-type');
 
   // Which checkbox options are meaningful for each flavor. Anything not
   // applicable is disabled and unchecked (greyed out) rather than just
@@ -167,26 +178,40 @@
 
   function applyFlavorCaps() {
     const caps = FLAVOR_CAPS[$('sm-flavor').value] || FLAVOR_CAPS.py;
-    setEnabled($('sm-ascode'), $('sm-ascode-label'), caps.ascode);
-    setEnabled($('sm-coprod'), $('sm-coprod-label'), caps.coprod);
+    const typeA = typeSelect.value === 'A';
+    $('sm-code-hint').hidden = !typeA;
+    $('sm-signed-hint').hidden = typeA;
+    $('sm-even-hint').hidden = typeSelect.value !== 'D';
+    setEnabled($('sm-ascode'), $('sm-ascode-label'), typeA && caps.ascode);
+    setEnabled($('sm-coprod'), $('sm-coprod-label'), typeA && caps.coprod);
     setEnabled($('sm-mixedvar'), $('sm-mixedvar-label'), caps.mixed_var);
     const positiveEnabled = caps.display_positive &&
       (!caps.positiveNeedsMixedVar || $('sm-mixedvar').checked);
     setEnabled($('sm-positive'), $('sm-positive-label'), positiveEnabled);
     setEnabled($('sm-parabolic'), $('sm-parabolic-row'), caps.parabolic);
-    setEnabled($('sm-simplify'), $('sm-simplify-label'), caps.simplify);
+    setEnabled($('sm-simplify'), $('sm-simplify-label'), typeA && caps.simplify);
     setEnabled($('sm-multiplicative'), $('sm-multiplicative-label'), !!caps.multiplicative_variables);
     // the coproduct does not go through the pruning kernel
-    setEnabled($('sm-probabilistic'), $('sm-probabilistic-label'), caps.probabilistic && !$('sm-coprod').checked);
+    setEnabled($('sm-probabilistic'), $('sm-probabilistic-label'), typeA && caps.probabilistic && !$('sm-coprod').checked);
   }
 
-  $('sm-flavor').addEventListener('change', applyFlavorCaps);
+  function applyFlavor() {
+    const types = typesByFlavor[$('sm-flavor').value];
+    const previous = typeSelect.value;
+    typeSelect.replaceChildren(...types.map(t => new Option(t, t)));
+    typeSelect.value = types.includes(previous) ? previous : 'A';
+    setEnabled(typeSelect, $('sm-type-label'), types.length > 1);
+    applyFlavorCaps();
+  }
+
+  $('sm-flavor').addEventListener('change', applyFlavor);
+  typeSelect.addEventListener('change', applyFlavorCaps);
   $('sm-mixedvar').addEventListener('change', applyFlavorCaps);
   $('sm-coprod').addEventListener('change', applyFlavorCaps);
   // ?flavor=... (appended by the WordPress shortcode) preselects a flavor
   const wanted = new URLSearchParams(window.location.search).get('flavor');
-  if (wanted && FLAVOR_CAPS[wanted]) $('sm-flavor').value = wanted;
-  applyFlavorCaps();
+  if (wanted && Object.hasOwn(typesByFlavor, wanted)) $('sm-flavor').value = wanted;
+  applyFlavor();
 
   function downloadOutput(output, filename) {
     const url = URL.createObjectURL(new Blob([output], {type: 'text/plain;charset=utf-8'}));
@@ -205,7 +230,8 @@
 
   $('sm-go').addEventListener('click', async () => {
     const download = $('sm-download').checked;
-    status.textContent = 'computing…';
+    $('sm-go').disabled = true;
+    status.textContent = `computing… (${computeTimeout}-second limit)`;
     argvEl.textContent = '';
     outEl.textContent = '';
     errEl.textContent = '';
@@ -213,6 +239,7 @@
 
     const payload = {
       flavor: $('sm-flavor').value,
+      type: typeSelect.value,
       perms: $('sm-perms').value,
       ascode: $('sm-ascode').checked,
       coprod: $('sm-coprod').checked,
@@ -226,16 +253,33 @@
       download: download,
     };
 
+    const controller = new AbortController();
+    // Give the server time to return its timeout message, even through a proxy.
+    const timer = setTimeout(() => controller.abort(), (computeTimeout + 2) * 1000);
     try {
       const r = await fetch('/api/compute', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
+      if (r.status === 504 || r.status === 408) {
+        throw new Error('The server timed out before returning a result. Try smaller permutations or run the computation locally.');
+      }
+      if (!r.headers.get('content-type')?.includes('application/json')) {
+        throw new Error(`The server did not return a computation result (HTTP ${r.status}). Please try again later.`);
+      }
+      // The API buffers the result before sending headers. Don't count time
+      // transferring a completed download against its computation budget.
+      if (download && r.ok) {
+        clearTimeout(timer);
+        status.textContent = 'receiving output…';
+      }
       const j = await r.json();
-      if (!j.ok) {
-        status.textContent = '';
-        errEl.textContent = j.error || 'Unknown error';
+      argvEl.textContent = (j.argv || []).join(' ');
+      if (!r.ok || !j.ok) {
+        status.textContent = j.timed_out ? 'timed out' : '';
+        errEl.textContent = j.error || j.stderr || `Computation failed (HTTP ${r.status}).`;
         errRow.style.display = 'block';
         return;
       }
@@ -243,7 +287,6 @@
       if (typeof j.elapsed_seconds === 'number') {
         status.textContent += ` (computed in ${j.elapsed_seconds.toFixed(3)}s)`;
       }
-      argvEl.textContent = (j.argv || []).join(' ');
       if (j.stderr && j.stderr.trim()) {
         errEl.textContent = j.stderr;
         errRow.style.display = 'block';
@@ -256,8 +299,13 @@
       }
     } catch (e) {
       status.textContent = '';
-      errEl.textContent = String(e);
+      errEl.textContent = controller.signal.aborted
+        ? `No result received within ${computeTimeout + 2} seconds (computation limit: ${computeTimeout} seconds). Try smaller permutations or try again later.`
+        : e.message;
       errRow.style.display = 'block';
+    } finally {
+      clearTimeout(timer);
+      $('sm-go').disabled = false;
     }
   });
 
