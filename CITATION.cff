@@ -16,8 +16,7 @@ keywords:
   - Littlewood-Richardson coefficients
   - algebraic combinatorics
 
-# arXiv preprint template: replace every XXXX.XXXXX, <PAPER_TITLE>, and <YEAR>, then uncomment.
-# GitHub's "Cite this repository" button will then show the preprint as the preferred citation.
+# GitHub's "Cite this repository" button shows the preprint below as the preferred citation.
 preferred-citation:
   type: article
   authors:

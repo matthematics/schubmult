@@ -384,8 +384,8 @@ Tests live in `tests/`; the script tests compare CLI output against stored JSON 
 
 ## How to cite
 
-If you use `schubmult` in your research, please cite the software and, once available,
-the accompanying preprint. Include the version number (or Git commit hash for a
+If you use `schubmult` in your research, please cite the software and the
+accompanying preprint. Include the version number (or Git commit hash for a
 development checkout) used for your computations.
 
 On GitHub, the **Cite this repository** button in the repository sidebar gives
@@ -398,7 +398,7 @@ commit and `<VERSION_OR_COMMIT>` with the version number or commit hash you used
 
 ```bibtex
 @misc{schubmult,
-  author = {Samuel, Matt},
+  author = {Samuel, Matthew J.},
   title  = {{schubmult}},
   year   = {<YEAR>},
   url    = {https://github.com/matthematics/schubmult},
@@ -406,24 +406,24 @@ commit and `<VERSION_OR_COMMIT>` with the version number or commit hash you used
 }
 ```
 
-### Preprint (template)
+### Preprint
 
-**arXiv link:** `<ARXIV_URL>`
+**arXiv link:** <https://arxiv.org/abs/2611.14743>
 
-The preprint citation is not yet filled in. Replace the placeholders below with
-the paper's authors, title, year, arXiv identifier, and URL before citing it, or
-paste the BibTeX entry exported by arXiv. Also fill in and uncomment the
-`preferred-citation` block in [CITATION.cff](CITATION.cff). The software citation
-above can be used in the meantime.
+The preprint describes the algorithms, their input-sensitive complexity bounds,
+and the implementation. It is the preferred citation in
+[CITATION.cff](CITATION.cff).
 
 ```bibtex
 @misc{schubmult_paper,
-  author        = {<AUTHORS>},
-  title         = {<PAPER_TITLE>},
-  year          = {<YEAR>},
-  eprint        = {<ARXIV_ID>},
+  author        = {Samuel, Matthew J.},
+  title         = {{schubmult}: Symbolic algorithms and input-sensitive bounds for {Schubert} multiplication},
+  year          = {2026},
+  eprint        = {2611.14743},
   archivePrefix = {arXiv},
-  url           = {<ARXIV_URL>}
+  primaryClass  = {math.CO},
+  doi           = {10.48550/arXiv.2611.14743},
+  url           = {https://arxiv.org/abs/2611.14743}
 }
 ```
 
