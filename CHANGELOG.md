@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 6.0.0
+
+Schubert and Grothendieck calculus for the classical types B, C and D: single and double
+(equivariant) Schubert polynomials, K-theoretic products, signed-permutation input on the
+ordinary and double CLIs, and the web calculator. Type A quantum double Grothendieck
+multiplication and its specializations are now documented as proved.
+
+This is a major release because of incompatible changes: `--display-positive` output without
+`--mixed-var` now uses root variables, `groth_posify` moved, and `posify` dropped its
+`sign_only` argument. See **Changed** and **Removed**.
 
 ### Added
 
@@ -45,6 +54,35 @@
   SageMath or symbolic expansion; full expansion, localization, mixed-basis conversion and
   primary-variable polynomial conversion are not implemented. `expand(deep=False)` expands
   coefficients only.
+- **Types B, C and D on the CLIs** (`--type {A,B,C,D}`). `schubmult_py`, `schubmult_double`,
+  `grothmult_py` and `grothmult_double` accept permutations in signed one-line notation, e.g.
+  `schubmult_double --type C -1 - 2 1 --mixed-var`. Type D inputs must have an even number of
+  negative entries. `--mixed-var` is supported. `--code`, `--coprod`, `--simplify`, `--down`,
+  `--probabilistic` and `--no-check` are type A only, as are `--display-positive` and `--jobs`
+  for `grothmult_double`. The Grothendieck CLIs accept only scalar `--mult` coefficients in these types.
+  The quantum CLIs remain type A only.
+- **`--display-positive` for types B, C and D** (`schubmult_double`). Without `--mixed-var`,
+  coefficients are written in the negative simple roots (see **Changed**). With
+  `--mixed-var`, the search looks for nonnegative integer combinations of $y_i$ and
+  $y_i - z_j$ (types B, C), or of $y_i + y_j$ ($i<j$) and $y_i - z_j$ (type D). It uses
+  `compute_positive_rep(..., schubert_type=...)`. That a representation always exists is
+  conjectural.
+- **Classical types in the web calculator.** A type selector adds B, C and D to the
+  `py`, `double`, `groth` and `groth_double` flavors (`"type"` in the JSON API). It accepts
+  signed permutations, checks type D parity and greys out inapplicable options: Lehmer code
+  input, coproducts, and `--display-positive` for Grothendieck flavors. Quantum flavors
+  remain type A only.
+- **Parallel Grothendieck positivity.** `grothmult_double --mixed-var --display-positive -j N`
+  (`--jobs`) solves up to `N` integer programs at once (default 1). In the library,
+  `schubmult.mult.groth_posify` and `groth_posify_many(..., max_workers=...)` are exported from
+  `schubmult.mult.positivity`.
+- **Bounded RC factor algebra helpers.** `BoundedRCFactorAlgebra.full_schub_elem` accepts an
+  optional `dominant` envelope and then uses its v-path expansion. New divided-difference
+  helpers: `div_diff_desc_key` and `div_diff_perm_key`.
+- **Experimental Schubert-times-Schur counts.**
+  `schubmult.combinatorics.experimental.schubert_schur` computes the unsigned marginal counts
+  of a Schubert polynomial times a Schur polynomial from Pawlowski's positroid diagram theorem
+  (arXiv:1612.00097). It is not a fast multiplication kernel.
 - **Maximal principal specialization example.** `examples/max_principal_specialization.c` is a
   standalone C/OpenMP program. It computes $u(n)=\max_{w\in S_n}\mathfrak S_w(1^n)$
   ([OEIS A284661](https://oeis.org/A284661)) by exhaustive search and lists all maximizers. It uses
@@ -56,7 +94,41 @@
   its non-equivariant, classical (`q = 0`), and cohomological (`beta = 0`) specializations
   are documented as proved across the ring API, CLI, examples, and reference documentation.
   Multiplication algorithms and supported options are unchanged; this does not change
-  the status of types B/C/D or unrelated positivity conjectures.
+  the status of types B/C/D or unrelated positivity conjectures. The `grothmult_q` and
+  `grothmult_q_double` docstrings now say that `--parabolic` is supported.
+- **Breaking: `schubmult_double --display-positive` without `--mixed-var` uses root
+  variables.** Coefficients are expanded polynomials in the negative simple roots
+  $r_i = y_{i+1} - y_i$, plus $r_0 = y_1$ (B), $2y_1$ (C) or $y_1 + y_2$ (D) in the
+  classical types. In type A they used to be converted back to $y$ and simplified by
+  SymPy. For example, `schubmult_double 1 3 2 - 1 3 2 --display-positive` now prints `r_2`
+  for $\sigma_{1324}$ instead of `-y_2 + y_3`. Repeated subexpressions are expanded only once,
+  so large classical products finish where they used to hang.
+- **Breaking: `groth_posify` moved** from the `grothmult_double` script into
+  `schubmult.mult.positivity` (also exported lazily from `schubmult.mult`). Its solver was
+  rewritten and now minimizes the total variable multiplicity, which is faster. The positive
+  forms it finds can differ from 5.4.
+- **`q_posify` peels quantum 1-dominated pieces.** Positive-degree coefficients that qualify
+  are peeled recursively, keeping their $q$-monomials. The Huang--Li reduction and the LP
+  remain as fallbacks. Custom quantum alphabets and the empty permutation are handled. The
+  positive forms found can differ from earlier releases.
+- **Web calculator timeouts.** The default `SCHUBMULT_COMPUTE_TIMEOUT` rises from 8 to 30
+  seconds. If compute workers are disabled or fail to start, the request process runs the
+  computation inline, and a `SIGALRM` deadline stops it at the same limit. The widget page loads
+  without starting a worker or computing sample products.
+- **Type checking.** Each lazy top-level export in `schubmult/__init__.py` has a matching
+  `TYPE_CHECKING` import, and `schubmult.symbolic` declares its facade names. Pylance and other
+  type checkers now resolve `from schubmult import X` correctly.
+
+### Removed
+
+- **Breaking:** the `sign_only` argument of `schubmult.mult.positivity.posify`. It was not used
+  anywhere in the package. It is also no longer part of the cache key.
+
+### Fixed
+
+- **Web timeout errors.** The widget names the time limit or the worker failure in its
+  messages instead of failing generically. A request can no longer run without a time limit
+  when compute workers are unavailable.
 
 ## 5.4.1
 
