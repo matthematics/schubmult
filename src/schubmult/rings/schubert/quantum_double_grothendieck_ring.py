@@ -1,6 +1,6 @@
 """Quantum double Grothendieck polynomials: the ``QDGx`` interface.
 
-Multiplication uses the conjectural equivariant quantum K-Pieri kernel;
+Multiplication uses the proved type A equivariant quantum K-Pieri kernel;
 explicit polynomial expansion uses Lenart--Maeno quantization. This is the
 stable polynomial ring: terms outside a chosen finite symmetric group are
 not discarded.

@@ -50,6 +50,14 @@
   ([OEIS A284661](https://oeis.org/A284661)) by exhaustive search and lists all maximizers. It uses
   the first-row pipe dream recursion on Lehmer codes, and pruning makes $n=13$ take about 4 GB.
 
+### Changed
+
+- **Type A multiplication proof status.** Quantum double Grothendieck multiplication and
+  its non-equivariant, classical (`q = 0`), and cohomological (`beta = 0`) specializations
+  are documented as proved across the ring API, CLI, examples, and reference documentation.
+  Multiplication algorithms and supported options are unchanged; this does not change
+  the status of types B/C/D or unrelated positivity conjectures.
+
 ## 5.4.1
 
 Hotfix release: parabolic quantum products from `schubmult_q` and `schubmult_q_double`, and
@@ -105,7 +113,7 @@ multiplicative equivariant variables, on-demand generating-set growth, and Pytho
   $x_i \mapsto 1 - 1/t_i$. Indexing computes individual images on demand, and `.subs(expr)`
   substitutes source variables in an expression. Exported from `schubmult`.
 - **Quantum double Grothendieck ring** (#44). `QDGx` and `QuantumDoubleGrothendieckRing`
-  provide stable elements supporting linear combinations, multiplication through the conjectural
+  provide stable elements supporting linear combinations, multiplication through the
   equivariant quantum K-Pieri kernel, coefficient simplification, and explicit Lenart--Maeno
   quantum polynomial expansion. Beta is symbolic by default; `QDGx(w, beta=-1)` specializes it,
   mixed coefficient alphabets are supported, and `QDGx(w, "0")` uses the zero alphabet.
@@ -501,7 +509,8 @@ and quantum double cases; the multiplication kernels stop expanding coefficients
   $Q_j = \beta^2 q_j$ so that $\beta = 0$ recovers the quantum double Schubert polynomials
   and $\beta = -1$ the Lenart-Maeno polynomials representing $QK_T(Fl_n)$. The rule is an
   equivariant quantum $K$-Pieri formula over Naito-Sagaki chains in the quantum Bruhat
-  graph, assembled Molev-Sagan style. It is **conjectural**: verified symbolically in
+  graph, assembled Molev-Sagan style. The type A rule and its specializations are proved.
+  The implementation was also verified symbolically in
   $QK_T(Fl_3)$ and under random specializations in $QK_T(Fl_4)$ against the
   Maeno-Naito-Sagaki presentation, and its specializations ($q = 0$, $\beta = 0$,
   $y = 0$ with $\beta = -1$) are theorems or existing kernels. Also exported:

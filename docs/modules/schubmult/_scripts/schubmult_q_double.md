@@ -4,7 +4,7 @@
 
 ``schubmult_q_double`` console script: products of quantum double Schubert polynomials.
 
-Conjectural for most cases; see `schubmult.mult.quantum_double`.
+Proved type A multiplication rule; see `schubmult.mult.quantum_double`.
 
 **Example**:
 

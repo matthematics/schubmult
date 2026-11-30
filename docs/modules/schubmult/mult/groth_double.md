@@ -354,9 +354,7 @@ def grothmult_double_top(coeff_dict, k, zvar=None, var2=None, beta=None)
 
 Multiply ``sum_u coeff_u G_u(x, var2)`` by the top linear block ``prod_{i=1}^{k}(x_i + zvar)``.
 
-Closed positive Molev--Sagan Pieri rule (conjectural; verified exhaustively on
-``S_4`` and sampled through ``S_6``, ``k <= 5``, against
-``grothmult_double_block(..., zvar=-zvar, fgl=False)``):
+Closed positive Molev--Sagan Pieri rule:
 
 .. math::
 
@@ -441,7 +439,7 @@ the basis ``{G_w(x, var2)}`` and returns it as ``{w: coeff_w}``.
 
 ``v = s_k`` uses the verified chain formula of Corollary 8.2, and
 ``max_descent == 1`` folds that column by column.  General ``v`` goes through
-``dgroth_to_dschub`` (exact, slow) and the conjectural vpath kernel
+``dgroth_to_dschub`` (exact, slow) and the proved vpath kernel
 ``_groth_schub_vpath_mul``, one run per double Schubert ``S_{v'}`` in the
 expansion of ``G_v``.
 

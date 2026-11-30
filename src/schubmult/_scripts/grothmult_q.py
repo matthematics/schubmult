@@ -1,6 +1,8 @@
 """``grothmult_q`` console script: products of quantum Grothendieck polynomials.
 
-Quantum K-theory Pieri rule (Naito--Sagaki); ``--mult`` is not yet supported.
+Proved type A quantum K-theory Pieri rule (Naito--Sagaki), the single-variable specialization
+of ``grothmult_q_double``. ``--parabolic`` projects to ``QK(G/P)`` via Kato's homomorphism;
+``--mult`` is not yet supported.
 
 Example:
     grothmult_q 3 1 2 - 2 1 3
