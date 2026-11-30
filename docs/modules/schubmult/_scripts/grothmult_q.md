@@ -4,7 +4,7 @@
 
 ``grothmult_q`` console script: products of quantum Grothendieck polynomials.
 
-Conjectural quantum K-theory Pieri rule; ``--parabolic`` and ``--mult`` are not yet
+Proved type A quantum K-theory Pieri rule; ``--parabolic`` and ``--mult`` are not yet
 supported.
 
 **Example**:

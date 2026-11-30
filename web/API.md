@@ -76,7 +76,7 @@ return HTTP 400 if requested directly. Both `double` and `groth_double` support
 `z`. Without it all factors use `y`. Only `double` supports `display_positive`
 for these types.
 The `groth_q` and `groth_q_double`
-flavors (quantum Grothendieck polynomials) use a conjectural quantum K-theoretic Pieri rule; their
+flavors (quantum Grothendieck polynomials) use a proved type A quantum K-theoretic Pieri rule; their
 coefficients are polynomials in the quantum parameters `q_i` and `β` (and rational in `y` for
 `groth_q_double`).  With `parabolic`, `q`/`q_double` use the Peterson--Woodward comparison
 (quantum cohomology) while `groth_q`/`groth_q_double` project by Kato's ring homomorphism

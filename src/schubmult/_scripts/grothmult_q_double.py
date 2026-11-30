@@ -1,6 +1,6 @@
 """``grothmult_q_double`` console script: products of quantum double Grothendieck polynomials.
 
-Conjectural quantum K-theory Pieri rule; ``--display-positive`` and
+Proved type A equivariant quantum K-theory Pieri rule; ``--display-positive`` and
 ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported.
 
 Example:
@@ -46,7 +46,7 @@ def main(argv=None):
 
         args, formatter = schub_argparse(
             "grothmult_q_double",
-            "Compute coefficients of products of quantum double Grothendieck polynomials in the same or different sets of coefficient variables (conjectural quantum K-Pieri rule)",
+            "Compute coefficients of products of quantum double Grothendieck polynomials in the same or different sets of coefficient variables (type A quantum K-Pieri rule)",
             argv=argv[1:],
             yz=True,
             quantum=True,

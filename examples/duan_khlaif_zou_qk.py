@@ -26,8 +26,8 @@ The repeated non-equivariant lists are specializations of these calculations;
 
 This generates schubmult's answers, not a transcription or an automated
 verification of the paper's right-hand sides. In particular, fl4-04 is the
-example discussed with the author. The equivariant quantum K-Pieri
-multiplication rule is empirically tested but conjectural.
+example discussed with the author. The type A equivariant quantum K-Pieri
+multiplication rule is proved.
 """
 
 import argparse
@@ -241,7 +241,7 @@ Computed with \texttt{QuantumDoubleGrothendieckRing}, $\beta=-1$, and
 The notation $\widetilde{\mathfrak{G}}_w(x;y)$ denotes the package basis,
 viewed in the indicated finite flag variety; $\star_q$ denotes its quantum
 product. Partial flags use Kato's projection and consecutive quantum indices.
-The multiplication rule is empirically tested but conjectural.
+The type A equivariant quantum K-Pieri multiplication rule is proved.
 These are generated answers, not assertions that the printed formulas agree.
 Printed page numbers are used below.
 
@@ -287,7 +287,7 @@ def main(argv=None):
             output = (
                 "schubmult calculations for arXiv:2606.15261v2\n"
                 + specialization
-                + "\nQuantumDoubleGrothendieckRing; conjectural quantum K-Pieri rule.\n"
+                + "\nQuantumDoubleGrothendieckRing; proved type A quantum K-Pieri rule.\n"
                 + "G~_w(x;y) denotes the package basis in the indicated finite flag variety.\n"
                 + "Generated answers; no automatic comparison with the printed right-hand sides.\n\n"
                 + "\n\n".join(blocks) + "\n"

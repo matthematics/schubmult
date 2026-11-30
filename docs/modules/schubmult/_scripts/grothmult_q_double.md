@@ -4,7 +4,7 @@
 
 ``grothmult_q_double`` console script: products of quantum double Grothendieck polynomials.
 
-Conjectural quantum K-theory Pieri rule; ``--display-positive``, ``--parabolic``, and
+Proved type A equivariant quantum K-theory Pieri rule; ``--display-positive``, ``--parabolic``, and
 ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported.
 
 **Example**:

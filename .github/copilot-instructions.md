@@ -22,7 +22,8 @@
    - `schubmult_py`: Ordinary Schubert polynomial multiplication via theta codes and v-path dictionaries
    - `schubmult_double`: Double Schubert polynomials with y/z variable support
    - `schubmult_q`: Quantum multiplication with parabolic support (Peterson-Woodward theorem)
-   - `schubmult_q_double`: Quantum double (conjectural for most cases)
+   - `schubmult_q_double`: Type A quantum double Schubert multiplication (proved)
+   - `grothmult_q_double`: Type A quantum double Grothendieck multiplication (proved, including its non-equivariant, classical, and cohomological specializations)
 
 4. **CLI Scripts** ([src/schubmult/_scripts/](src/schubmult/_scripts/))
    - All use `schub_argparse()` for consistent argument parsing

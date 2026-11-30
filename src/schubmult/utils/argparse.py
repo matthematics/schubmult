@@ -205,7 +205,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             action="store_true",
             default=False,
             dest="slow",
-            help="Do not apply conjectural computation optimization to quantum",
+            help="Use basic quantum Pieri computation instead of the optimized algorithm",
         )
         if yz:
             parser.add_argument(

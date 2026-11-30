@@ -70,7 +70,7 @@ Gx([2, 1, 3]) * Gx([2, 1, 3])                # 𝔊_(3, 1, 2)(x)
 # -------------------------- + -----------------------------
 #         y_2*β + 1                      y_2*β + 1
 
-# Quantum double Grothendieck polynomials (conjectural equivariant quantum K-Pieri rule)
+# Quantum double Grothendieck polynomials (proved type A equivariant quantum K-Pieri rule)
 g = QDGx([1, 3, 2], beta=-1)
 h = QDGx([2, 1, 3], beta=-1)
 product = (g * h).simplify()                 # multiplication uses the combinatorial kernel
@@ -90,6 +90,9 @@ polynomial expansion; `QDGx(w, "0")` uses the zero coefficient alphabet. The rin
 `QuantumDoubleGrothendieckRing(x_alphabet, y_alphabet, beta=None)`. Arbitrary x-polynomial
 conversion and coproducts are not implemented. Products retain permutations outside any chosen
 finite symmetric group; a finite-flag comparison must handle those separately.
+
+The type A quantum double Grothendieck multiplication formula is proved, including its
+non-equivariant, classical (`q = 0`), and cohomological (`beta = 0`) specializations.
 
 ### Types B, C and D
 
@@ -167,7 +170,7 @@ projection removes stable terms outside `S_n`; partial flags additionally use th
 Kato projection, with consecutive quantum-parameter indices. TeX output is a standalone
 document using `\widetilde{\mathfrak{G}}_w(x;y)`. Add `--non-equivariant` to specialize the
 selected products at `y_i=1`. The underlying equivariant quantum K-Pieri multiplication
-rule remains conjectural.
+rule is proved for type A.
 
 ### Example: maximal principal specialization
 
@@ -224,7 +227,7 @@ grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
 grothmult_py --type B -1 - -1 --beta=-1             # single type B Grothendieck
 grothmult_double 2 1 3 - 2 1 3                     # double Grothendieck (coefficients in y and β)
 grothmult_double --type D -2 -1 - 2 1 --mixed-var   # type D, left in y and right in z
-grothmult_q 2 1 - 2 1                              # quantum Grothendieck (conjectural quantum K-Pieri rule; coefficients in q and β)
+grothmult_q 2 1 - 2 1                              # quantum Grothendieck (quantum K-Pieri rule; coefficients in q and β)
 grothmult_q_double 2 1 - 2 1 --mixed-var           # quantum double Grothendieck (coefficients in y, z, q and β)
 grothmult_q_double 2 1 - 2 1 --multiplicative-variables --simplify  # beta=-1, coordinates 1-1/y_i
 ```

@@ -131,7 +131,7 @@ tests); otherwise prints and returns ``None``.
 
 ``grothmult_q_double`` console script: products of quantum double Grothendieck polynomials.
 
-Conjectural quantum K-theory Pieri rule; ``--display-positive`` and
+Proved type A equivariant quantum K-theory Pieri rule; ``--display-positive`` and
 ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported.
 
 **Example**:
@@ -262,7 +262,7 @@ prints and returns ``None``.
 
 ``schubmult_q_double`` console script: products of quantum double Schubert polynomials.
 
-Conjectural for most cases; see `schubmult.mult.quantum_double`.
+Proved type A multiplication rule; see `schubmult.mult.quantum_double`.
 
 **Example**:
 
@@ -10365,7 +10365,7 @@ in various settings:
 - schubmult_q: Quantum Schubert polynomial multiplication
 - schubmult_q_double: Quantum double Schubert polynomial multiplication
 - grothmult_double: Double Grothendieck multiplication by a degree-one class
-- grothmult_q_double: Quantum double Grothendieck multiplication (conjectural Molev--Sagan rule)
+- grothmult_q_double: Quantum double Grothendieck multiplication (Molev--Sagan rule)
 - grothmult_q: Quantum (single) Grothendieck multiplication
 
 Also includes positivity utilities (posify, compute_positive_rep, groth_posify, groth_posify_many) for root-based and FGL representations.
@@ -11204,9 +11204,7 @@ def grothmult_double_top(coeff_dict: PermCoeffDict,
 
 Multiply ``sum_u coeff_u G_u(x, var2)`` by the top linear block ``prod_{i=1}^{k}(x_i + zvar)``.
 
-Closed positive Molev--Sagan Pieri rule (conjectural; verified exhaustively on
-``S_4`` and sampled through ``S_6``, ``k <= 5``, against
-``grothmult_double_block(..., zvar=-zvar, fgl=False)``):
+Closed positive Molev--Sagan Pieri rule:
 
 .. math::
 
@@ -11490,9 +11488,9 @@ the basis ``{G_w(x, var2)}`` and returns it as ``{w: coeff_w}``.
 ``G_v`` is never expanded in double Schubert polynomials of ``x``: the
 Grothendieck v-path kernel ``_groth_groth_vpath_mul`` runs the classical v-path
 over ``theta(v^{-1})`` directly on ``G_v``, using ``dgroth_phantom_expansion`` for
-the handful of ``S_sigma((-)x, var3)`` tops and the closed K-Pieri coefficients
-``_tilde_elem_sym_frac`` (conjectural, like ``grothmult_double_top``; verified
-against the polynomial identity through ``S_4 x S_4``).
+the handful of ``S_sigma((-)x, var3)`` tops and the proved K-Pieri coefficients
+``_tilde_elem_sym_frac``. Iterating the layer expansion gives the proved
+product identity.
 
 <a id="schubmult.mult.groth_quantum"></a>
 
@@ -11512,8 +11510,9 @@ at ``beta = -1`` these are the quantum Grothendieck polynomials of Lenart--Maeno
 ``Q_j = q_j``, and the ``e_p`` Pieri rule ``grothmult_q_pieri`` is then equivalent to the
 Naito--Sagaki quantum K Pieri theorem (arXiv:2211.01578): the sign ``(-1)^{len - p}`` and the
 marking count ```Mark``` there are the ``beta^{len - m} (-beta)^{L - p'} binom(L, p')`` here,
-summed over the ``e_p <-> G_{c[k,p]}`` triangular change of basis.  Conjectural in general;
-see ``groth_quantum_double`` for the evidence.
+summed over the ``e_p <-> G_{c[k,p]}`` triangular change of basis. The resulting
+single-alphabet product identities are the ``y = z = 0`` specialization of the
+proved quantum double Grothendieck product formula.
 
 <a id="schubmult.mult.groth_quantum.grothmult_q_pieri"></a>
 
@@ -11596,11 +11595,10 @@ where ``w`` runs over the endpoints of the Naito--Sagaki ``k``-Pieri chains
 chain and ``q^D`` its quantum weight, and (Fix, Left, Out) sorts the window values ``u(i)``,
 ``i <= k``, exactly as in ``grothmult_double_top`` (``m = |Left| + |Out|``).  Equivalently the
 prefactor is ``beta^{l(w) - l(u) - m} Q^D``.  The pair ``(len, D)`` is an invariant of
-``(u, w, k)`` in every case computed so far; the code raises if that ever fails.  The rule is
-conjectural: it is verified in ``QK_T(Fl_3)`` symbolically and in ``QK_T(Fl_4)`` under random
-specializations against the Maeno--Naito--Sagaki presentation
-(``_lscripts/qk_equivariant_oracle.py``), and as a polynomial identity by
-``_lscripts/qgroth_kernel_check.py``.  Its specializations are theorems or existing kernels:
+``(u, w, k)`` by uniqueness of the quantum ``k``-Pieri chains; the code checks this
+when constructing the support. The equivariant quantum top-block rule follows from
+the quantum Pieri theorem, and iterating the layer factors gives the proved quantum
+double Grothendieck product. Its specializations include:
 ``q = 0`` is ``grothmult_double_top``, ``beta = 0`` is the ``p = k`` quantum Pieri rule of
 ``schubmult_q_double``, and ``y = 0``, ``beta = -1`` is Naito--Sagaki's quantum K Pieri theorem.
 
