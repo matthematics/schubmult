@@ -227,6 +227,9 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
     def __eq__(self, other):
         return type(self) is type(other) and self.ring == other.ring and dict.__eq__(self, other)
 
+    def __ne__(self, other):
+        return not self == other
+
     def almosteq(self, other):
         """Equality up to coefficient expansion."""
         if isinstance(other, BaseRingElement):

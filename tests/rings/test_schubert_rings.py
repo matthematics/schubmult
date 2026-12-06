@@ -8,6 +8,20 @@ def test_schubert_schub_expand():
     assert (x_1 * Sx([3, 4, 1, 2])).expand() == x_1 ** 3 * x_2 ** 2
 
 
+def test_ring_element_inequality_matches_equality():
+    from schubmult import DSx, Sx
+
+    single = Sx([2, 1])
+    double = DSx([2, 1])
+    for left, right in (
+        (single, double),
+        (double, single),
+        (single, Sx([2, 1])),
+        (single, Sx([3, 1, 2])),
+    ):
+        assert (left != right) is (not left == right)
+
+
 def test_strip_zeros_exact_finds_hidden_zeros():
     """Unexpanded coefficients that cancel are invisible to the structural strip_zeros(); exact=True
     removes them by random-point evaluation, agreeing with full coefficient expansion."""
