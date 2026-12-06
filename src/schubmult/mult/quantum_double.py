@@ -385,6 +385,8 @@ def apply_peterson_woodward(coeff_dict, parabolic_index, q_var=_vars.q_var, n=No
         q_dict = factor_out_q(val)
         for q_part in q_dict:
             qv = q_vector(q_part)
+            if not parabolic_index and len(qv) >= max_len:
+                continue  # Fl_n has only q_1, ..., q_{n-1}.
             w = w_1
             good = True
             parabolic_index2 = []
@@ -403,7 +405,7 @@ def apply_peterson_woodward(coeff_dict, parabolic_index, q_var=_vars.q_var, n=No
             if not is_parabolic(w, parabolic_index):
                 continue
 
-            if len(w) > max_len:
+            if len(w) > max_len and w != Permutation([]):
                 continue
             new_q_part = np.prod(
                 [q_var[index + 1 - count_less_than(parabolic_index, index + 1)] ** qv[index] for index in range(len(qv)) if index + 1 not in parabolic_index],

@@ -19,6 +19,16 @@ def _positive_int(text):
     return value
 
 
+def parabolic_blocks(blocks):
+    """Return the simple reflections and ambient rank specified by CLI block sizes."""
+    generators = []
+    n = 0
+    for size in blocks:
+        generators.extend(range(n + 1, n + size))
+        n += size
+    return generators, n
+
+
 def supported_schubert_types(prog_name: str) -> tuple[str, ...]:
     """Types available for a CLI program, also used by the web calculator."""
     return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double", "grothmult_py", "grothmult_double") else ("A",)
@@ -195,9 +205,10 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         parser.add_argument(
             "--parabolic",
             nargs="+",
+            type=_positive_int,
             required=False,
             default=[],
-            help="Generators of the parabolic subgroup to compute quantum coeffs for",
+            help="Parabolic block sizes; their sum is the ambient rank. Use all ones for a finite full flag; omit for the unrestricted product.",
         )
 
         parser.add_argument(

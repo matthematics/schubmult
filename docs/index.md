@@ -174,7 +174,7 @@ schubmult_py 3 1 2 - 2 1 3                         # Schubert
 schubmult_py --code 2 0 - 1 0                      # the same product via Lehmer codes
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double, coefficients written Graham-positively
 schubmult_q 2 1 3 - 2 1 3                          # quantum
-schubmult_q_double 2 1 3 - 2 1 3 --parabolic 1     # parabolic quantum double
+schubmult_q_double 2 1 - 2 1 --parabolic 1 1       # full flag in rank 2; omit --parabolic for the stable product
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
 grothmult_double 2 1 3 - 2 1 3                     # double Grothendieck
 ```

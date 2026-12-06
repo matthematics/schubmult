@@ -15,19 +15,8 @@ from schubmult import Gx, Permutation, uncode
 from schubmult.mult.groth_quantum import grothmult_q
 from schubmult.mult.groth_quantum_double import apply_kato
 from schubmult.symbolic import expand, sympify
-from schubmult.utils.argparse import schub_argparse
+from schubmult.utils.argparse import parabolic_blocks, schub_argparse
 from schubmult.utils.perm_utils import is_parabolic
-
-
-def _parabolic_blocks(blocks):
-    """``--parabolic`` block sizes -> (1-indexed generators of ``W_P``, ambient ``n``)."""
-    parabolic_index = []
-    start = 0
-    for size in blocks:
-        end = start + int(size)
-        parabolic_index += list(range(start + 1, end))
-        start = end
-    return parabolic_index, start
 
 
 def _check_parabolic_inputs(perms, parabolic_index, n):
@@ -87,14 +76,14 @@ def main(argv=None):
         ascode = args.ascode
         pr = args.pr
         beta = sympify(args.beta) if args.beta is not None else Gx._beta
-        parabolic_index, n = _parabolic_blocks(args.parabolic)
+        parabolic_index, n = parabolic_blocks(args.parabolic)
 
         if ascode:
             perms = [uncode(perm) for perm in perms]
         else:
             perms = [Permutation(perm) for perm in perms]
 
-        if parabolic_index and not _check_parabolic_inputs(perms, parabolic_index, n):
+        if args.parabolic and not _check_parabolic_inputs(perms, parabolic_index, n):
             return 1
 
         # Kato's inverse beta powers must cancel before specializing beta to zero.
@@ -103,9 +92,9 @@ def main(argv=None):
         for perm in perms[1:]:
             coeff_dict = grothmult_q(coeff_dict, perm, mult_beta)
 
-        if parabolic_index:
+        if args.parabolic:
             coeff_dict = apply_kato(coeff_dict, parabolic_index, n=n, beta=mult_beta)
-            if beta == 0:
+            if parabolic_index and beta == 0:
                 coeff_dict = {perm: expand(sympify(val)).subs(Gx._beta, beta) for perm, val in coeff_dict.items()}
 
         if pr or formatter is None:

@@ -4,14 +4,14 @@ Proved type A multiplication rule; see `schubmult.mult.quantum_double`.
 
 Example:
     schubmult_q_double 3 1 2 - 2 1 3 --display-positive
-    schubmult_q_double 3 1 2 - 2 1 3 --parabolic 1
+    schubmult_q_double 2 1 - 2 1 --parabolic 1 1
 """
 
 import sys
 from functools import cached_property
 
 from schubmult.symbolic import expand, simplify, sympify
-from schubmult.utils.argparse import schub_argparse
+from schubmult.utils.argparse import parabolic_blocks, schub_argparse
 
 from schubmult.combinatorics.permutation import Permutation, permtrim, uncode
 from schubmult.mult.quantum_double import (
@@ -158,12 +158,6 @@ def main(argv=None):
         msg = args.msg
         display_positive = args.display_positive
         pr = args.pr
-        parabolic_index = []
-        parabolic_n = 0
-        for size in args.parabolic:
-            parabolic_index += list(range(parabolic_n + 1, parabolic_n + int(size)))
-            parabolic_n += int(size)
-        parabolic = len(parabolic_index) != 0
         slow = args.slow
         nil_N = 0
         nilhecke = False
@@ -205,7 +199,8 @@ def main(argv=None):
 
         q_display_positive = display_positive and not same and not nilhecke and not nilhecke_apply
 
-        if parabolic:
+        if args.parabolic:
+            parabolic_index, parabolic_n = parabolic_blocks(args.parabolic)
             coeff_map = None
             if q_display_positive:
                 # Projection moves each piece [q^d] c^{w_1}_{u,v} to a new index, so posify it first.
@@ -219,7 +214,7 @@ def main(argv=None):
         if display_positive and not nilhecke and not nilhecke_apply:
             if same:
                 coeff_dict = {perm: sv_posify(val) for perm, val in coeff_dict.items()}
-            elif not parabolic:
+            elif not args.parabolic:
                 coeff_dict = {perm: q_posify(perms[0], perms[1], perm, val, var2, var3, _vars.q_var, msg) for perm, val in coeff_dict.items()}
 
         raw_result_dict = {}

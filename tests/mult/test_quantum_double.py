@@ -84,6 +84,17 @@ def test_mult_poly_q_double_matches_single_variable_chain():
         assert _same(direct, expected), u
 
 
+def test_finite_full_flag_discards_quantum_parameters_outside_rank():
+    from schubmult import Permutation
+    from schubmult.abc import q
+    from schubmult.mult.quantum_double import apply_peterson_woodward
+
+    # Identity coefficient in the stable product S_21^6.
+    identity = Permutation([])
+    stable = {identity: q[1]**3 + q[1]**2 * q[2]}
+    assert apply_peterson_woodward(stable, [], n=2) == {identity: q[1]**3}
+
+
 def test_factor_out_q_roundtrip():
     poly = 3 * q[1] ** 2 * y[1] + 5 * q[2] + 7
     q_dict = factor_out_q(poly)

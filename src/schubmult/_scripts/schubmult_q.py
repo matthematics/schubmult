@@ -2,13 +2,13 @@
 
 Example:
     schubmult_q 3 1 2 - 2 1 3
-    schubmult_q 3 1 2 - 2 1 3 --parabolic 1
+    schubmult_q 2 1 - 2 1 --parabolic 1 1
 """
 
 import sys
 
 from schubmult.symbolic import sympify
-from schubmult.utils.argparse import schub_argparse
+from schubmult.utils.argparse import parabolic_blocks, schub_argparse
 
 from schubmult.combinatorics.permutation import Permutation, uncode
 from schubmult.mult.quantum import schubmult_q, schubmult_q_fast
@@ -22,16 +22,6 @@ def _display_full(coeff_dict, args, formatter):
     raw_result_dict = {}
     ascode = args.ascode
     Permutation.print_as_code = ascode
-    parabolic_index = []
-    start = 0
-    for i in range(len(args.parabolic)):
-        end = start + int(args.parabolic[i])
-        parabolic_index += list(range(start + 1, end))
-        start = end
-    parabolic = len(parabolic_index) != 0
-
-    if parabolic:
-        coeff_dict = apply_peterson_woodward(coeff_dict, parabolic_index, n=start)
 
     coeff_perms = list(coeff_dict.keys())
     coeff_perms.sort(key=lambda x: (x.inv, *x))
@@ -81,11 +71,9 @@ def main(argv=None):
 
         ascode = args.ascode
         pr = args.pr
-        parabolic_index = [int(s) for s in args.parabolic]
-        parabolic = len(parabolic_index) != 0
         slow = args.slow
 
-        if parabolic and len(perms) != 2:
+        if args.parabolic and len(perms) != 2:
             print("Only two permutations supported for parabolic.")
             exit(1)
 
@@ -95,15 +83,6 @@ def main(argv=None):
         else:
             perms = [Permutation(perm) for perm in perms]
 
-        # if parabolic:
-        #     for i in range(len(parabolic_index)):
-        #         index = parabolic_index[i] - 1
-        #         if sg(index, perms[0]) == 1 or sg(index, perms[1]) == 1:
-        #             print(
-        #                 "Parabolic given but elements are not minimal length coset representatives.",
-        #             )
-        #             exit(1)
-
         coeff_dict = {perms[0]: 1}
 
         if not slow:
@@ -112,6 +91,10 @@ def main(argv=None):
         else:
             for perm in perms[1:]:
                 coeff_dict = schubmult_q(coeff_dict, perm)
+
+        if args.parabolic:
+            generators, n = parabolic_blocks(args.parabolic)
+            coeff_dict = apply_peterson_woodward(coeff_dict, generators, n=n)
 
         # if mult:
         #     mul_exp = sympify(mulstring)
