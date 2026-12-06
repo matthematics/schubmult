@@ -154,16 +154,18 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
 
     def __pow__(self, val):
         try:
-            val = int(val)
-        except Exception:
+            exponent = int(val)
+        except (TypeError, ValueError, OverflowError):
             return NotImplemented
-        if val == 0:
+        if val != exponent:
+            return NotImplemented
+        if exponent == 0:
             return self.ring.one
-        if val < 0:
+        if exponent < 0:
             return NotImplemented
-        if val == 1:
+        if exponent == 1:
             return self
-        return (self ** (val - 1)) * self
+        return (self ** (exponent - 1)) * self
 
     def __mul__(self, other):
         return self.ring.mul(self, other)

@@ -1,3 +1,8 @@
+from fractions import Fraction
+
+import pytest
+
+
 def test_schubert_schub_expand():
     from schubmult import Sx
     from schubmult.symbolic import symbols, expand
@@ -20,6 +25,25 @@ def test_ring_element_inequality_matches_equality():
         (single, Sx([3, 1, 2])),
     ):
         assert (left != right) is (not left == right)
+
+
+@pytest.mark.parametrize("exponent", [pytest.param(0.5, id="positive-float"), pytest.param(-0.5, id="negative-float"), pytest.param(Fraction(1, 2), id="positive-fraction"), pytest.param(Fraction(-1, 2), id="negative-fraction")])
+def test_schubert_element_rejects_fractional_powers(exponent):
+    from schubmult import Sx
+
+    with pytest.raises(TypeError):
+        Sx([2, 1]) ** exponent
+
+
+def test_schubert_element_accepts_integer_powers():
+    from schubmult import Sx
+    from schubmult.symbolic import sympify
+
+    element = Sx([2, 1])
+    assert element**0 == Sx.one
+    assert element**1 == element
+    assert element**2 == element * element
+    assert element**sympify(2) == element * element
 
 
 def test_strip_zeros_exact_finds_hidden_zeros():
