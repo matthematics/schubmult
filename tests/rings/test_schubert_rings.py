@@ -118,6 +118,46 @@ def test_double_schubert_expand():
     assert expand((x_1 * DSx([3, 4, 1, 2])).expand()) == expand(y_3 * DSx([3, 4, 1, 2]).expand() + DSx([4, 3, 1, 2]).expand())
 
 
+def test_single_double_schubert_add_sub():
+    from schubmult import DSx, Sx
+    from schubmult.abc import x, y
+
+    single, double = Sx([2, 1]), DSx([2, 1])
+    for left, right, difference in ((single, double, y[1]), (double, single, -y[1])):
+        total, delta = left + right, left - right
+        assert total.ring is left.ring and delta.ring is left.ring
+        assert total.expand() == 2 * x[1] - y[1]
+        assert delta.expand() == difference
+
+
+def test_double_schubert_add_sub_mixed_alphabets():
+    from schubmult import DSx
+    from schubmult.abc import y, z
+    from schubmult.symbolic import expand
+
+    a = DSx([3, 1, 2])
+    b = (y[1] - z[2]) * DSx([2, 1], z) + DSx([3, 1, 2], z)
+    for left, right in ((a, b), (b, a)):
+        assert expand((left + right).expand() - (left.expand() + right.expand())) == 0
+        assert expand((left - right).expand() - (left.expand() - right.expand())) == 0
+
+
+def test_schubert_add_sub_reject_incompatible_bases():
+    import pytest
+
+    from schubmult import DSx, Sx
+    from schubmult.abc import y, z
+    from schubmult.rings.schubert.double_schubert_ring import DoubleSchubertRing
+
+    a = Sx([2, 1])
+    for b in (DoubleSchubertRing(z, y)([2, 1]), DSx([2, 1], down=True)):
+        for left, right in ((a, b), (b, a)):
+            with pytest.raises(TypeError):
+                _ = left + right
+            with pytest.raises(TypeError):
+                _ = left - right
+
+
 def test_double_schubert_associative():
     from schubmult import DSx
     from schubmult.symbolic import S
