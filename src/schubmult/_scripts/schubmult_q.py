@@ -96,10 +96,6 @@ def main(argv=None):
             generators, n = parabolic_blocks(args.parabolic)
             coeff_dict = apply_peterson_woodward(coeff_dict, generators, n=n)
 
-        # if mult:
-        #     mul_exp = sympify(mulstring)
-        #     coeff_dict = mult_poly(coeff_dict, mul_exp)
-
         if pr or formatter is None:
             raw_result_dict = _display_full(coeff_dict, args, formatter)
         if formatter is None:

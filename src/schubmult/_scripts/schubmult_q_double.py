@@ -149,8 +149,6 @@ def main(argv=None):
                 sm += _vars.var_r[j]
             subs_dict2[var2[i]] = sm
 
-        mult = args.mult  # noqa: F841
-        mulstring = args.mulstring  # noqa: F841
 
         perms = args.perms
 

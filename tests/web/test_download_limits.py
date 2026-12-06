@@ -268,7 +268,7 @@ def test_multiplicative_worker_matches_inline(web_app, monkeypatch):
     argv = web_app._build_argv(
         "grothmult_q_double", "1 2 4 3 - 1 3 4 2",
         ascode=False, coprod=False, display_positive=False, mixed_var=True,
-        parabolic="1 2 1", mult=None, simplify=True, multiplicative_variables=True,
+        parabolic="1 2 1", simplify=True, multiplicative_variables=True,
     )
     inline = web_app._run_inline("groth_q_double", argv, download=True)
     assert inline[0] and inline[1:3] == ("", False)

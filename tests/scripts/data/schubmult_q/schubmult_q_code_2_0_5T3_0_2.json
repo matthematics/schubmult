@@ -13,11 +13,9 @@
     ],
     "pr": true,
     "ascode": true,
-    "mult": null,
     "parabolic": [],
     "slow": false,
     "disp_mode": "basic",
-    "mulstring": "",
     "cmd_line": [
         "script",
         "--code",

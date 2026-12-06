@@ -74,7 +74,6 @@ os.environ['SCHUBMULT_COMPUTE_TIMEOUT'] = '30'
 os.environ['SCHUBMULT_DISABLE_SUBPROCESS'] = '1'  # Compute inline on PythonAnywhere.
 os.environ['SCHUBMULT_MAX_PERM_LENGTH'] = '64'
 os.environ['SCHUBMULT_MAX_DOWNLOAD_BYTES'] = '100000000'
-# Leave SCHUBMULT_ENABLE_MULT unset (i.e. disabled) for public deployments.
 
 project_home = '/home/YOURUSER/schubmult/web'
 if project_home not in sys.path:
@@ -144,9 +143,6 @@ The bundled `web/app.py` already:
   call, such as a large SymEngine expansion, to return. On hosts where you
   have verified that subprocesses work, leave `SCHUBMULT_DISABLE_SUBPROCESS`
   unset for a hard timeout.
-- Disables the `--mult` polynomial input by default (it goes through
-  `sympify`). Only enable it on trusted, authenticated deployments by setting
-  `SCHUBMULT_ENABLE_MULT=1`.
 - Sets `Content-Security-Policy: frame-ancestors` to your allowed origins.
 - Sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`.
 

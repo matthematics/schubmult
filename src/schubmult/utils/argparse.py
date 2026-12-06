@@ -1,12 +1,17 @@
 """Shared command-line parsing for the ``schubmult_*`` scripts (`schub_argparse`)."""
 
 import sys  # noqa: F401
-from argparse import SUPPRESS, ArgumentParser, ArgumentTypeError, RawDescriptionHelpFormatter
+from argparse import SUPPRESS, Action, ArgumentParser, ArgumentTypeError, RawDescriptionHelpFormatter
 
 # from sympy import init_printing
 from schubmult.utils.logging import init_logging
 
 # Indexed.sympify_sympystr = lambda x, p: f"{p.doprint(x.args[0])}_{x.args[1]}"
+
+
+class _RemovedMultAction(Action):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
+        parser.error("--mult has been removed; multiply by polynomials with the ring API, e.g. DSx(w) * x[1]")
 
 
 def _positive_int(text):
@@ -109,13 +114,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             help="Schubert type (default: A); types B/C/D use signed one-line notation",
         )
 
-    parser.add_argument(
-        "--mult",
-        nargs="+",
-        required=False,
-        default=None,
-        help="Some additional terms in the ring to multiply by",
-    )
+    # Hidden so the exact "--mult" is rejected rather than abbreviated to --multiplicative-variables.
+    parser.add_argument("--mult", nargs="*", action=_RemovedMultAction, help=SUPPRESS)
 
     if not quantum and coprod:
         parser.add_argument(
@@ -282,13 +282,6 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         if args.display_positive:
             parser.error("--multiplicative-variables cannot be combined with --display-positive")
         args.beta = "-1"
-    args.mulstring = ""
-
-    if args.mult is not None:
-        args.mulstring = " ".join(args.mult)
-        args.mult = True
-    else:
-        args.mult = False
 
     for perm in args.perms:
         try:
@@ -303,11 +296,6 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             parser.error("--code is only supported for type A")
         if getattr(args, "coprod", False):
             parser.error("--coprod is only supported for type A")
-        if prog_name.startswith("grothmult_") and args.mult:
-            from schubmult.abc import x
-
-            if any(s in x for s in _sym().sympify(args.mulstring).free_symbols):
-                parser.error(f"--mult only supports scalar coefficients for type {args.schubert_type} Grothendieck products")
         if prog_name == "grothmult_double":
             if args.display_positive:
                 parser.error(f"--display-positive is not supported for type {args.schubert_type} Grothendieck products")

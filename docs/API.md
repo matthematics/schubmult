@@ -97,8 +97,7 @@ returns ``None``.
 ``grothmult_q`` console script: products of quantum Grothendieck polynomials.
 
 Proved type A quantum K-theory Pieri rule (Naito--Sagaki), the single-variable specialization
-of ``grothmult_q_double``. ``--parabolic`` projects to ``QK(G/P)`` via Kato's homomorphism;
-``--mult`` is not yet supported.
+of ``grothmult_q_double``. ``--parabolic`` projects to ``QK(G/P)`` via Kato's homomorphism.
 
 **Example**:
 
@@ -123,8 +122,7 @@ parameter ``beta``). With ``--parabolic g1 g2 ...`` (block sizes of a parabolic 
 ``S_{g1} x S_{g2} x ...``), the result is projected to ``QK(G/P)`` by the ``beta``-homogeneous
 form of Kato's ring homomorphism (`schubmult.mult.groth_quantum_double.apply_kato`); the input
 permutations must then be minimal coset representatives (increasing on each block), since only
-those index Schubert classes of ``G/P``. ``--mult`` is not yet supported and causes an early
-exit. Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
+those index Schubert classes of ``G/P``. Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
 tests); otherwise prints and returns ``None``.
 
 <a id="schubmult._scripts.grothmult_q_double"></a>
@@ -134,7 +132,7 @@ tests); otherwise prints and returns ``None``.
 ``grothmult_q_double`` console script: products of quantum double Grothendieck polynomials.
 
 Proved type A equivariant quantum K-theory Pieri rule. ``--parabolic`` projects to
-``QK_T(G/P)`` via Kato's homomorphism; ``--display-positive``, ``--mult``, and
+``QK_T(G/P)`` via Kato's homomorphism; ``--display-positive`` and
 ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported.
 
 **Example**:
@@ -161,7 +159,7 @@ cancelled form ``numer / prod (1 + beta*y_i)**e``. With ``--parabolic g1 g2 ...`
 sizes of a parabolic subgroup) the result is projected to ``QK_T(G/P)`` by the
 ``beta``-homogeneous form of Kato's ring homomorphism
 (`schubmult.mult.groth_quantum_double.apply_kato`); inputs must be minimal coset
-representatives. ``--display-positive``, ``--nil-hecke``/``--nil-hecke-apply``, and ``--mult`` are not yet supported
+representatives. ``--display-positive`` and ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported
 and cause an early exit.
 Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
 tests); otherwise prints and returns ``None``.

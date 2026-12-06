@@ -155,7 +155,7 @@ def test_signed_positivity_is_rejected(capsys, extra):
     assert "--display-positive is not supported for type C" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("typ,flags,error", [("B", ["--code"], "--code"), ("D", [], "even number of negative"), ("C", ["--mult", "x_1"], "--mult only supports scalar coefficients")])
+@pytest.mark.parametrize("typ,flags,error", [("B", ["--code"], "--code"), ("D", [], "even number of negative")])
 def test_unsupported_signed_inputs(capsys, typ, flags, error):
     from schubmult._scripts.grothmult_double import main
 

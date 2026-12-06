@@ -243,8 +243,8 @@ For double products, all factors use the `y` coefficient variables by default.
 With `--mixed-var`, the first factor and the output basis use `y`, and every
 later factor uses `z`. In B/C/D, the auxiliary Schur P/Q variables are shared;
 `--expand` expands only coefficients, not basis elements.
-For B/C/D Grothendieck products, `--mult` accepts scalar coefficients only;
-`--display-positive` and `--simplify` are not available.
+For B/C/D Grothendieck products, `--display-positive` and `--simplify` are
+not available.
 
 Both `grothmult_double` and `grothmult_q_double` support
 `--multiplicative-variables`: this uses `ChangeOfVariables` to calculate with

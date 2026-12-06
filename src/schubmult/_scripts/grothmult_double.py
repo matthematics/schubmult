@@ -10,7 +10,7 @@ import sys
 
 from schubmult import Gx, Permutation, uncode
 from schubmult.abc import beta
-from schubmult.mult.groth_double import grothmult_double, mult_poly_groth_double, normalize_coeff
+from schubmult.mult.groth_double import grothmult_double, normalize_coeff
 from schubmult.mult.positivity import groth_posify_many
 from schubmult.symbolic import S, expand, sympify, sympify_sympy
 from schubmult.utils.argparse import grothendieck_cli_variables, schub_argparse
@@ -110,9 +110,6 @@ def main(argv=None):
         if args.display_positive:
             _limit_memory()
 
-        mult = args.mult
-        mulstring = args.mulstring
-
         perms = args.perms
 
         ascode = args.ascode
@@ -133,10 +130,6 @@ def main(argv=None):
         for perm in perms[1:]:
             coeff_dict = grothmult_double(coeff_dict, perm, var2, var3, beta=beta_value)
 
-        if mult:
-            mul_exp = sympify(mulstring)
-            coeff_dict = mult_poly_groth_double(coeff_dict, mul_exp, var2, var3, beta=beta_value)
-
         if args.simplify and not args.display_positive:
             if args.multiplicative_variables:
                 coeff_dict = {perm: sympify(sympify_sympy(val).cancel()) for perm, val in coeff_dict.items()}
@@ -149,8 +142,6 @@ def main(argv=None):
             positive_coeff_dict = {perms[0]: 1}
             for perm in perms[1:]:
                 positive_coeff_dict = grothmult_double(positive_coeff_dict, perm, var2, var3, beta=Gx._beta)
-            if mult:
-                positive_coeff_dict = mult_poly_groth_double(positive_coeff_dict, mul_exp, var2, var3, beta=Gx._beta)
 
         # sort/filter up front so posified coefficients can stream out as each
         # one finishes (the LPs can take a long time); structural zero test only

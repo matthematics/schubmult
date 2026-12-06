@@ -1,7 +1,8 @@
 import pytest
 
+import importlib
+
 from schubmult import SBx, SCx, SDx
-from schubmult.abc import x
 from schubmult._scripts.schubmult_py import main
 from schubmult.mult.single import schubmult_py
 
@@ -19,9 +20,17 @@ def test_type_d_cli_with_even_signed_permutations():
     assert main(argv) == dict(SDx([-1, -2]) * SDx([2, 1]))
 
 
-def test_non_a_cli_accepts_polynomial_multiplier():
-    argv = ["schubmult_py", "--type", "B", "--display-mode", "raw", "-1", "--mult", "x_1"]
-    assert main(argv) == dict(SBx([-1]) * x[1])
+@pytest.mark.parametrize(
+    "prog",
+    ["schubmult_py", "grothmult_py", "schubmult_double", "grothmult_double", "schubmult_q", "grothmult_q", "schubmult_q_double", "grothmult_q_double"],
+)
+@pytest.mark.parametrize("mult_args", [["--mult", "x_1"], ["--mult"], ["--mult=2"]])
+def test_cli_rejects_removed_mult_option(capsys, prog, mult_args):
+    script = importlib.import_module(f"schubmult._scripts.{prog}")
+    with pytest.raises(SystemExit) as exc_info:
+        script.main([prog, "2", "1", "-", "2", "1", *mult_args])
+    assert exc_info.value.code == 2
+    assert "--mult has been removed" in capsys.readouterr().err
 
 
 def test_type_a_default_is_unchanged():

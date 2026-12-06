@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Removed
+
+- **`--mult` CLI option.** The `schubmult_*` and `grothmult_*` scripts now reject `--mult` with an error,
+  and the web calculator no longer has the extra-polynomial field or the `SCHUBMULT_ENABLE_MULT`
+  setting (an API `mult` field is ignored). The quantum CLIs ignored the option. To multiply by a
+  polynomial, use the ring API, e.g. `DSx(w) * x[1]`; the `mult_poly_*` kernels are unchanged.
+
 ## 6.0.0
 
 Schubert and Grothendieck calculus for the classical types B, C and D: single and double

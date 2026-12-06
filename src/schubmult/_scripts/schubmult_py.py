@@ -10,7 +10,7 @@ Examples:
 import sys
 
 from schubmult.combinatorics.permutation import Permutation, uncode
-from schubmult.mult.single import mult_poly_py, schub_coprod_py, schubmult_py
+from schubmult.mult.single import schub_coprod_py, schubmult_py
 from schubmult.utils.argparse import schub_argparse
 
 
@@ -31,9 +31,6 @@ def main(argv=None):
             "Compute products of ordinary Schubert polynomials",
             argv=argv[1:],
         )
-
-        mult = args.mult
-        mulstring = args.mulstring
 
         perms = args.perms
 
@@ -79,11 +76,6 @@ def main(argv=None):
 
             for perm in perms[1:]:
                 coeff_dict = schubmult_py(coeff_dict, Permutation(perm))
-            if mult:
-                from schubmult.symbolic import sympify
-
-                mul_exp = sympify(mulstring)
-                coeff_dict = mult_poly_py(coeff_dict, mul_exp)
 
         else:
             from schubmult.combinatorics.signed_permutation import SignedPermutation
@@ -95,10 +87,6 @@ def main(argv=None):
             product = ring(signed_perms[0])
             for perm in signed_perms[1:]:
                 product *= ring(perm)
-            if mult:
-                from schubmult.symbolic import sympify
-
-                product *= sympify(mulstring)
             coeff_dict = product
 
         if not coprod and (pr or formatter is None):

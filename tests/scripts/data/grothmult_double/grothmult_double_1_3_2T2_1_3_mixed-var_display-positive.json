@@ -13,7 +13,6 @@
  ],
  "pr": true,
  "ascode": false,
- "mult": false,
  "display_positive": true,
  "msg": false,
  "down": false,
@@ -23,7 +22,6 @@
  "disp_mode": "basic",
  "debug": false,
  "secret": false,
- "mulstring": "",
  "cmd_line": [
   "grothmult_double",
   "1",

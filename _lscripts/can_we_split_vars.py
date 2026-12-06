@@ -123,9 +123,6 @@ if __name__ == "__main__":
             argv=sys.argv[1:],
         )
     print("Arguments:", args)
-    mult = args.mult
-    mulstring = args.mulstring
-
     perms = args.perms
 
     for perm in perms:
