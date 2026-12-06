@@ -48,6 +48,9 @@ Sx.from_expr(x[1]**2 + x[1] * x[2])           # any polynomial back into the Sch
 DSx([1, 3, 2]) * DSx([2, 1, 3], z)            # double Schubert, mixed alphabets S_w(x; y) · S_v(x; z)
 # (y_1 - z_1)*DSx((1, 3, 2), y) + DSx((2, 3, 1), y) + DSx((3, 1, 2), y)
 
+Sx([2, 1]) - DSx([2, 1])                     # mixed sums and differences use the left operand's basis
+# y_1
+
 QSx([2, 1, 3]) * QSx([2, 1, 3])               # quantum Monk: S_{s_1}^2 = S_312 + q_1
 # q_1 + QSx((3, 1, 2))
 

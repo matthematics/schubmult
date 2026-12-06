@@ -446,8 +446,22 @@ class DoubleSchubertRing(BaseSchubertRing):
                 return other
         return None
 
-    def _coerce_add(self, other):  # noqa: ARG002
-        return None
+    def _coerce_add(self, other):
+        """Express an addend in the left Schubert basis without expanding its polynomial."""
+        if other.ring is self or other.ring == self:
+            return other
+        if not isinstance(other.ring, DoubleSchubertRing) or self.genset != other.ring.genset:
+            raise TypeError("Mixed Schubert sums and differences require Schubert bases over the same primary alphabet")
+        if isinstance(self, DoubleSchubertRingDown) or isinstance(other.ring, DoubleSchubertRingDown):
+            raise TypeError("Sums and differences involving a down basis require identical rings")
+        # The mixed product with the left unit is the change of coefficient alphabet.
+        return self.one * other
+
+    def add(self, elem, other):
+        return super().add(elem, self._coerce_add(other))
+
+    def sub(self, elem, other):
+        return super().sub(elem, self._coerce_add(other))
 
     @property
     def elem_sym(self):
