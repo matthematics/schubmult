@@ -189,6 +189,7 @@ def test_with_same_args_exec(capsys, json_file):
 @pytest.mark.parametrize(
     ("u", "v", "blocks"),
     [
+        ((2, 1), (2, 1), (1, 1)),
         # The trailing size-1 block is part of S_4.
         ((1, 3, 4, 2), (1, 3, 4, 2), (1, 2, 1)),
         # Posifying after projection uses the wrong index and fails at w = ().

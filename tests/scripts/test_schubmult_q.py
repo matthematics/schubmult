@@ -133,5 +133,36 @@ def test_parabolic_projection_keeps_trailing_singleton_block():
     assert actual == expected
 
 
+@pytest.mark.parametrize("script", ["schubmult_q", "schubmult_q_double", "grothmult_q", "grothmult_q_double"])
+def test_explicit_full_flag_rank(script):
+    from importlib import import_module
+
+    from schubmult import Permutation
+    from schubmult.abc import beta, q, y
+
+    main = import_module(f"schubmult._scripts.{script}").main
+    identity, s = Permutation([]), Permutation([2, 1])
+    args = [script, "2", "1", "-", "2", "1", "--display-mode", "raw"]
+    assert Permutation([3, 1, 2]) in main(args)
+
+    expected = {identity: q[1]}
+    if script == "schubmult_q_double":
+        expected[s] = y[2] - y[1]
+    elif script == "grothmult_q_double":
+        expected = {identity: q[1] * (1 + beta * y[1]) / (1 + beta * y[2]), s: -(y[2] - y[1]) / (1 + beta * y[2])}
+    assert main([*args, "--parabolic", "1", "1"]) == expected
+    assert main([script, "1", "-", "1", "--parabolic", "1", "--display-mode", "raw"]) == {identity: 1}
+
+
+def test_full_flag_quantum_k_power_stays_in_rank_two():
+    from schubmult import Permutation
+    from schubmult._scripts.grothmult_q import main
+    from schubmult.abc import q
+
+    # In QK(Fl_2), G_21^2 = q_1, so the fourth power cannot contain q_2.
+    args = ["grothmult_q", "2", "1", "-", "2", "1", "-", "2", "1", "-", "2", "1"]
+    assert main([*args, "--parabolic", "1", "1", "--display-mode", "raw"]) == {Permutation([]): q[1]**2}
+
+
 if __name__ == "__main__":
     test_with_same_args_exec()

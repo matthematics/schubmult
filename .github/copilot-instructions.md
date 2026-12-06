@@ -62,12 +62,12 @@ python -m build                  # Build distribution packages
 ```bash
 schubmult_py 3 1 2 - 2 1 3                    # Ordinary Schubert product
 schubmult_double 3 1 2 - 2 1 3 --display-positive  # Double with positivity
-schubmult_q 3 1 2 - 2 1 3 --parabolic 1       # Quantum with parabolic
+schubmult_q 2 1 - 2 1 --parabolic 1 1          # Quantum full flag in rank 2
 schubmult_py --code 2 0 - 1 0                 # Using Lehmer codes
 ```
 - All scripts support `--code` for Lehmer code input, `--no-print` to suppress output
 - Double/quantum variants have `--display-positive` for root-based display (uses MILP)
-- Quantum scripts accept `--parabolic` for parabolic subgroup generators
+- Quantum scripts accept `--parabolic` block sizes; their sum is the ambient rank.
 
 ## Project-Specific Conventions
 

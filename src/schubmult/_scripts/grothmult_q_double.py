@@ -12,11 +12,11 @@ Example:
 import sys
 
 from schubmult import Gx, Permutation, uncode
-from schubmult._scripts.grothmult_q import _check_parabolic_inputs, _parabolic_blocks
+from schubmult._scripts.grothmult_q import _check_parabolic_inputs
 from schubmult.mult.groth_double import normalize_coeff
 from schubmult.mult.groth_quantum_double import apply_kato, grothmult_q_double
 from schubmult.symbolic import S, expand, sympify, sympify_sympy
-from schubmult.utils.argparse import grothendieck_cli_variables, schub_argparse
+from schubmult.utils.argparse import grothendieck_cli_variables, parabolic_blocks, schub_argparse
 
 
 def main(argv=None):
@@ -80,8 +80,8 @@ def main(argv=None):
                     perms[i] = Permutation([])
                 perms[i] = Permutation(perms[i])
 
-        parabolic_index, n = _parabolic_blocks(args.parabolic)
-        if parabolic_index and not _check_parabolic_inputs(perms, parabolic_index, n):
+        parabolic_index, n = parabolic_blocks(args.parabolic)
+        if args.parabolic and not _check_parabolic_inputs(perms, parabolic_index, n):
             return 1
 
         # Kato's inverse beta powers must cancel before specializing beta to zero.
@@ -90,9 +90,9 @@ def main(argv=None):
         for perm in perms[1:]:
             coeff_dict = grothmult_q_double(coeff_dict, perm, var2, var3, beta=mult_beta)
 
-        if parabolic_index:
+        if args.parabolic:
             coeff_dict = apply_kato(coeff_dict, parabolic_index, n=n, beta=mult_beta)
-            if beta == 0:
+            if parabolic_index and beta == 0:
                 coeff_dict = {perm: normalize_coeff(val, var2).subs(Gx._beta, beta) for perm, val in coeff_dict.items()}
 
         if args.simplify:

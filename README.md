@@ -222,7 +222,7 @@ schubmult_py --type D -1 -2 - 2 1                 # type D: each factor must hav
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double Schubert, coefficients displayed positively
 schubmult_double --type C -1 - 2 1 --mixed-var      # first factor in y, second in z; result in the y basis
 schubmult_q 2 1 3 - 2 1 3                          # quantum
-schubmult_q_double 2 1 3 - 2 1 3 --parabolic 1     # parabolic quantum double
+schubmult_q_double 2 1 - 2 1 --parabolic 1 1       # full flag in rank 2; omit --parabolic for the stable product
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
 grothmult_py --type B -1 - -1 --beta=-1             # single type B Grothendieck
 grothmult_double 2 1 3 - 2 1 3                     # double Grothendieck (coefficients in y and β)

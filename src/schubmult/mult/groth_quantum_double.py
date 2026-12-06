@@ -471,11 +471,16 @@ def apply_kato(coeff_dict: PermCoeffDict, parabolic_index: Iterable[int], q_var:
     ret: PermCoeffDict = {}
     for w, val in coeff_dict.items():
         w = Permutation(w)
-        if len(w) > n:
+        if len(w) > n and w != Permutation([]):
+            continue
+        val = sympify(val)
+        if not parabolic_index:
+            # Stable products can contain q_n even at an index in S_n.
+            ret[w] = ret.get(w, S.Zero) + val.xreplace({s: S.Zero for s in val.free_symbols if q_var.index(s) >= n})
             continue
         wp = w.min_coset_rep(*parabolic_index)
         scale = (-beta) ** (wp.inv - w.inv)
-        ret[wp] = ret.get(wp, S.Zero) + scale * sympify(val).xreplace(qsub)
+        ret[wp] = ret.get(wp, S.Zero) + scale * val.xreplace(qsub)
     return {w: c for w, c in ret.items() if c != S.Zero}
 
 
