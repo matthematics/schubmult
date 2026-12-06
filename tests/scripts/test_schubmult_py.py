@@ -78,8 +78,6 @@ def test_with_same_args_exec(capsys, json_file):
     print(f"{json_file=} {args=} input_data")
     from schubmult._scripts.schubmult_py import main
 
-    mult = args["mult"]  # noqa: F841
-    mulstring = args["mulstring"]  # noqa: F841
 
     perms = args["perms"]
     disp_mode = args["disp_mode"]

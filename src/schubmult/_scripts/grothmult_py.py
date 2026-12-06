@@ -9,8 +9,7 @@ Example:
 import sys
 
 from schubmult import Gx, Permutation, uncode
-from schubmult.abc import x
-from schubmult.mult.groth import grothmult_py, mult_poly_groth
+from schubmult.mult.groth import grothmult_py
 from schubmult.symbolic import sympify
 from schubmult.utils.argparse import schub_argparse
 
@@ -36,8 +35,6 @@ def main(argv=None):
             coprod=False,
         )
 
-        mult = args.mult
-        mulstring = args.mulstring
         perms = args.perms
 
         ascode = args.ascode
@@ -60,9 +57,6 @@ def main(argv=None):
 
             for perm in perms[1:]:
                 coeff_dict = grothmult_py(coeff_dict, Permutation(perm), beta)
-            if mult:
-                mul_exp = sympify(mulstring)
-                coeff_dict = mult_poly_groth(coeff_dict, mul_exp, x, beta)
 
         if pr or formatter is None:
             for perm, val in coeff_dict.items():

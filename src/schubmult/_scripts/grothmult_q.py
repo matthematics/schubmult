@@ -1,8 +1,7 @@
 """``grothmult_q`` console script: products of quantum Grothendieck polynomials.
 
 Proved type A quantum K-theory Pieri rule (Naito--Sagaki), the single-variable specialization
-of ``grothmult_q_double``. ``--parabolic`` projects to ``QK(G/P)`` via Kato's homomorphism;
-``--mult`` is not yet supported.
+of ``grothmult_q_double``. ``--parabolic`` projects to ``QK(G/P)`` via Kato's homomorphism.
 
 Example:
     grothmult_q 3 1 2 - 2 1 3
@@ -53,8 +52,7 @@ def main(argv=None):
     ``S_{g1} x S_{g2} x ...``), the result is projected to ``QK(G/P)`` by the ``beta``-homogeneous
     form of Kato's ring homomorphism (`schubmult.mult.groth_quantum_double.apply_kato`); the input
     permutations must then be minimal coset representatives (increasing on each block), since only
-    those index Schubert classes of ``G/P``. ``--mult`` is not yet supported and causes an early
-    exit. Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
+    those index Schubert classes of ``G/P``. Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
     tests); otherwise prints and returns ``None``.
     """
     if argv is None:
@@ -68,10 +66,6 @@ def main(argv=None):
         )
 
         perms = args.perms
-
-        if args.mult:
-            print("--mult is not supported for quantum Grothendieck polynomials.")
-            return 1
 
         ascode = args.ascode
         pr = args.pr

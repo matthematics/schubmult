@@ -13,11 +13,9 @@
  ],
  "pr": true,
  "ascode": false,
- "mult": false,
  "disp_mode": "basic",
  "debug": false,
  "secret": false,
- "mulstring": "",
  "cmd_line": [
   "grothmult_py",
   "3",
