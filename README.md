@@ -368,7 +368,7 @@ Full API documentation, generated from the source docstrings, is at **<https://m
 ```bash
 pip install -e ".[docs]"
 python docs/generate_docs.py
-mkdocs serve
+zensical serve
 ```
 
 ## Development

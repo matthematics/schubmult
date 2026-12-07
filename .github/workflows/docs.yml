@@ -53,7 +53,7 @@ jobs:
       - name: Regenerate API reference
         run: python docs/generate_docs.py
       - name: Build site
-        run: mkdocs build --site-dir site
+        run: zensical build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
