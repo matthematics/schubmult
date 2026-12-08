@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Changed
+
+- **Dead-prefix pruning in the v-path search** (`kdown_perms`, Python and C++). The backward label
+  search behind `compute_vpathdicts` expanded every chain of Bruhat descents through the pivot.
+  A swapped non-pivot position never moves again, and a recorded label $y$ satisfies
+  $\mathrm{Inv}(y) \subseteq \mathrm{Inv}(\tau^{-1})$ for the column's $\tau$. A swap is now skipped
+  when no such $y$ can agree with the swapped positions. The label graph is unchanged (checked against
+  the old search for every $v \in S_9$ in C++ and $v \in S_7$ in Python), so every kernel built on it returns identical results. For
+  $v = s_k$ the search made $(k-1)2^{k-2}$ Bruhat checks to find a single label edge; it now makes
+  $k-1$, and `schubmult_double` of $s_1 \cdot s_{22}$ drops from 0.8 s to under 0.1 ms. Building the C++
+  v-paths for all $v \in S_9$ takes 86 s instead of 149 s, and the `benchmark_schubmult.py`
+  products run 1.6x faster. Typical double products, dominated by the forward accumulation, are
+  unchanged.
+
 ### Removed
 
 - **`--mult` CLI option.** The `schubmult_*` and `grothmult_*` scripts now reject `--mult` with an error,

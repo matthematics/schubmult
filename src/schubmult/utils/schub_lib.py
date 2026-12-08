@@ -10,7 +10,7 @@ reductions (`reduce_coeff`, `reduce_descents`, ``try_reduce_*``) that shrink a t
 before computing an LR coefficient, and the parabolic ``q``-vector checks.
 """
 
-from functools import cache
+from functools import cache, lru_cache
 
 from schubmult.combinatorics.permutation import (
     Permutation,
@@ -368,10 +368,45 @@ def divdiffable(v, u):
 #     return full_perm_list
 
 
+@lru_cache(maxsize=1 << 12)
+def _freeze_bounds(monoperm: Permutation, n: int) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
+    """``mu = monoperm^{-1}`` on positions ``0..n-1``, with ``lo[b] = #{q < b : mu[q] < mu[b]}`` and
+    ``hi[b] = b + mu[b] - lo[b]`` (see `_can_freeze`).
+    """
+    mu_perm = ~monoperm
+    mu = tuple(mu_perm[q] for q in range(n))
+    lo = tuple(sum(1 for q in range(b) if mu[q] < mu[b]) for b in range(n))
+    return mu, lo, tuple(b + mu[b] - lo[b] for b in range(n))
+
+
+def _can_freeze(b: int, c: int, frozen: tuple[tuple[int, int], ...], mu: tuple[int, ...], lo: tuple[int, ...], hi: tuple[int, ...]) -> bool:
+    """Necessary condition for some ``y`` with ``Inv(y) ⊆ Inv(mu)`` (position inversions) to have
+    ``y[b] = c`` and ``y[q] = x`` for the pairs ``(q, x)`` in ``frozen``, given that it holds without ``b``.
+
+    ``c - 1`` counts the ``q`` with ``y[q] < c``. Such ``q < b`` include every ``q < b`` with
+    ``mu[q] < mu[b]`` (``lo[b]`` of them), and such ``q > b`` must have ``mu[q] < mu[b]``
+    (``mu[b] - 1 - lo[b]`` of them), so ``lo[b] < c <= hi[b]``. An inversion of ``y`` between ``b``
+    and a frozen position must also be an inversion of ``mu``.
+    """
+    if not lo[b] < c <= hi[b]:
+        return False
+    mb = mu[b]
+    for q, x in frozen:
+        y_inv = x > c
+        if y_inv != (mu[q] > mb) and y_inv == (q < b):
+            return False
+    return True
+
+
 def kdown_perms(perm: Permutation, monoperm: Permutation, p: int, k: int) -> list[tuple[Permutation, int, int]]:
     """One level of the v-path recursion: all ``(new_perm, pp, sign)`` obtained from ``perm`` by up to ``p``
     Bruhat descents through position ``k`` (swapping position ``k-1`` with an untouched position on
     either side) such that ``new_perm * monoperm`` has the expected length.
+
+    The length condition says ``Inv(new_perm) ⊆ Inv(monoperm^{-1})``. A swapped non-pivot position never
+    moves again, so a swap is skipped when no such permutation can agree with the result on the swapped
+    positions (`_can_freeze`). Only nodes that could never be recorded are dropped, so the result is
+    unchanged.
     """
     perm = Permutation(perm)
     monoperm = Permutation(monoperm)
@@ -381,30 +416,33 @@ def kdown_perms(perm: Permutation, monoperm: Permutation, p: int, k: int) -> lis
     if (perm * monoperm).inv == inv_m - inv_p:
         full_perm_list += [(perm, 0, 1)]
 
-    down_perm_list = [(perm, S.One)]
+    # entries (perm2, sign, frozen): frozen holds (position, value) for each swapped non-pivot position
+    down_perm_list = [(perm, S.One, ())]
     if len(perm) < k:
         return full_perm_list
     a2 = k - 1
+    mu, lo, hi = _freeze_bounds(monoperm, len(perm))
     for pp in range(1, p + 1):
         down_perm_list2 = []
         g_inv = inv_m - inv_p + pp
-        for perm2, s in down_perm_list:
+        for perm2, s, frozen in down_perm_list:
             L = len(perm2)
             if k > L:
                 continue
             s2 = -s
+            c = perm2[a2]
             rg = [i for i in range(k - 1) if perm2[i] == perm[i]]
             for b in rg:
-                if has_bruhat_descent(perm2, b, a2):
+                if _can_freeze(b, c, frozen, mu, lo, hi) and has_bruhat_descent(perm2, b, a2):
                     new_perm = perm2.swap(b, a2)
-                    down_perm_list2 += [(new_perm, s2)]
+                    down_perm_list2 += [(new_perm, s2, (*frozen, (b, c)))]
                     if (new_perm * monoperm).inv == g_inv:
                         full_perm_list += [(new_perm, pp, s2)]
             rg = [i for i in range(k, L) if perm2[i] == perm[i]]
             for b in rg:
-                if has_bruhat_descent(perm2, a2, b):
+                if _can_freeze(b, c, frozen, mu, lo, hi) and has_bruhat_descent(perm2, a2, b):
                     new_perm = perm2.swap(a2, b)
-                    down_perm_list2 += [(new_perm, s)]
+                    down_perm_list2 += [(new_perm, s, (*frozen, (b, c)))]
                     if (new_perm * monoperm).inv == g_inv:
                         full_perm_list += [(new_perm, pp, s)]
         down_perm_list = down_perm_list2

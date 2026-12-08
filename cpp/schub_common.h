@@ -196,6 +196,21 @@ struct Trip {
     bool operator==(const Trip& o) const { return perm == o.perm && pp == o.pp && s == o.s; }
 };
 
+// Python _can_freeze: necessary condition for some y with Inv(y) ⊆ Inv(mu) to have y[b] = c and agree with
+// x on frozen[0..nf), given that it holds without b. lo[b] = #{q < b : mu[q] < mu[b]}.
+static inline bool can_freeze(const Perm& x, int b, int c, const int* frozen, int nf, const Perm& mu, const int* lo) {
+    int mb = mu.p[b];
+    if (c <= lo[b] || c > b + mb - lo[b]) return false;
+    for (int f = 0; f < nf; ++f) {
+        int q = frozen[f];
+        bool y_inv = x.p[q] > c;
+        if (y_inv != (mu.p[q] > mb) && y_inv == (q < b)) return false;
+    }
+    return true;
+}
+
+// Recorded endpoints satisfy Inv(np) ⊆ Inv(monoperm^{-1}), and a swapped non-pivot position never moves
+// again, so swaps failing can_freeze are skipped; only never-recorded nodes are dropped.
 static std::vector<Trip> kdown_perms(const Perm& perm, const Perm& monoperm, int p, int k) {
     const int n = MAXN;
     int inv_m = perm_inv(monoperm, n), inv_p = perm_inv(perm, n);
@@ -203,6 +218,12 @@ static std::vector<Trip> kdown_perms(const Perm& perm, const Perm& monoperm, int
     if (perm_inv(compose(perm, monoperm, n), n) == inv_m - inv_p) full.push_back({perm, 0, 1});
     int a2 = k - 1;
     if (a2 >= n) return full;
+    Perm mu = inverse(monoperm, n);
+    int lo[MAXN], frozen[MAXN];
+    for (int b = 0; b < n; ++b) {
+        lo[b] = 0;
+        for (int q = 0; q < b; ++q) lo[b] += mu.p[q] < mu.p[b];
+    }
     std::vector<std::pair<Perm, int>> down, down2;
     down.push_back({perm, 1});
     for (int pp = 1; pp <= p; ++pp) {
@@ -211,14 +232,17 @@ static std::vector<Trip> kdown_perms(const Perm& perm, const Perm& monoperm, int
         for (const auto& e : down) {
             const Perm& perm2 = e.first;
             int s = e.second, s2 = -s;
+            int nf = 0, c = perm2.p[a2];
+            for (int q = 0; q < n; ++q)
+                if (q != a2 && perm2.p[q] != perm.p[q]) frozen[nf++] = q;
             for (int b = 0; b < k - 1; ++b) {
-                if (perm2.p[b] != perm.p[b] || !bruhat_descent(perm2, b, a2)) continue;
+                if (perm2.p[b] != perm.p[b] || !can_freeze(perm2, b, c, frozen, nf, mu, lo) || !bruhat_descent(perm2, b, a2)) continue;
                 Perm np = swapped(perm2, b, a2);
                 down2.push_back({np, s2});
                 if (perm_inv(compose(np, monoperm, n), n) == g_inv) full.push_back({np, pp, s2});
             }
             for (int b = k; b < n; ++b) {
-                if (perm2.p[b] != perm.p[b] || !bruhat_descent(perm2, a2, b)) continue;
+                if (perm2.p[b] != perm.p[b] || !can_freeze(perm2, b, c, frozen, nf, mu, lo) || !bruhat_descent(perm2, a2, b)) continue;
                 Perm np = swapped(perm2, a2, b);
                 down2.push_back({np, s});
                 if (perm_inv(compose(np, monoperm, n), n) == g_inv) full.push_back({np, pp, s});
