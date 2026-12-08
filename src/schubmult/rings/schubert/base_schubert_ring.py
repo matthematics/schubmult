@@ -9,7 +9,7 @@ is the corresponding dict-like element type (``{Permutation: coefficient}``).
 """
 
 from schubmult.combinatorics.permutation import Permutation
-from schubmult.symbolic import Add, CoercionFailed, S, expand, sympify, sympify_sympy, sympy_Mul
+from schubmult.symbolic import Add, CoercionFailed, S, expand, sympify, sympify_sympy, sympy_Add, sympy_Mul
 from schubmult.symbolic.common_polys import schubpoly_from_elems
 from schubmult.utils._mul_utils import _mul_schub_dicts
 from schubmult.utils.logging import get_logger
@@ -132,6 +132,23 @@ class BaseSchubertElement(BaseRingElement):
         return (self - self.ring.from_expr(other)).expand(deep=False) == self.ring.zero
 
     __hash__ = None
+
+
+class FormalSchubertClassElement(BaseSchubertElement):
+    """A Schubert-class basis element whose coefficients are not polynomial representatives."""
+
+    def __eq__(self, other):
+        return isinstance(other, FormalSchubertClassElement) and self.ring == other.ring and dict.__eq__(self, other)
+
+    def __ne__(self, other):
+        return not self == other
+
+    def as_expr(self):
+        return sympy_Add(*self.as_terms())
+
+    def mult_poly(self, poly):
+        """Multiply by a coefficient; polynomial-basis conversion is ring-specific."""
+        return self.ring.mul_expr(self, poly)
 
 
 class BaseSchubertRing(BaseRing):

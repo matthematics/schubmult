@@ -12,6 +12,7 @@ in various settings:
 - grothmult_q_double: Quantum double Grothendieck multiplication
 - grothmult_q: Quantum (single) Grothendieck multiplication
 - schubmult_classical_double: Type B/C/D (double) Schubert multiplication via Ikeda–Mihalcea–Naruse polynomials
+- schubmult_classical_q: Fixed-rank B/C/D quantum products via Sage-free Peterson localization
 - grothmult_classical: Type B/C/D K-theoretic (single and double Grothendieck) multiplication via Kirillov–Naruse polynomials
 
 Also includes positivity utilities (posify, compute_positive_rep, groth_posify, groth_posify_many) for root-based and FGL representations.
@@ -25,6 +26,8 @@ _exports = {
     "classical_mixed_expansion": ("classical_double", "classical_mixed_expansion"),
     "mixed_to_classical": ("classical_double", "mixed_to_classical"),
     "schubmult_classical_double": ("classical_double", "schubmult_classical_double"),
+    "schubmult_classical_q": ("quantum_classical", "schubmult_classical_q"),
+    "quantum_classical_structure_constants": ("quantum_classical", "quantum_classical_structure_constants"),
     "stanley_q_expansion": ("classical_double", "stanley_q_expansion"),
     "stanley_d_expansion": ("classical_double", "stanley_d_expansion"),
     "p_product": ("schur_q", "p_product"),
@@ -139,9 +142,11 @@ __all__ = [
     "posify",
     "q_product",
     "qgroth_poly",
+    "quantum_classical_structure_constants",
     "quantum_elem_sym",
     "quantum_pieri_chains",
     "schubmult_classical_double",
+    "schubmult_classical_q",
     "schubmult_double",
     "schubmult_py",
     "schubmult_py_hybrid",

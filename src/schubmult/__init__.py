@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List
 
 if TYPE_CHECKING:
+    from schubmult.combinatorics.affine_signed_permutation import (
+        AffineSignedPermutation,
+    )
     from schubmult.combinatorics.anti_rc_graph import (
         AntiRCGraph,
     )
@@ -163,6 +166,13 @@ if TYPE_CHECKING:
     from schubmult.rings.schubert.nil_hecke import (
         NilHeckeRing,
     )
+    from schubmult.rings.schubert.quantum_classical_schubert_ring import (
+        QSBx,
+        QSCx,
+        QSDx,
+        QuantumClassicalSchubertElement,
+        QuantumClassicalSchubertRing,
+    )
     from schubmult.rings.schubert.quantum_double_grothendieck_ring import (
         QDGx,
         QuantumDoubleGrothendieckElement,
@@ -209,6 +219,7 @@ _lazy_exports = {
     "Permutation": "schubmult.combinatorics.permutation",
     "uncode": "schubmult.combinatorics.permutation",
     "SignedPermutation": "schubmult.combinatorics.signed_permutation",
+    "AffineSignedPermutation": "schubmult.combinatorics.affine_signed_permutation",
     "RCGraph": "schubmult.combinatorics.rc_graph",
     "WCGraph": "schubmult.combinatorics.wc_graph",
     "AntiRCGraph": "schubmult.combinatorics.anti_rc_graph",
@@ -252,6 +263,11 @@ _lazy_exports = {
     "SDx": "schubmult.rings.schubert.classical_schubert_ring",
     "ClassicalSchubertRing": "schubmult.rings.schubert.classical_schubert_ring",
     "ClassicalSchubertElement": "schubmult.rings.schubert.classical_schubert_ring",
+    "QuantumClassicalSchubertRing": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QuantumClassicalSchubertElement": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QSBx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QSCx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QSDx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
     "DGBx": "schubmult.rings.schubert.classical_grothendieck_ring",
     "DGCx": "schubmult.rings.schubert.classical_grothendieck_ring",
     "DGDx": "schubmult.rings.schubert.classical_grothendieck_ring",
@@ -318,6 +334,7 @@ _package_root = Path(__file__).resolve().parent
 
 _package_root = Path(__file__).resolve().parent
 
+
 def _scan_modules():
     """Deferred AST scan - only called when needed"""
     global _scanned  # noqa: PLW0603
@@ -361,6 +378,7 @@ def _scan_modules():
                         if not name.startswith("_") and name not in _module_map:
                             _module_map[name] = modname
 
+
 def __getattr__(name: str) -> Any:
     """
     Lazy import exported names. This allows `import schubmult` to succeed
@@ -399,6 +417,7 @@ def __getattr__(name: str) -> Any:
             # error when used. This lets `import schubmult` succeed while still
             # giving a helpful message if the script is actually executed.
             if modname.startswith(__name__ + "._scripts"):
+
                 def _broken_callable(*_, _name=name, _mod=modname, _err=e, **__):
                     raise RuntimeError(
                         f"attempted to use {_name!r} from {_mod!r} but importing the module failed: {_err!r}",
@@ -415,6 +434,7 @@ def __getattr__(name: str) -> Any:
             raise AttributeError(f"cannot import {name!r} from {_module_map[name]!r}: {e}") from e
 
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 def __dir__():
     """Include lazily-exported names in dir()"""
