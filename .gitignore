@@ -21,6 +21,7 @@ images/
 *.swp
 *.swo
 *~
+*code-workspace*
 
 FACEBOOK_POST.md
 
@@ -28,6 +29,7 @@ FACEBOOK_POST.md
 test_data/
 schubmult.egg-info/
 src/schubmult/_version.py
+images/
 
 # Logs
 log/
