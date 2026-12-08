@@ -125,6 +125,9 @@ class QuantumClassicalSchubertRing(BaseSchubertRing):
         # These are formal Schubert classes, with no primary polynomial alphabet.
         return BaseSchubertRing.domain_new(self, element, orig_domain)
 
+    def _is_primary_variable(self, symbol):
+        return super()._is_primary_variable(symbol) and symbol not in self.q_var
+
     def in_classical_basis(self, elem):
         raise NotImplementedError("quantum B/C/D polynomial-basis conversion is not implemented")
 

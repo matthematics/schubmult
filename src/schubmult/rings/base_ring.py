@@ -101,7 +101,7 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
 
     def __add__(self, other):
         if isinstance(other, BaseRingElement):
-            _check_strict_parent(self.ring, other.ring)
+            _check_strict_parent(self.ring, other.ring, "Addition and subtraction", ValueError)
             return self.ring.add(self, other)
         try:
             other = self.ring.domain_new(other)
@@ -130,7 +130,7 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
 
     def __sub__(self, other):
         if isinstance(other, BaseRingElement):
-            _check_strict_parent(self.ring, other.ring)
+            _check_strict_parent(self.ring, other.ring, "Addition and subtraction", ValueError)
             return self.ring.sub(self, other)
         try:
             other = self.ring.domain_new(other)
@@ -171,6 +171,8 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
         return (self ** (exponent - 1)) * self
 
     def __mul__(self, other):
+        if isinstance(other, BaseRingElement):
+            _check_strict_parent(self.ring, other.ring, "Multiplication", TypeError)
         return self.ring.mul(self, other)
 
     def __rmul__(self, other):
@@ -251,9 +253,9 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
         return (self.ring @ other.ring).ext_multiply(self, other)
 
 
-def _check_strict_parent(left, right):
+def _check_strict_parent(left, right, operation, error_type):
     if (getattr(left, "strict_parent_arithmetic", False) or getattr(right, "strict_parent_arithmetic", False)) and left != right:
-        raise ValueError("Addition and subtraction require identical rings")
+        raise error_type(f"{operation} requires identical rings")
 
 
 class BaseRing(Ring, CompositeDomain):

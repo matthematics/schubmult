@@ -230,11 +230,14 @@ class BaseSchubertRing(BaseRing):
             if isinstance(element, BaseRingElement):
                 raise CoercionFailed("Not a domain element")
             element = sympify(element)
-            if not any(x in self.genset for x in element.free_symbols):
+            if not any(self._is_primary_variable(x) for x in element.free_symbols):
                 return element
             raise CoercionFailed("Ring element to coerce contains an element of the set of generators")
         except Exception:
             raise CoercionFailed(f"Could not coerce type {type(element)} to {self.__class__.__name__}")
+
+    def _is_primary_variable(self, symbol):
+        return symbol in self.genset
 
     @property
     def genset(self):

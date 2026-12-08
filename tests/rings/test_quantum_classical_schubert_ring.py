@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from schubmult import AffineSignedPermutation, ClassicalSchubertRing, Permutation, QSBx, QSCx, QSDx, QuantumClassicalSchubertRing, SignedPermutation
+from schubmult import AffineSignedPermutation, ClassicalSchubertRing, DSx, Permutation, QSBx, QSCx, QSDx, QuantumClassicalSchubertRing, SignedPermutation
 from schubmult.mult import quantum_classical_structure_constants, schubmult_classical_q
 from schubmult.mult.quantum import schubmult_q_fast
 from schubmult.symbolic.poly.variables import CustomGeneratingSet, GeneratingSet, MaskedGeneratingSet
@@ -41,6 +41,11 @@ def test_rank_one_and_nondivisor_products(typ):
     assert schubmult_classical_q({u: 1, SignedPermutation(): 2}, v, 2, typ, q) == dict(expected)
 
 
+def test_quantum_alphabet_can_share_primary_variable_label():
+    Q = QuantumClassicalSchubertRing(1, "C", q_var="x")
+    assert Q([-1]) ** 2 == Q.q_var[1] * Q.one
+
+
 @pytest.mark.parametrize("u,v", [([-3, -1, 2], [-3, -1, 2]), ([-3, -2, 1], [3, -2, -1])])
 def test_d3_nondivisor_quantum_products_match_a3(u, v):
     Q = QuantumClassicalSchubertRing(3, "D")
@@ -67,6 +72,11 @@ def test_ring_arithmetic_and_incompatible_inputs():
             operation()
     with pytest.raises(TypeError):
         a * QuantumClassicalSchubertRing(2, "B")([-1])
+    classical, quantum = DSx([]), QSCx(SignedPermutation([2, 1]), 2)
+    with pytest.raises(TypeError, match="identical rings"):
+        classical * quantum
+    with pytest.raises(TypeError, match="identical rings"):
+        quantum * classical
     with pytest.raises(ValueError):
         QuantumClassicalSchubertRing(4, "D")([-1])
     with pytest.raises(NotImplementedError):
