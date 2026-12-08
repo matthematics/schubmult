@@ -9,6 +9,8 @@ The most commonly used entry points are the ring *instances*:
   Grothendieck classes (multiplication API; polynomial expansion is not implemented).
 - ``QDGx``: quantum double Grothendieck polynomials.
 - ``QSx`` / ``QDSx``: quantum (double) Schubert polynomials.
+- ``QuantumClassicalSchubertRing(rank, typ, parabolic=())``: Sage-free B/C/D quantum classes for complete or partial flags.
+- ``QSBx(w, rank)``, ``QSCx(w, rank)``, ``QSDx(w, rank)``: B/C/D quantum Schubert classes of a signed permutation ``w`` in fixed rank.
 - ``QPSx`` / ``QPDSx``: parabolic quantum (double) Schubert polynomials.
 
 Each instance is an object of the corresponding ``*Ring`` class; calling it with
@@ -51,6 +53,9 @@ _lazy_exports = {
     "ParabolicQuantumDoubleSchubertElement": "schubmult.rings.schubert.parabolic_quantum_double_schubert_ring",
     "ParabolicQuantumDoubleSchubertRing": "schubmult.rings.schubert.parabolic_quantum_double_schubert_ring",
     "QDSx": "schubmult.rings.schubert.quantum_double_schubert_ring",
+    "QSBx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QSCx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QSDx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
     "QDGx": "schubmult.rings.schubert.quantum_double_grothendieck_ring",
     "QuantumDoubleGrothendieckElement": "schubmult.rings.schubert.quantum_double_grothendieck_ring",
     "QuantumDoubleGrothendieckRing": "schubmult.rings.schubert.quantum_double_grothendieck_ring",
@@ -60,6 +65,8 @@ _lazy_exports = {
     "QuantumDoubleSchubertElement": "schubmult.rings.schubert.quantum_double_schubert_ring",
     "QuantumDoubleSchubertRing": "schubmult.rings.schubert.quantum_double_schubert_ring",
     "QuantumSingleSchubertRing": "schubmult.rings.schubert.quantum_schubert_ring",
+    "QuantumClassicalSchubertElement": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QuantumClassicalSchubertRing": "schubmult.rings.schubert.quantum_classical_schubert_ring",
     "SeparatedDescentsRing": "schubmult.rings.schubert.separated_descents",
     "SeparatedDescentsRingElement": "schubmult.rings.schubert.separated_descents",
     "SingleSchubertRing": "schubmult.rings.schubert.schubert_ring",
@@ -96,7 +103,12 @@ __all__ = [
     "QDSx",
     "QPDSx",
     "QPSx",
+    "QSBx",
+    "QSCx",
+    "QSDx",
     "QSx",
+    "QuantumClassicalSchubertElement",
+    "QuantumClassicalSchubertRing",
     "QuantumDoubleGrothendieckElement",
     "QuantumDoubleGrothendieckRing",
     "QuantumDoubleSchubertElement",

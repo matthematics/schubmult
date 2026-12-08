@@ -148,6 +148,67 @@ Mixed products include the extra coefficient alphabets in the Sage parent. To mu
 expanded elements with different alphabets, coerce them into a common parent, for example
 `F = (a*b).expand().parent()` followed by `F(a.expand()) * F(b.expand())`.
 
+#### Quantum flags (Sage-free)
+
+`QSBx(w, rank)`, `QSCx(w, rank)` and `QSDx(w, rank)` are the type B/C/D
+quantum Schubert classes of a signed permutation `w` in the rank-`rank` flag
+variety; elements print as e.g. `QSCx((-2, 1), 2)`. Their ring is
+`QuantumClassicalSchubertRing(rank, typ)`. They compute non-equivariant quantum products
+in **fixed rank**, without SageMath. For complete flags the kernel uses Peterson's
+isomorphism and affine Grassmannian localization with exact rational arithmetic,
+not a Chevalley formula ([Lam--Shimozono](https://arxiv.org/abs/0705.1386)).
+
+```python
+from schubmult import QSCx, SignedPermutation
+
+w = SignedPermutation([-1])
+q = QSCx(w, 2).ring.q_var
+QSCx(w, 2) ** 2                    # q_1 + 2*QSCx((-2, 1), 2)
+assert QSCx(SignedPermutation([-2, 1]), 2) * QSCx(SignedPermutation([2, -1]), 2) == QSCx(SignedPermutation([-1, -2]), 2) + q[1] * q[2]
+```
+
+As for `SCx`/`SBx`/`SDx`, indices are signed one-line permutations; type D requires
+even sign parity. Indices outside the specified rank are rejected, not projected.
+The quantum variables `q[1], ..., q[rank]` correspond to finite nodes
+`0, ..., rank-1`: the first node negates entry 1 in B/C, or is the `[-2, -1]`
+fork in D; node 1 is `[2, 1]`. In particular, this is the reverse of Sage's
+usual finite B/C/D node numbering. A custom quantum alphabet can be supplied
+with `q_var="z"` or a `GeneratingSet`; elements then print as `QSCx((-2, 1), 2, z)`.
+
+`schubmult.mult.quantum_classical_structure_constants(u, v, rank, typ)` returns
+the raw integer data `{(SignedPermutation, exponent_tuple): coefficient}`, where
+tuple entry `i` is the exponent of `q[i+1]`. `schubmult_classical_q` provides the
+usual coefficient-dictionary multiplication interface. Affine computations use
+the Sage-free `AffineSignedPermutation`, with the extra affine node numbered
+`rank`.
+
+For a **partial flag** `G/P`, pass `parabolic=J` to either constructor or kernel.
+`J` lists the simple nodes **in the Levi subgroup**, not the omitted nodes or block
+sizes. Basis indices must have no right descent in `J`. The surviving nodes, in
+increasing order, receive consecutive variables starting at `q[1]`.
+
+```python
+from schubmult import QuantumClassicalSchubertRing, SignedPermutation
+
+LG = QuantumClassicalSchubertRing(2, "C", parabolic=(1,))  # LG(2,4): omit node 0
+pt = LG(SignedPermutation([-2, -1]))
+assert pt * pt == LG.q_var[1] ** 2 * LG.one
+```
+
+For Lagrangian and maximal orthogonal Grassmannians (omit node 0 in B/C or
+either fork node in D), the [Buch–Kresch–Tamvakis kernel theorem](https://arxiv.org/abs/math/0306388)
+reduces each contributing degree to a classical intersection. The existing classical
+B/C/D multiplication kernel computes it in the ambient flag basis: pullback from
+the classical Grassmannian preserves the Schubert index, and stable terms outside
+the rank vanish. Other partial flags use [Peterson–Woodward comparison](https://arxiv.org/abs/math/0206073)
+on full-flag quantum coefficients, **not** ordinary restriction.
+
+Localization uses bounded caches shared across products and computes rows only
+for affine Grassmannian indices; it is still best suited to small ranks. These
+are non-equivariant Schubert classes, not polynomial
+representatives; `.expand()` is not implemented, while `.expand(deep=False)`
+expands coefficients. Existing classical B/C/D rings are unchanged.
+
 ### Paper examples: equivariant quantum K-theory
 
 [examples/duan_khlaif_zou_qk.py](examples/duan_khlaif_zou_qk.py) computes all 156 distinct

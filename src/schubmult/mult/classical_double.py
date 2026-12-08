@@ -230,8 +230,8 @@ def _peel_single(f: Mapping, type_d: bool) -> dict[SignedPermutation, object]:
             lam, b = key
             # D Grassmannian length is sum(|negative entry| - 1). A final -1
             # enforces even parity without changing the partition or its size.
-            parts = [p + 1 for p in lam] + [1] * (len(lam) % 2) if type_d else lam
-            w = SignedPermutation.grassmannian(parts) * SignedPermutation.from_permutation(b)
+            grassmannian = SignedPermutation.type_d_grassmannian(lam) if type_d else SignedPermutation.grassmannian(lam)
+            w = grassmannian * SignedPermutation.from_permutation(b)
             result[w] = c
             for key2, d in _single_mixed(w, type_d).items():
                 if key2 != key:

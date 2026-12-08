@@ -9,7 +9,7 @@ is the corresponding dict-like element type (``{Permutation: coefficient}``).
 """
 
 from schubmult.combinatorics.permutation import Permutation
-from schubmult.symbolic import Add, CoercionFailed, S, expand, sympify, sympify_sympy, sympy_Mul
+from schubmult.symbolic import Add, CoercionFailed, S, expand, sympify, sympify_sympy, sympy_Add, sympy_Mul
 from schubmult.symbolic.common_polys import schubpoly_from_elems
 from schubmult.utils._mul_utils import _mul_schub_dicts
 from schubmult.utils.logging import get_logger
@@ -134,6 +134,23 @@ class BaseSchubertElement(BaseRingElement):
     __hash__ = None
 
 
+class FormalSchubertClassElement(BaseSchubertElement):
+    """A Schubert-class basis element whose coefficients are not polynomial representatives."""
+
+    def __eq__(self, other):
+        return isinstance(other, FormalSchubertClassElement) and self.ring == other.ring and dict.__eq__(self, other)
+
+    def __ne__(self, other):
+        return not self == other
+
+    def as_expr(self):
+        return sympy_Add(*self.as_terms())
+
+    def mult_poly(self, poly):
+        """Multiply by a coefficient; polynomial-basis conversion is ring-specific."""
+        return self.ring.mul_expr(self, poly)
+
+
 class BaseSchubertRing(BaseRing):
     """Abstract base ring for Schubert-family polynomials.
 
@@ -213,11 +230,14 @@ class BaseSchubertRing(BaseRing):
             if isinstance(element, BaseRingElement):
                 raise CoercionFailed("Not a domain element")
             element = sympify(element)
-            if not any(x in self.genset for x in element.free_symbols):
+            if not any(self._is_primary_variable(x) for x in element.free_symbols):
                 return element
             raise CoercionFailed("Ring element to coerce contains an element of the set of generators")
         except Exception:
             raise CoercionFailed(f"Could not coerce type {type(element)} to {self.__class__.__name__}")
+
+    def _is_primary_variable(self, symbol):
+        return symbol in self.genset
 
     @property
     def genset(self):

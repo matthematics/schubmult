@@ -16,8 +16,8 @@ from schubmult.combinatorics.signed_permutation import SignedPermutation
 from schubmult.mult import classical_groth as kernel
 from schubmult.rings.base_ring import BaseRing, BaseRingElement
 from schubmult.rings.printing import ClassicalGrothendieckPoly
-from schubmult.rings.schubert.base_schubert_ring import BaseSchubertElement, BaseSchubertRing
-from schubmult.symbolic import CoercionFailed, S, sympify, sympy_Add
+from schubmult.rings.schubert.base_schubert_ring import BaseSchubertRing, FormalSchubertClassElement
+from schubmult.symbolic import CoercionFailed, S, sympify
 from schubmult.symbolic.poly.variables import GeneratingSet, ZeroGeneratingSet
 
 __all__ = ["ClassicalGrothendieckElement", "ClassicalGrothendieckRing", "DGBx", "DGCx", "DGDx", "GBx", "GCx", "GDx"]
@@ -31,22 +31,8 @@ def _coefficient_alphabet(genset):
     return GeneratingSet(genset) if isinstance(genset, str) else genset
 
 
-class ClassicalGrothendieckElement(BaseSchubertElement):
+class ClassicalGrothendieckElement(FormalSchubertClassElement):
     """A linear combination ``{SignedPermutation: coefficient}`` of B/C/D Grothendieck classes."""
-
-    def __eq__(self, other):
-        return isinstance(other, ClassicalGrothendieckElement) and self.ring == other.ring and dict.__eq__(self, other)
-
-    def __ne__(self, other):
-        return not self == other
-
-    def as_expr(self):
-        """An expression in display atoms, not an expansion of the basis polynomials."""
-        return sympy_Add(*self.as_terms())
-
-    def mult_poly(self, poly):
-        """Multiply by a coefficient; primary-variable polynomial conversion is not implemented."""
-        return self.ring.mul_expr(self, poly)
 
 
 class ClassicalGrothendieckRing(BaseSchubertRing):

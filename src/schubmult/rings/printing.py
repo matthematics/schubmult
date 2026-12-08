@@ -17,6 +17,7 @@ from types import MappingProxyType
 
 import schubmult.symbolic as ssymb
 from schubmult.combinatorics.permutation import Permutation
+from schubmult.symbolic.poly.variables import GeneratingSet
 from schubmult.utils._printable import LazyPrintable
 
 
@@ -314,6 +315,61 @@ class ClassicalSchubPoly(PrintingTerm):
     @cache
     def __xnew_cached__(_class, k, genset, coeff_genset, typ):
         return ClassicalSchubPoly.__xnew__(_class, k, genset, coeff_genset, typ)
+
+
+class QuantumClassicalSchubPoly(PrintingTerm):
+    """Fixed-rank B/C/D quantum Schubert class, displayed as ``QSCx((-2, 1), 2)``."""
+
+    is_Atom = True
+
+    def _hashable_content(self):
+        return (self._key, self._genset, self._typ, self._rank, self._q_var, self._nodes)
+
+    def __hash__(self):
+        return hash(("QuantumClassicalSchubPoly", self._hashable_content()))
+
+    def __new__(cls, k, genset, typ, rank, q_var, nodes=()):
+        return QuantumClassicalSchubPoly.__xnew_cached__(cls, k, genset, typ, rank, q_var, nodes)
+
+    @staticmethod
+    def __xnew__(_class, k, genset, typ, rank, q_var, nodes):
+        obj = PrintingTerm.__new__(_class, k, genset, None)
+        obj._typ, obj._rank, obj._q_var, obj._nodes = typ, rank, q_var, nodes
+        return obj
+
+    def _call_args(self, printer):
+        if type(self._q_var) is GeneratingSet:
+            if self._q_var.label == "q":
+                q = ""
+            else:
+                q = f", {self._q_var.label}"
+        else:
+            q = f", q_var={self._q_var!r}"
+        nodes = f", parabolic={self._nodes}" if self._nodes else ""
+        return f"{printer.doprint(self._key)}, {self._rank}{q}{nodes}"
+
+    def _sympystr(self, printer):
+        if self._key == Permutation([]):
+            return printer.doprint(ssymb.S.One)
+        return f"QS{self._typ}{self._genset}({self._call_args(printer)})"
+
+    def _pretty(self, printer):
+        if self._key == Permutation([]):
+            return printer._print(ssymb.S.One)
+        return printer._print_Function(ssymb.Function(f"Q{ClassicalSchubPoly._pretty_chars[self._typ]}_{self._key}")(ssymb.Symbol(f"{self._typ}{self._rank}")))
+
+    def _latex(self, printer):
+        if self._key == Permutation([]):
+            return printer._print(ssymb.S.One)
+        return f"\\sigma^{{{self._typ}{self._rank}}}_{{{printer._print(self._key)}}}"
+
+    def __reduce__(self):
+        return (self.__class__, (self._key, self._genset, self._typ, self._rank, self._q_var, self._nodes))
+
+    @staticmethod
+    @cache
+    def __xnew_cached__(_class, k, genset, typ, rank, q_var, nodes):
+        return QuantumClassicalSchubPoly.__xnew__(_class, k, genset, typ, rank, q_var, nodes)
 
 
 class ClassicalGrothendieckPoly(ClassicalSchubPoly):
