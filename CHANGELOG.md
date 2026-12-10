@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Added
+
+- **Pieri-vehicle kernel for single type B/C/D products** (`schubmult.mult.schubmult_classical_py`).
+  It writes the shorter factor as $\mathfrak C_v=\sum c_{\lambda b}Q_\lambda\mathfrak S_b(x)$ and
+  multiplies by $\mathfrak S_b(x)$ with the type A v-path recursion. Each step is an
+  $e_p(x_1,\dots,x_k)$ move, and $Q_\lambda$ is applied as a Pfaffian in the rows $Q_p$. Both steps
+  reduce to the vehicles $\vartheta^{(k)}_p=[t^p]\,Q(t)\prod_{i\le k}(1+x_it)$. Their Pieri rule
+  counts Bruhat chains with increasing incoming letters (`classical_theta_pieri`), and
+  $e_p(x_1,\dots,x_k)=\sum_j(-1)^jQ_j\vartheta^{(k)}_{p-j}$ (`classical_elem_sym_pieri`). The
+  expansion is signed, but it works in the stable group with integer arithmetic and needs no
+  truncation rank. It agrees with `schubmult_classical_double` on all pairs in $W_3$. On random
+  pairs in $W_5$ and $W_6$ it was 8–155× faster from a cold cache; for example, a product with
+  2649 terms took 1.6 s instead of 241 s.
+  Type D uses the Billey–Haiman expansion $\mathfrak D_v=\sum c_{\lambda b}P_\lambda\mathfrak S_b(x)$
+  and applies $P_\lambda=2^{-\ell(\lambda)}Q_\lambda$ by the same Pfaffian. Its
+  $e_p(x_1,\dots,x_k)$ moves iterate the type D Chevalley formula. Its rows are truncated
+  columns: $Q_p\mathfrak D_w$ is the part of $(-1)^pe_p(x_1,\dots,x_m)\mathfrak D_w$ of rank at most
+  $m=\max(\operatorname{rank}w,1)+p$. `classical_elem_sym_pieri` now takes the type. Type D agrees
+  with `schubmult_classical_double` on all pairs in $W_{D_3}$. On random pairs in $W_{D_5}$ and
+  $W_{D_6}$ it was 5–121× faster from a cold cache; for example, a product with 1757 terms took
+  1.1 s instead of 132 s.
+
 ### Changed
 
 - **Dead-prefix pruning in the v-path search** (`kdown_perms`, Python and C++). The backward label

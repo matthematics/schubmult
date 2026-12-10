@@ -12,6 +12,7 @@ in various settings:
 - grothmult_q_double: Quantum double Grothendieck multiplication
 - grothmult_q: Quantum (single) Grothendieck multiplication
 - schubmult_classical_double: Type B/C/D (double) Schubert multiplication via Ikeda–Mihalcea–Naruse polynomials
+- schubmult_classical_py: Single type B/C/D Schubert multiplication from Pieri vehicles
 - schubmult_classical_q: Fixed-rank B/C/D quantum products via Sage-free Peterson localization
 - grothmult_classical: Type B/C/D K-theoretic (single and double Grothendieck) multiplication via Kirillov–Naruse polynomials
 
@@ -26,6 +27,9 @@ _exports = {
     "classical_mixed_expansion": ("classical_double", "classical_mixed_expansion"),
     "mixed_to_classical": ("classical_double", "mixed_to_classical"),
     "schubmult_classical_double": ("classical_double", "schubmult_classical_double"),
+    "classical_elem_sym_pieri": ("classical_single", "classical_elem_sym_pieri"),
+    "classical_theta_pieri": ("classical_single", "classical_theta_pieri"),
+    "schubmult_classical_py": ("classical_single", "schubmult_classical_py"),
     "schubmult_classical_q": ("quantum_classical", "schubmult_classical_q"),
     "quantum_classical_structure_constants": ("quantum_classical", "quantum_classical_structure_constants"),
     "stanley_q_expansion": ("classical_double", "stanley_q_expansion"),
@@ -106,8 +110,10 @@ def __dir__():
 
 
 __all__ = [
+    "classical_elem_sym_pieri",
     "classical_localization",
     "classical_mixed_expansion",
+    "classical_theta_pieri",
     "compute_positive_rep",
     "elem_sym_perms_groth",
     "epsilon_chain",
@@ -146,6 +152,7 @@ __all__ = [
     "quantum_elem_sym",
     "quantum_pieri_chains",
     "schubmult_classical_double",
+    "schubmult_classical_py",
     "schubmult_classical_q",
     "schubmult_double",
     "schubmult_py",

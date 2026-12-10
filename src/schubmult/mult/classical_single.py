@@ -1,0 +1,365 @@
+"""Single type B/C/D Schubert multiplication from Pieri vehicles.
+
+The mixed expansion ``C_v = sum_{lambda, b} c_{lambda b} Q_lambda S_b(x)`` of `classical_double` (``Q_lambda`` in
+the auxiliary alphabet, ``S_b`` the type A Schubert polynomial in the ring variables) gives
+
+    C_u C_v = sum_lambda Q_lambda * sum_b c_{lambda b} (C_u S_b(x)).
+
+``C_u S_b(x)`` is computed with the v-path recursion of `schubmult_py`, which writes ``S_b`` through the
+elementary symmetric polynomials ``e_p(x_1, ..., x_k)``, and ``Q_lambda`` is applied as the Pfaffian in the
+rows ``Q_p``. Both reduce to the vehicles ``theta^{(k)}_p = [t^p] Q(t) prod_{i <= k} (1 + x_i t)``, where
+``Q(t) = sum_p Q_p t^p``. With ``A_k(v) = {-v(i) : i > k}``, ``theta^{(k)}_p C_v`` is the sum of ``C_w`` over
+chains of Bruhat covers ``v = v_0 < v_1 < ... < v_p = w`` with incoming letters
+``b_j in A_k(v_j) - A_k(v_{j-1})`` and ``b_1 < ... < b_p``. ``Q_p = theta^{(0)}_p``, and ``Q(t) Q(-t) = 1`` gives
+``e_p(x_1, ..., x_k) = sum_j (-1)^j Q_j theta^{(k)}_{p-j}``.
+
+The decomposition is signed, so the products are not manifestly positive, but all arithmetic is integer
+Pieri arithmetic in the stable group: a cover changing ``A_k(v)`` moves no position past
+``max(rank(v), k) + 1``, so no truncation rank is needed. Type B uses ``B_w = 2^{-s(w)} C_w``.
+
+Type D expands ``D_v = sum c_{lambda b} P_lambda S_b(x)`` in Schur ``P``-functions and applies
+``P_lambda = 2^{-l(lambda)} Q_lambda`` by the same Pfaffian, dividing exactly. There is no incoming-letter rule
+in type D, so the vehicles come from the Chevalley formula over type D covers,
+
+    x_a D_w = sum_{w < w t_ij} ([a = i] - [a = j]) D_{w t_ij} - sum_{w < w r_ij} [a in {i, j}] D_{w r_ij},
+
+where ``t_ij`` exchanges the entries in positions ``i < j`` and ``r_ij`` replaces them by ``(-w(j), -w(i))``.
+A cover involving position ``a`` moves no position past ``max(rank(w), a) + 1``, and iterating gives
+``e_p(x_1, ..., x_k)``. The rows are truncated columns: ``Q_p D_w`` is the part of ``(-1)^p e_p(x_1, ..., x_m) D_w``
+of rank at most ``m = max(rank(w), 1) + p``. Indeed, the projection to ``D_m/B`` is a ring map sending
+``Q(t)`` to ``prod_{i <= m} (1 - x_i t)`` and ``D_y`` to zero exactly when ``rank(y) > m``, so the two sides
+agree in rank at most ``m``, and ``Q_p D_w`` has no terms of larger rank: they would occur in ``P_1^p D_w``,
+whose Chevalley moves are the signed exchanges ``r_ij``, and each of these raises the rank by at most one
+(two from the identity). Since ``W_{D_m}`` is a Bruhat order ideal, terms of larger rank are dropped at every
+step of the column.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from functools import cache
+
+from schubmult.combinatorics.permutation import Permutation, uncode
+from schubmult.combinatorics.signed_permutation import SignedPermutation
+
+from .classical_double import _check_type, _index, _single_mixed, _trim
+
+__all__ = ["classical_elem_sym_pieri", "classical_theta_pieri", "schubmult_classical_py"]
+
+_NO_LABEL = float("-inf")
+
+
+def _add(acc: dict, state: Mapping, c: int = 1) -> None:
+    for w, m in state.items():
+        acc[w] = acc.get(w, 0) + c * m
+
+
+def _nonzero(state: Mapping) -> dict:
+    return {w: c for w, c in state.items() if c}
+
+
+@cache
+def _length(w: tuple[int, ...]) -> int:
+    # Type B length: inversions plus the absolute values of the negative entries.
+    n = len(w)
+    total = 0
+    for i in range(n):
+        a = w[i]
+        if a < 0:
+            total -= a
+        for j in range(i + 1, n):
+            if a > w[j]:
+                total += 1
+    return total
+
+
+@cache
+def _suffix_covers(v: tuple[int, ...], k: int) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
+    # Pairs (w, A_k(w) - A_k(v)) over the Bruhat covers v < w that change A_k. v and w are trimmed.
+    n = max(len(v), k) + 1
+    v = v + tuple(range(len(v) + 1, n + 1))
+    target = _length(v) + 1
+    out = []
+    for i in range(n):
+        vi = v[i]
+        if i >= k:
+            w = (*v[:i], -vi, *v[i + 1 :])
+            if _length(w) == target:
+                out.append((_trim(w), (vi,)))
+        for j in range(i + 1, n):
+            if j < k:
+                continue
+            vj = v[j]
+            if i < k:
+                w = (*v[:i], vj, *v[i + 1 : j], vi, *v[j + 1 :])
+                if _length(w) == target:
+                    out.append((_trim(w), (-vi,)))
+            w = (*v[:i], -vj, *v[i + 1 : j], -vi, *v[j + 1 :])
+            if _length(w) == target:
+                out.append((_trim(w), (vi, vj) if i >= k else (vi,)))
+    return tuple(out)
+
+
+_chain_levels: dict[tuple[tuple[int, ...], int], list[dict]] = {}
+
+
+def _chains(v: tuple[int, ...], k: int, p: int) -> list[dict]:
+    # levels[d] = {(w, last letter): number of increasing incoming-letter chains of length d from v to w}
+    levels = _chain_levels.setdefault((v, k), [{(v, _NO_LABEL): 1}])
+    while len(levels) <= p and levels[-1]:
+        nxt: dict = {}
+        for (x, last), c in levels[-1].items():
+            for y, letters in _suffix_covers(x, k):
+                for b in letters:
+                    if b > last:
+                        nxt[(y, b)] = nxt.get((y, b), 0) + c
+        levels.append(nxt)
+    return levels
+
+
+@cache
+def _theta(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    levels = _chains(v, k, p)
+    out: dict = {}
+    if p < len(levels):
+        for (w, _), c in levels[p].items():
+            out[w] = out.get(w, 0) + c
+    return tuple(out.items())
+
+
+@cache
+def _elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    # e_p(x_1, ..., x_k) C_v = sum_j (-1)^j theta^{(k)}_{p-j} Q_j C_v
+    if p > k:
+        return ()
+    out: dict = {}
+    for j in range(p + 1):
+        sign = -1 if j % 2 else 1
+        for y, c in _theta(v, 0, j):
+            for w, m in _theta(y, k, p - j):
+                out[w] = out.get(w, 0) + sign * c * m
+    return tuple(_nonzero(out).items())
+
+
+@cache
+def _d_chevalley(v: tuple[int, ...], a: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    # x_{a+1} D_v from the type D covers v < v t_ij and v < v r_ij with a in {i, j}; v and the results are trimmed.
+    n = max(len(v), a + 1) + 1
+    v = v + tuple(range(len(v) + 1, n + 1))
+    out: dict = {}
+    for other in range(n):
+        if other == a:
+            continue
+        i, j = min(a, other), max(a, other)
+        p, q = v[i], v[j]
+        between = v[i + 1 : j]
+        if p < q and not any(p < c < q for c in between):
+            w = _trim((*v[:i], q, *between, p, *v[j + 1 :]))
+            out[w] = out.get(w, 0) + (1 if a == i else -1)
+        # (p, q) -> (-q, -p) is an ascent iff p + q > 0, and a cover iff no earlier entry has absolute value
+        # strictly between max(0, -min(p, q)) and max(p, q) and no entry in between lies strictly between -p and q.
+        if p + q > 0:
+            low, high = max(0, -p, -q), max(p, q)
+            if not any(-p < c < q for c in between) and not any(low < abs(c) < high for c in v[:i]):
+                w = _trim((*v[:i], -q, *between, -p, *v[j + 1 :]))
+                out[w] = out.get(w, 0) - 1
+    return tuple(out.items())
+
+
+@cache
+def _d_elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    # e_p(x_1, ..., x_k) D_v = e_p(x_1, ..., x_{k-1}) D_v + x_k e_{p-1}(x_1, ..., x_{k-1}) D_v
+    if p == 0:
+        return ((v, 1),)
+    if p > k:
+        return ()
+    out = dict(_d_elem(v, k - 1, p))
+    for y, c in _d_elem(v, k - 1, p - 1):
+        for w, m in _d_chevalley(y, k - 1):
+            out[w] = out.get(w, 0) + c * m
+    return tuple(_nonzero(out).items())
+
+
+@cache
+def _d_qrow(v: tuple[int, ...], p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    # Q_p D_v is (-1)^p e_p(x_1, ..., x_m) D_v restricted to rank at most m = max(rank(v), 1) + p. Since W_{D_m}
+    # is a Bruhat order ideal, larger ranks are dropped at every step; levels[d] = e_d(x_1, ..., x_a) D_v.
+    m = max(len(v), 1) + p
+    levels = [{v: 1}] + [{} for _ in range(p)]
+    for a in range(m):
+        for d in range(min(a + 1, p), max(0, p - m + a), -1):
+            level = levels[d]
+            for y, c in levels[d - 1].items():
+                for w, s in _d_chevalley(y, a):
+                    if len(w) <= m:
+                        level[w] = level.get(w, 0) + s * c
+            levels[d] = _nonzero(level)
+    sign = -1 if p % 2 else 1
+    return tuple((w, sign * c) for w, c in levels[p].items())
+
+
+def _row(state: Mapping, r: int, type_d: bool) -> dict:
+    if r == 0:
+        return dict(state)
+    out: dict = {}
+    for x, c in state.items():
+        for w, m in _d_qrow(x, r) if type_d else _theta(x, 0, r):
+            out[w] = out.get(w, 0) + c * m
+    return _nonzero(out)
+
+
+def _pair(state: Mapping, a: int, b: int, type_d: bool) -> dict:
+    # Q_{(a, b)} = Q_a Q_b + 2 sum_{i=1}^b (-1)^i Q_{a+i} Q_{b-i}
+    out = _row(_row(state, b, type_d), a, type_d)
+    for i in range(1, b + 1):
+        _add(out, _row(_row(state, b - i, type_d), a + i, type_d), -2 if i % 2 else 2)
+    return _nonzero(out)
+
+
+def _q_apply(state: Mapping, lam: tuple[int, ...], type_d: bool) -> dict:
+    # Q_lambda as the Pfaffian of the Q_{(lambda_i, lambda_j)}, expanded along the first row
+    if len(lam) % 2:
+        lam = (*lam, 0)
+    if not lam:
+        return dict(state)
+    if len(lam) == 2:
+        return _pair(state, *lam, type_d)
+    out: dict = {}
+    for j in range(1, len(lam)):
+        inner = _q_apply(state, lam[1:j] + lam[j + 1 :], type_d)
+        _add(out, _pair(inner, lam[0], lam[j], type_d), 1 if j % 2 else -1)
+    return _nonzero(out)
+
+
+def _divide(state: Mapping, e: int) -> dict:
+    out = {}
+    for w, c in state.items():
+        out[w], remainder = divmod(c, 1 << e)
+        if remainder:
+            raise ArithmeticError(f"coefficient {c} of {w} is not divisible by 2^{e}")
+    return out
+
+
+@cache
+def _vpath_data(b: Permutation):
+    from schubmult.utils.schub_lib import compute_vpathdicts
+
+    th = (~b).theta()
+    if len(th) == 0 or th[0] == 0:
+        return None
+    vmu = b * uncode(th)
+    while th[-1] == 0:
+        th.pop()
+    levels = tuple({vp: tuple((v2, vdiff, int(s)) for v2, vdiff, s in moves) for vp, moves in level.items()} for level in compute_vpathdicts(th, vmu))
+    return tuple(th), vmu, levels
+
+
+def _times_schubert(state: Mapping, b: Permutation, type_d: bool) -> dict:
+    # state * S_b(x) by the v-path recursion of schubmult_py with signed e_p(x_1, ..., x_k) moves
+    data = _vpath_data(b)
+    if data is None:
+        return dict(state)
+    th, vmu, levels = data
+    elem = _d_elem if type_d else _elem
+    start = Permutation([])
+    paths = {w: {start: c} for w, c in state.items()}
+    for k, level in zip(th, levels):
+        nxt: dict = {}
+        for up, by_vp in paths.items():
+            for vp, c in by_vp.items():
+                if not c:
+                    continue
+                for v2, vdiff, s in level[vp]:
+                    for up2, m in elem(up, k, k - vdiff):
+                        d = nxt.setdefault(up2, {})
+                        d[v2] = d.get(v2, 0) + s * c * m
+        paths = nxt
+    return _nonzero({w: by_vp.get(vmu, 0) for w, by_vp in paths.items()})
+
+
+@cache
+def _product(u: tuple[int, ...], v: SignedPermutation, type_d: bool) -> tuple[tuple[tuple[int, ...], int], ...]:
+    # C_u C_v = sum_lambda Q_lambda sum_b c_{lambda b} C_u S_b(x); in type D, P_lambda = 2^{-l(lambda)} Q_lambda.
+    by_lam: dict = {}
+    for (lam, b), c in _single_mixed(v, type_d).items():
+        by_lam.setdefault(lam, {})[b] = c
+    start = {u: 1}
+    times_b: dict = {}
+    total: dict = {}
+    for lam, coeffs in by_lam.items():
+        acc: dict = {}
+        for b, c in coeffs.items():
+            if b not in times_b:
+                times_b[b] = _times_schubert(start, b, type_d)
+            _add(acc, times_b[b], c)
+        term = _q_apply(_nonzero(acc), lam, type_d)
+        _add(total, _divide(term, len(lam)) if type_d else term)
+    return tuple(_nonzero(total).items())
+
+
+def _to_type_b(product: Mapping, input_signs: int) -> dict:
+    # Type C coefficients to type B ones, where C_w = 2^{s(w)} B_w and the inputs carry 2^{input_signs}.
+    result = {}
+    for w, c in product.items():
+        shift = w.sign_changes - input_signs
+        if shift >= 0:
+            result[w] = c << shift
+        else:
+            result[w], remainder = divmod(c, 1 << -shift)
+            if remainder:
+                raise ArithmeticError(f"nonintegral type B coefficient at {w}")
+    return result
+
+
+def _structure_constants(u: SignedPermutation, v: SignedPermutation, typ: str) -> dict[SignedPermutation, int]:
+    # Decompose the shorter factor into Pieri vehicles.
+    type_d = typ == "D"
+    if type_d:
+        if u.inv - u.sign_changes < v.inv - v.sign_changes:
+            u, v = v, u
+    elif u.inv < v.inv:
+        u, v = v, u
+    product = {SignedPermutation(w): c for w, c in _product(_trim(tuple(u)), v, type_d)}
+    if typ == "B":
+        return _to_type_b(product, u.sign_changes + v.sign_changes)
+    return product
+
+
+def classical_theta_pieri(v: SignedPermutation, k: int, p: int) -> dict[SignedPermutation, int]:
+    """``theta^{(k)}_p C_v`` in the single type C basis, ``theta^{(k)}_p = [t^p] Q(t) prod_{i <= k} (1 + x_i t)``.
+
+    The coefficient of ``C_w`` counts chains of Bruhat covers from ``v`` to ``w`` with strictly increasing
+    incoming letters in ``A_k = {-w(i) : i > k}``. ``k = 0`` gives ``Q_p C_v``.
+    """
+    v = _index(v, "C")
+    return {SignedPermutation(w): c for w, c in _theta(_trim(tuple(v)), k, p)}
+
+
+def classical_elem_sym_pieri(v: SignedPermutation, k: int, p: int, typ: str = "C") -> dict[SignedPermutation, int]:
+    """``e_p(x_1, ..., x_k) X_v`` in the single type ``typ`` basis.
+
+    In types B and C this is a signed sum of `classical_theta_pieri` moves; in type D it iterates the
+    Chevalley formula.
+    """
+    typ = _check_type(typ)
+    v = _index(v, typ)
+    oneline = _trim(tuple(v))
+    if typ == "D":
+        return {SignedPermutation(w): c for w, c in _d_elem(oneline, k, p)}
+    product = {SignedPermutation(w): c for w, c in _elem(oneline, k, p)}
+    return _to_type_b(product, v.sign_changes) if typ == "B" else product
+
+
+def schubmult_classical_py(perm_dict: Mapping, v: SignedPermutation, typ: str = "C") -> dict[SignedPermutation, object]:
+    """Multiply ``sum_u perm_dict[u] X_u`` by ``X_v`` for single (Billey–Haiman) ``X = B``, ``C`` or ``D``.
+
+    Agrees with ``schubmult_classical_double(perm_dict, v, None, typ)``, computed from Pieri vehicles
+    instead of the mixed basis; see the module docstring.
+    """
+    typ = _check_type(typ)
+    v = _index(v, typ)
+    out: dict[SignedPermutation, object] = {}
+    for u, cu in perm_dict.items():
+        for w, c in _structure_constants(_index(u, typ), v, typ).items():
+            out[w] = out.get(w, 0) + cu * c
+    return {w: c for w, c in out.items() if c != 0}

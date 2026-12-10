@@ -18,9 +18,10 @@ def main(argv=None):
     """Entry point for the ``schubmult_py`` console script.
 
     Parses permutations (or, for type A with ``--code``, Lehmer codes) from ``argv``.
-    The default type A path uses `schubmult.mult.single.schubmult_py`; types B/C/D use
-    the corresponding single classical Schubert ring. With ``--coprod``, computes a
-    type A coproduct instead (see `schub_coprod_py`). Returns the raw coefficient dict
+    Type A products use `schubmult.mult.single.schubmult_py`; types B/C/D use
+    `schubmult.mult.classical_single.schubmult_classical_py` for single
+    Billey–Haiman Schubert polynomials. With ``--coprod``, computes a type A
+    coproduct instead (see `schub_coprod_py`). Returns the raw coefficient dict
     when the caller passes a ``None`` formatter; otherwise prints and returns ``None``.
     """
     if argv is None:
@@ -79,14 +80,16 @@ def main(argv=None):
 
         else:
             from schubmult.combinatorics.signed_permutation import SignedPermutation
-            from schubmult.rings.schubert.classical_schubert_ring import SBx, SCx, SDx
+            # from schubmult.rings.schubert.classical_schubert_ring import SBx, SCx, SDx
+            from schubmult.mult.classical_single import schubmult_classical_py
 
-            ring = {"B": SBx, "C": SCx, "D": SDx}[schubert_type]
+            # ring = {"B": SBx, "C": SCx, "D": SDx}[schubert_type]
             signed_perms = [SignedPermutation(perm) for perm in perms]
             signed_perms.sort(reverse=True, key=lambda perm: perm.inv)
-            product = ring(signed_perms[0])
+            # product = ring(signed_perms[0])
+            product = {signed_perms[0]: 1}
             for perm in signed_perms[1:]:
-                product *= ring(perm)
+                product = schubmult_classical_py(product, perm, typ=schubert_type)
             coeff_dict = product
 
         if not coprod and (pr or formatter is None):
