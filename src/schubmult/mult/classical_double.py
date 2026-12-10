@@ -8,8 +8,8 @@ equivariant Schubert structure constants of the type C flag varieties ``Sp_{2n}/
 large enough), and ``B_w = 2^{-s(w)} C_w``, with ``s(w)`` the number of negative entries, does the same
 for type B (``SO_{2n+1}/B``).
 
-Products are computed in the *mixed basis* ``Q_lambda(x) S_b(z)`` (``b`` an ordinary permutation, ``S_b``
-the type A Schubert polynomial), where IMN give the explicit expansion (Cor. 8.10 and Lemma 8.11)
+In the *mixed basis* ``Q_lambda(x) S_b(z)`` (``b`` an ordinary permutation, ``S_b`` its type A
+Schubert polynomial), IMN give the explicit expansion (Cor. 8.10 and Lemma 8.11)
 
     C_w(z, t; x) = sum_{w = a v b} S_{a^{-1}}(-t) F_v(x) S_b(z),
 
@@ -19,8 +19,9 @@ a unitriangular change of basis to the single (Billey–Haiman) polynomials. Sin
 with integer arithmetic: the mixed expansions are multiplied with the shifted Littlewood–Richardson rule of
 `schur_q` and the type A kernel `schubmult_py`, and the result is converted back to the ``C_w`` basis by
 peeling leading terms: writing ``w = w_lambda b`` with ``w_lambda`` Grassmannian, ``Q_lambda S_b`` is the
-unique term of ``C_w`` maximizing ``(l(b), |lambda|)``, with coefficient ``1``. Double products expand both
-factors in the single basis, multiply there, and peel back to the double basis by length.
+unique term of ``C_w`` maximizing ``(l(b), |lambda|)``, with coefficient ``1``. For double and mixed-alphabet
+products, `_classical_double_pieri` splits just the right factor into type A double Schuberts and factorial
+Pieri rows and applies them directly to the left double basis.
 
 For type D (``SO_{2n}/B``) the same factorization uses even signed permutations, the type D
 Stanley function ``E_v`` and the Schur ``P_lambda`` basis. The fork generator exchanges the
@@ -303,6 +304,7 @@ def _single_product(u: SignedPermutation, v: SignedPermutation, typ: str) -> dic
 
 @cache
 def _classical_product(u: SignedPermutation, v: SignedPermutation, coeff_genset, coeff_genset2, typ: str) -> dict[SignedPermutation, object]:
+    """Mixed-basis reference, independent of the factorial Pieri operators."""
     if coeff_genset is None and coeff_genset2 is None:
         return _single_product(u, v, typ)
     if coeff_genset == coeff_genset2 and u.inv < v.inv:
@@ -327,18 +329,20 @@ def schubmult_classical_double(perm_dict: Mapping, v: SignedPermutation, coeff_g
     an explicitly single right factor. Coefficients remain unexpanded polynomials in both
     coefficient alphabets, or integers when both are single. Type B uses ``B_w = 2^{-s(w)} C_w``.
     """
+    from ._classical_double_pieri import pieri_product
+
     typ = _check_type(typ)
     if coeff_genset2 is None:
         coeff_genset2 = coeff_genset
-    if isinstance(coeff_genset, ZeroGeneratingSet):
-        coeff_genset = None
-    if isinstance(coeff_genset2, ZeroGeneratingSet):
-        coeff_genset2 = None
+    y = _ZERO if coeff_genset is None or isinstance(coeff_genset, ZeroGeneratingSet) else coeff_genset
+    z = _ZERO if coeff_genset2 is None or isinstance(coeff_genset2, ZeroGeneratingSet) else coeff_genset2
+    single = y is _ZERO and z is _ZERO
     v = _index(v, typ)
     out: dict[SignedPermutation, object] = {}
     for u, cu in perm_dict.items():
         u = _index(u, typ)
-        for w, c in _classical_product(u, v, coeff_genset, coeff_genset2, typ).items():
+        terms = _single_product(u, v, typ) if single else pieri_product(u, v, y, z, typ)
+        for w, c in terms.items():
             out[w] = out.get(w, S.Zero) + cu * c
     return {w: c for w, c in out.items() if c != S.Zero}
 
