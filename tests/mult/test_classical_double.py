@@ -4,6 +4,7 @@ import pytest
 
 from schubmult.combinatorics.signed_permutation import SignedPermutation as SP
 from schubmult.mult.classical_double import classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
+from schubmult.mult.classical_single import classical_elem_sym_pieri, classical_theta_pieri, schubmult_classical_py
 from schubmult.mult.schur_q import p_monomial_coefficient, q_product
 from schubmult.symbolic import S, expand
 from schubmult.symbolic.poly.variables import GeneratingSet
@@ -64,6 +65,30 @@ def test_localization_and_structure_constants_match_gkm(typ):
             lhs = loc3[v].get(u, S.Zero) * loc3[v].get(u2, S.Zero)
             rhs = sum((c * loc3[v].get(w, S.Zero) for w, c in prod.items()), S.Zero)
             assert expand(lhs - rhs) == 0, (u, u2, v)
+
+
+def test_pieri_vehicles():
+    assert classical_theta_pieri(SP.grassmannian((1,)), 0, 1) == {SP.grassmannian((2,)): 2}
+    # x_1 = C_{s_1} - C_{s_0} = B_{s_1} - 2 B_{s_0}, and x_1 = D_{s_1} - D_{s_1'} with s_1' the fork reflection
+    assert classical_elem_sym_pieri(SP([]), 1, 1) == {SP([2, 1]): 1, SP([-1]): -1}
+    assert classical_elem_sym_pieri(SP([]), 1, 1, "B") == {SP([2, 1]): 1, SP([-1]): -2}
+    assert classical_elem_sym_pieri(SP([]), 1, 1, "D") == {SP([2, 1]): 1, SP([-2, -1]): -1}
+    assert classical_elem_sym_pieri(SP([3, 1, 2]), 1, 2) == {}
+
+
+@pytest.mark.parametrize("typ", ["B", "C", "D"])
+def test_pieri_kernel_matches_mixed_basis_kernel(typ):
+    W3 = [w for w in SP.all_permutations(3) if typ != "D" or w.sign_changes % 2 == 0]
+    random.seed(1)
+    W4 = [w for w in SP.all_permutations(4) if typ != "D" or w.sign_changes % 2 == 0]
+    pairs = [(u, v) for u in W3 for v in W3] + [tuple(random.sample(W4, 2)) for _ in range(4)]
+    for u, v in pairs:
+        assert schubmult_classical_py({u: 1}, v, typ) == schubmult_classical_double({u: 1}, v, None, typ), (u, v)
+    if typ == "D":
+        perm_dict, v = {SP([-2, -1, 3]): 3, SP([1, -3, -2]): -2}, SP([-1, 3, -2])
+    else:
+        perm_dict, v = {SP([2, -1]): 3, SP([-1, 3, 2]): -2}, SP([1, -2])
+    assert schubmult_classical_py(perm_dict, v, typ) == schubmult_classical_double(perm_dict, v, None, typ)
 
 
 def test_single_constants_are_the_equivariant_ones_at_zero():
