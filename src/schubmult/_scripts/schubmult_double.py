@@ -153,13 +153,13 @@ def flip_symbol_signs(val):
 
 
 def _classical_product(args, var2, var3):
-    from schubmult.rings.schubert.classical_schubert_ring import DSBx, DSCx, DSDx
+    from schubmult.combinatorics.signed_permutation import SignedPermutation
+    from schubmult.mult.classical_double import schubmult_classical_double
 
-    basis = {"B": DSBx, "C": DSCx, "D": DSDx}[args.schubert_type]
-    product = basis(args.perms[0], var2)
+    product = {SignedPermutation(args.perms[0]): S.One}
     for perm in args.perms[1:]:
-        product *= basis(perm, var3)
-    return product.expand(deep=False) if args.expa else product
+        product = schubmult_classical_double(product, SignedPermutation(perm), var2, args.schubert_type, coeff_genset2=var3)
+    return {w: expand(c) for w, c in product.items()} if args.expa else product
 
 
 def _format_positive_terms(terms, formatter):
@@ -317,8 +317,8 @@ def _display_full(
 def main(argv=None):
     """Entry point for the ``schubmult_double`` console script.
 
-    Type A (default) accepts permutations or ``--code``; types B/C/D accept signed
-    permutations. All factors use coefficient variables ``y`` unless ``--mixed-var``
+    Type A (default) accepts permutations or ``--code``; types B/C/D use the
+    factorial Pieri kernel on signed permutations. All factors use ``y`` unless ``--mixed-var``
     selects ``z`` for every factor after the first. The output basis always uses ``y``.
     With ``--display-positive``, same-variable coefficients are written as polynomials in the
     negative simple roots ``r_i = y_{i+1} - y_i`` and, in types B/C/D, ``r_0 = y_1`` (B), ``2 y_1`` (C)

@@ -3,11 +3,11 @@ import random
 import pytest
 
 from schubmult.combinatorics.signed_permutation import SignedPermutation as SP
-from schubmult.mult.classical_double import classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
+from schubmult.mult.classical_double import _classical_product, classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
 from schubmult.mult.classical_single import classical_elem_sym_pieri, classical_theta_pieri, schubmult_classical_py
 from schubmult.mult.schur_q import p_monomial_coefficient, q_product
 from schubmult.symbolic import S, expand
-from schubmult.symbolic.poly.variables import GeneratingSet
+from schubmult.symbolic.poly.variables import GeneratingSet, ZeroGeneratingSet
 
 t = GeneratingSet("t")
 
@@ -105,6 +105,34 @@ def test_type_b_mixed_product_has_integral_coefficients_without_expanding():
     factor = (t[3] - z[3]) ** 2
     product = schubmult_classical_double({u: factor}, v, t, "B", coeff_genset2=z)
     assert product[w] == factor * (t[1] + t[2] - (z[1] + z[2]))
+
+
+@pytest.mark.parametrize("typ", ["B", "C", "D"])
+def test_factorial_pieri_matches_mixed_basis(typ):
+    # A two-part P/Q Pfaffian together with a nontrivial type A v-path.
+    u = SP([1, -3, -2])
+    v = SP([-3, -2, 4, 1]) if typ == "D" else SP([-2, -1, 4, 3])
+    z = GeneratingSet("z")
+    for left, right in ((t, z), (t, t), (None, z), (t, None)):
+        reference = _classical_product(u, v, left, right, typ)
+        expected = {w: e for w, c in reference.items() if (e := expand(c)) != 0}
+        # A caller's scalar can vanish at the support test point without being zero.
+        scalar = t[1] - 1
+        got = schubmult_classical_double({u: scalar}, v, left, typ, coeff_genset2=right if right is not None else ZeroGeneratingSet())
+        assert got.keys() == expected.keys()
+        assert all(expand(got[w] - scalar * c) == 0 for w, c in expected.items())
+
+
+def test_spinor_factorial_row():
+    z = GeneratingSet("z")
+    u, w, row = SP([-1, 2, -3, 4]), SP([-2, 1, -4, 3]), SP.type_d_grassmannian((3,))
+    # A double deletion with ordinary multiplicity two, one degree below the top.
+    got = schubmult_classical_double({u: 1}, row, t, "D", coeff_genset2=z)
+    assert expand(got[w] - 2 * (sum(t[1:5]) - sum(z[1:4]))) == 0
+    # This endpoint disappears when z=y although its deletion weights need not vanish separately.
+    u, w = SP([-1, -2]), SP([-3, -2, 1])
+    assert w in schubmult_classical_double({u: 1}, row, t, "D", coeff_genset2=z)
+    assert w not in schubmult_classical_double({u: 1}, row, t, "D")
 
 
 def test_type_d4_products_against_billey():

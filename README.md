@@ -127,16 +127,18 @@ DSCx([2, 1]).expand()              # (x_1-y_1)*HLQ[] + HLQ[1]   (requires SageMa
 ```
 
 The polynomials live in Z[y] ⊗ Γ ⊗ Z[x], where Γ is spanned by Schur Q-functions in an auxiliary
-alphabet (Schur P-functions in types B and D). Products are computed in a mixed Schur Q/P and
-type A Schubert basis from IMN's explicit formula, by combining shifted Littlewood--Richardson products, type A products, and
-triangularity. As in type A, products may include signed permutations outside W_n; drop these to
+alphabet (Schur P-functions in types B and D). Double products split the right IMN polynomial
+into type A double Schubert polynomials and factorial Q/P rows. The kernel applies the former
+using factorial elementary v-paths and the latter using triple Pieri in the output basis.
+As in type A, products may include signed permutations outside W_n; drop these to
 compute in Sp(2n)/B (type C), SO(2n+1)/B (type B), or SO(2n)/B (type D).
 
 Multiplication allows different `coeff_genset` alphabets (including single/double mixtures), with
 the result expressed in the left operand's basis. Both factors must have the same classical type and
-primary generating set; their auxiliary Schur Q/P variables are shared. Coefficients are not
-automatically expanded or tested for polynomial cancellation; use `.expand(deep=False)` to
-explicitly expand just the coefficients.
+primary generating set; their auxiliary Schur Q/P variables are shared. Coefficients remain
+factored where possible; use `.expand(deep=False)` to expand just the coefficients. The
+`schubmult_double --type B|C|D` CLI uses the same kernel; `--mixed-var` selects `z` for
+every factor after the first.
 
 `as_mixed()` gives the expansion as a dict and needs nothing beyond schubmult. `.expand()` needs
 SageMath and raises `ImportError` without it. It returns an element of Sage's Schur Q-functions

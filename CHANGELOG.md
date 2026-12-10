@@ -26,6 +26,10 @@
 
 ### Changed
 
+- `schubmult_classical_double` and the `schubmult_double` CLI now use factorial Pieri
+  multiplication for double and mixed-alphabet B/C/D products. The type A v-paths select
+  the right-hand shifts; factorial Q/P rows act directly on the left Schubert basis.
+
 - **Dead-prefix pruning in the v-path search** (`kdown_perms`, Python and C++). The backward label
   search behind `compute_vpathdicts` expanded every chain of Bruhat descents through the pivot.
   A swapped non-pivot position never moves again, and a recorded label $y$ satisfies

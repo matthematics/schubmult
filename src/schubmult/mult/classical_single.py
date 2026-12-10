@@ -36,26 +36,30 @@ step of the column.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from functools import cache
+from collections.abc import Callable, Mapping
+from functools import cache, partial
+from typing import TYPE_CHECKING
 
 from schubmult.combinatorics.permutation import Permutation, uncode
 from schubmult.combinatorics.signed_permutation import SignedPermutation
 
 from .classical_double import _check_type, _index, _single_mixed, _trim
 
+if TYPE_CHECKING:
+    from schubmult._typing import Coeff
+
 __all__ = ["classical_elem_sym_pieri", "classical_theta_pieri", "schubmult_classical_py"]
 
 _NO_LABEL = float("-inf")
 
 
-def _add(acc: dict, state: Mapping, c: int = 1) -> None:
+def _add(acc: dict, state: Mapping, c: Coeff = 1) -> None:
     for w, m in state.items():
         acc[w] = acc.get(w, 0) + c * m
 
 
 def _nonzero(state: Mapping) -> dict:
-    return {w: c for w, c in state.items() if c}
+    return {w: c for w, c in state.items() if c != 0}
 
 
 @cache
@@ -208,26 +212,28 @@ def _row(state: Mapping, r: int, type_d: bool) -> dict:
     return _nonzero(out)
 
 
-def _pair(state: Mapping, a: int, b: int, type_d: bool) -> dict:
+def _pair(state: Mapping, a: int, b: int, row: Callable[[Mapping, int], dict], p_basis: bool) -> dict:
     # Q_{(a, b)} = Q_a Q_b + 2 sum_{i=1}^b (-1)^i Q_{a+i} Q_{b-i}
-    out = _row(_row(state, b, type_d), a, type_d)
+    out = row(row(state, b), a)
     for i in range(1, b + 1):
-        _add(out, _row(_row(state, b - i, type_d), a + i, type_d), -2 if i % 2 else 2)
+        # With P rows the one-row term at i=b has multiplicity one.
+        m = 1 if p_basis and i == b else 2
+        _add(out, row(row(state, b - i), a + i), -m if i % 2 else m)
     return _nonzero(out)
 
 
-def _q_apply(state: Mapping, lam: tuple[int, ...], type_d: bool) -> dict:
-    # Q_lambda as the Pfaffian of the Q_{(lambda_i, lambda_j)}, expanded along the first row
+def _pfaffian_apply(state: Mapping, lam: tuple[int, ...], row: Callable[[Mapping, int], dict], p_basis: bool = False) -> dict:
+    """Apply a Schur Q (or P) Pfaffian using the supplied ordinary one-row action."""
     if len(lam) % 2:
         lam = (*lam, 0)
     if not lam:
         return dict(state)
     if len(lam) == 2:
-        return _pair(state, *lam, type_d)
+        return _pair(state, *lam, row, p_basis)
     out: dict = {}
     for j in range(1, len(lam)):
-        inner = _q_apply(state, lam[1:j] + lam[j + 1 :], type_d)
-        _add(out, _pair(inner, lam[0], lam[j], type_d), 1 if j % 2 else -1)
+        inner = _pfaffian_apply(state, lam[1:j] + lam[j + 1 :], row, p_basis)
+        _add(out, _pair(inner, lam[0], lam[j], row, p_basis), 1 if j % 2 else -1)
     return _nonzero(out)
 
 
@@ -292,7 +298,7 @@ def _product(u: tuple[int, ...], v: SignedPermutation, type_d: bool) -> tuple[tu
             if b not in times_b:
                 times_b[b] = _times_schubert(start, b, type_d)
             _add(acc, times_b[b], c)
-        term = _q_apply(_nonzero(acc), lam, type_d)
+        term = _pfaffian_apply(_nonzero(acc), lam, partial(_row, type_d=type_d))
         _add(total, _divide(term, len(lam)) if type_d else term)
     return tuple(_nonzero(total).items())
 
