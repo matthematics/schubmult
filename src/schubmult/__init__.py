@@ -185,6 +185,10 @@ if TYPE_CHECKING:
         SingleSchubertRing,
         Sx,
     )
+    from schubmult.rings.schur_q_functions import (
+        SchurQFunctionElement,
+        SchurQFunctionRing,
+    )
     from schubmult.rings.tensor_ring import (
         TensorRing,
     )
@@ -278,6 +282,8 @@ _lazy_exports = {
     "ClassicalGrothendieckElement": "schubmult.rings.schubert.classical_grothendieck_ring",
     "QSym": "schubmult.rings.quasisymmetric_functions",
     "QSymElement": "schubmult.rings.quasisymmetric_functions",
+    "SchurQFunctionRing": "schubmult.rings.schur_q_functions",
+    "SchurQFunctionElement": "schubmult.rings.schur_q_functions",
     "RCGraphRing": "schubmult.rings.combinatorial.rc_graph_ring",
     "GrassRCGraphRing": "schubmult.rings.combinatorial.rc_graph_ring",
     "GrassTensorAlgebra": "schubmult.rings.combinatorial.grass_tensor_algebra",

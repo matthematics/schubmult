@@ -12,7 +12,7 @@ Subpackages:
 
 Modules here: `base_ring` (the shared dict-based ring/element machinery), `tensor_ring`,
 `product_ring`, `direct_product_ring`, `printing` (display symbols), `nsym`,
-`quasisymmetric_functions`, `thompson_algebra`.
+`quasisymmetric_functions`, `schur_q_functions`, `thompson_algebra`.
 
 This ``__init__`` re-exports nothing (the commented-out block below is legacy);
 import from the subpackages directly.
