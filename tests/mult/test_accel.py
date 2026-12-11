@@ -64,11 +64,12 @@ def test_classical_pieri_actions_match_python_and_fall_back(monkeypatch):
         for a in range(2):
             cases.append(("chevalley_d", tuple(v), a, 0, _accel.classical_d_chevalley(tuple(v), a)))
 
-    state = {tuple(SP([2, -1])): 2, tuple(SP([-2, 1])): -1}
-    native_rows = {
-        typ: _accel.classical_row_pieri(state, 1, typ)
-        for typ in ("C", "D")
+    # Mixed signs and ranks, so merged chains cancel and type D rows split into several rank-m groups.
+    states = {
+        "C": {(2, -1): 2, (-2, 1): -1, (-1, 3, -2): 3, (1, -3, -2): -1, (-2, -1, 4, 3): 1},
+        "D": {(-2, -1): 2, (2, 1): -1, (-2, 1, -3): 3, (1, -3, -2): -1, (-1, -2, 4, 3): 1},
     }
+    native_rows = {(typ, p): _accel.classical_row_pieri(state, p, typ) for typ, state in states.items() for p in range(1, 4)}
     assert _accel.classical_theta_pieri((), _accel._cpp.MAXN, 1) is None
 
     monkeypatch.setattr(_accel, "available", False)
@@ -94,13 +95,15 @@ def test_classical_pieri_actions_match_python_and_fall_back(monkeypatch):
             python = classical_single._d_chevalley_python(v, k)
         assert dict(native) == dict(python), (kind, v, k, p)
 
-    for typ, native in native_rows.items():
+    for (typ, p), native in native_rows.items():
         python = {}
-        for v, c in state.items():
-            action = classical_single._d_qrow_python(v, 1) if typ == "D" else classical_single._theta_python(v, 0, 1)
+        for v, c in states[typ].items():
+            action = classical_single._d_qrow_python(v, p) if typ == "D" else classical_single._theta_python(v, 0, p)
             for w, m in action:
                 python[w] = python.get(w, 0) + c * m
-        assert dict(native) == python
+        python = {w: c for w, c in python.items() if c}
+        merged = classical_single._row(states[typ], p, typ == "D")
+        assert dict(native) == python == merged, (typ, p)
 
 
 def test_schubmult_double_direct_call():
