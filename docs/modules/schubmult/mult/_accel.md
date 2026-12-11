@@ -4,10 +4,19 @@
 
 C++ multiplication kernels (the ``schubmult_cpp`` extension, built from ``cpp/`` by setup.py).
 
-``schubmult_py``, ``schubmult_double``, ``schubmult_q_fast``, ``schubmult_q_double_fast`` and the
-``*_from_elems`` kernels dispatch here. The extension is a required part of the package; the
-pure-Python kernels remain only as the fallback for permutations beyond the compiled MAXN (the
-wrappers return ``None`` in that case). Set ``SCHUBMULT_NO_CPP=1`` to force the Python kernels.
+``schubmult_py``, the signed classical B/C/D Pieri actions, ``schubmult_double``,
+``schubmult_q_fast``, ``schubmult_q_double_fast`` and the ``*_from_elems`` kernels dispatch here.
+The extension is a required part of the package; the pure-Python kernels remain as the fallback
+when a signed action exceeds the compiled ``MAXN`` or its coefficient exceeds the native integer
+range (the wrappers return ``None`` in those cases). Set ``SCHUBMULT_NO_CPP=1`` to force the Python
+kernels.
+
+The classical actions use trimmed signed one-line permutations. ``classical_theta_pieri`` computes
+the type B/C increasing-label Bruhat-chain action; ``classical_elem_pieri`` computes the B/C
+elementary action or its type D Chevalley recursion; ``classical_d_qrow`` computes a type D row;
+and ``classical_row_pieri`` applies a row to an integer state in one native call. Results are
+returned as tuples of ``(permutation_tuple, integer_coefficient)`` pairs to avoid constructing
+Python permutation objects for intermediate states.
 
 <a id="schubmult.mult._accel.schubmult_py"></a>
 

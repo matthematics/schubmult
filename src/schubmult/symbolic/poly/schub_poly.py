@@ -9,7 +9,7 @@ symmetric polynomials along theta-code v-paths, with a pluggable ``elem_func``),
 `schubmult.rings` call these to expand basis elements.
 """
 
-from functools import cache, cached_property
+from functools import cache, cached_property, lru_cache
 
 import schubmult.combinatorics.permutation as pl
 import schubmult.utils.schub_lib as schub_lib
@@ -145,10 +145,8 @@ def elem_sym_poly_q(p, k, varl1, varl2, q_var=_vars.q_var):
     )
 
 
-def complete_sym_poly(p, k, vrs, vrs2):
-    """Factorial complete homogeneous symmetric polynomial ``h_p(vrs[0..k-1] | vrs2)``, computed by
-    splitting the variable set in half.
-    """
+@lru_cache(maxsize=32768)
+def _complete_sym_poly(p, k, vrs, vrs2):
     if p == 0 and k >= 0:
         return S.One
     if p != 0 and k == 0:
@@ -160,8 +158,17 @@ def complete_sym_poly(p, k, vrs, vrs2):
     sm = 0
     mid = k // 2
     for i in range(p + 1):
-        sm += complete_sym_poly(i, mid, vrs[:mid], vrs2[: mid + i - 1]) * complete_sym_poly(p - i, k - mid, vrs[mid:], vrs2[mid + i :])
+        sm += _complete_sym_poly(i, mid, vrs[:mid], vrs2[: mid + i - 1]) * _complete_sym_poly(
+            p - i, k - mid, vrs[mid:], vrs2[mid + i :],
+        )
     return sm
+
+
+def complete_sym_poly(p, k, vrs, vrs2):
+    """Factorial complete homogeneous symmetric polynomial ``h_p(vrs[0..k-1] | vrs2)``, computed by
+    splitting the variable set in half.
+    """
+    return _complete_sym_poly(p, k, tuple(vrs), tuple(vrs2))
 
 
 def elem_sym_poly(p, k, varl1, varl2, xstart=0, ystart=0):

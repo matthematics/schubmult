@@ -20,6 +20,11 @@ from schubmult.symbolic.poly.schub_poly import complete_sym_poly
 _FORK = SP([-2, -1])
 
 
+@lru_cache(maxsize=16384)
+def _signed_permutation(values: tuple[int, ...]) -> SP:
+    return SP(values)
+
+
 def _weight(k, nodes, shifts):
     return complete_sym_poly(k, len(nodes), nodes, shifts)
 
@@ -60,7 +65,7 @@ def _spinor_word(w):
     # w = g b with g increasing and b unsigned. Only g admits deletions.
     # At each step g = w (full suffix)^-1 already transports the root
     # support into output coordinates, independently of any deletions.
-    g = SP(sorted(w))
+    g = _signed_permutation(tuple(sorted(w)))
     binv = ~w * g
     steps = []
     while g.rank:
@@ -118,7 +123,7 @@ def factorial_row(u: SP, p: int, y, zs: tuple, typ: str) -> dict:
     for d in range(1, p + 1):
         support = _d_qrow(window, d) if typ == "D" else _theta(window, 0, d)
         for values, n in support:
-            w = SP(values)
+            w = _signed_permutation(values)
             if typ == "D":
                 n //= 2  # _d_qrow is the ordinary Q_d, not P_d.
             elif typ == "B":

@@ -55,6 +55,61 @@ Expr perm_out(const PyPerm& p) {
     return pyexpr_detail::checked(PyObject_CallFunctionObjArgs(permutation_class(), tup.get(), nullptr));
 }
 
+ClassicalPerm classical_perm_in(PyObject* obj) {
+    Expr seq = pyexpr_detail::checked(PySequence_Fast(obj, "signed permutation must be iterable"));
+    Py_ssize_t n = PySequence_Fast_GET_SIZE(seq.get());
+    if (n > MAXN) die("signed permutation longer than MAXN; rebuild with a larger -DMAXN");
+    ClassicalPerm out;
+    out.reserve((size_t)n);
+    std::vector<char> seen((size_t)n + 1, 0);
+    for (Py_ssize_t i = 0; i < n; ++i) {
+        long x = PyLong_AsLong(PySequence_Fast_GET_ITEM(seq.get(), i));
+        if (x == -1 && PyErr_Occurred()) throw PyErrorSet();
+        if (!x || x < -n || x > n || seen[(size_t)std::abs(x)]) die("input is not a signed permutation");
+        seen[(size_t)std::abs(x)] = 1;
+        out.push_back((int)x);
+    }
+    for (Py_ssize_t i = 1; i <= n; ++i)
+        if (!seen[(size_t)i]) die("input is not a signed permutation");
+    return classical_trim(std::move(out));
+}
+
+Expr classical_perm_tuple(const ClassicalPerm& p) {
+    Expr tuple = pyexpr_detail::checked(PyTuple_New((Py_ssize_t)p.size()));
+    for (size_t i = 0; i < p.size(); ++i)
+        PyTuple_SET_ITEM(tuple.get(), (Py_ssize_t)i, pyexpr_detail::checked(PyLong_FromLong(p[i])).release());
+    return tuple;
+}
+
+Expr classical_action_out(const ClassicalAction& action) {
+    Expr result = pyexpr_detail::checked(PyTuple_New((Py_ssize_t)action.size()));
+    Py_ssize_t i = 0;
+    for (const auto& term : action) {
+        Expr pair = pyexpr_detail::checked(PyTuple_New(2));
+        PyTuple_SET_ITEM(pair.get(), 0, classical_perm_tuple(term.first).release());
+        PyTuple_SET_ITEM(pair.get(), 1, pyexpr_detail::checked(PyLong_FromLongLong(term.second)).release());
+        PyTuple_SET_ITEM(result.get(), i++, pair.release());
+    }
+    return result;
+}
+
+ClassicalAction classical_action_in(PyObject* obj) {
+    if (!PyDict_Check(obj)) die("classical action input must be a dict");
+    ClassicalAction out;
+    PyObject *key, *value;
+    Py_ssize_t pos = 0;
+    while (PyDict_Next(obj, &pos, &key, &value)) {
+        Expr index = pyexpr_detail::checked(PyNumber_Index(value));
+        long long c = PyLong_AsLongLong(index.get());
+        if (c == -1 && PyErr_Occurred()) {
+            PyErr_Clear();
+            die("classical action coefficient exceeds the native integer range");
+        }
+        out.emplace(classical_perm_in(key), c);
+    }
+    return out;
+}
+
 PyIntDict int_dict_in(PyObject* d) {
     PyIntDict out;
     PyObject *k, *v;
@@ -144,6 +199,55 @@ PyObject* py_schubmult_py_hybrid(PyObject*, PyObject* args) {
     return guarded([&] { return int_dict_out(api_schubmult_py(int_dict_in(d), perm_in(v), 2)); });
 }
 
+PyObject* py_classical_theta_pieri(PyObject*, PyObject* args) {
+    PyObject* v;
+    int k, p;
+    if (!PyArg_ParseTuple(args, "Oii", &v, &k, &p)) return nullptr;
+    return guarded([&] { return classical_action_out(classical_theta(classical_perm_in(v), k, p)); });
+}
+
+PyObject* py_classical_elem_pieri(PyObject*, PyObject* args) {
+    PyObject* v;
+    int k, p;
+    const char* typ;
+    if (!PyArg_ParseTuple(args, "Oiis", &v, &k, &p, &typ)) return nullptr;
+    if (strcmp(typ, "B") && strcmp(typ, "C") && strcmp(typ, "D")) {
+        PyErr_SetString(PyExc_ValueError, "type must be B, C or D");
+        return nullptr;
+    }
+    return guarded([&] {
+        return classical_action_out(classical_elem_pieri(classical_perm_in(v), k, p, !strcmp(typ, "D")));
+    });
+}
+
+PyObject* py_classical_d_chevalley(PyObject*, PyObject* args) {
+    PyObject* v;
+    int a;
+    if (!PyArg_ParseTuple(args, "Oi", &v, &a)) return nullptr;
+    return guarded([&] { return classical_action_out(classical_d_chevalley(classical_perm_in(v), a)); });
+}
+
+PyObject* py_classical_d_qrow(PyObject*, PyObject* args) {
+    PyObject* v;
+    int p;
+    if (!PyArg_ParseTuple(args, "Oi", &v, &p)) return nullptr;
+    return guarded([&] { return classical_action_out(classical_d_qrow(classical_perm_in(v), p)); });
+}
+
+PyObject* py_classical_row_pieri(PyObject*, PyObject* args) {
+    PyObject* state;
+    int p;
+    const char* typ;
+    if (!PyArg_ParseTuple(args, "Ois", &state, &p, &typ)) return nullptr;
+    if (strcmp(typ, "C") && strcmp(typ, "D")) {
+        PyErr_SetString(PyExc_ValueError, "type must be C or D");
+        return nullptr;
+    }
+    return guarded([&] {
+        return classical_action_out(classical_row_pieri(classical_action_in(state), p, !strcmp(typ, "D")));
+    });
+}
+
 PyObject* py_pipe_dream_count(PyObject*, PyObject* args) {
     PyObject* v;
     if (!PyArg_ParseTuple(args, "O", &v)) return nullptr;
@@ -190,6 +294,11 @@ PyMethodDef methods[] = {
     {"schubmult_py", py_schubmult_py, METH_VARARGS, "Ordinary Schubert product: {Permutation: int} -> {Permutation: int}."},
     {"schubmult_py_transition", py_schubmult_py_transition, METH_VARARGS, "Ordinary Schubert product by transition expansion of S_v + Monk (lrcalc's algorithm)."},
     {"schubmult_py_hybrid", py_schubmult_py_hybrid, METH_VARARGS, "Ordinary Schubert product, choosing the v-path or transition kernel by a cost model."},
+    {"classical_theta_pieri", py_classical_theta_pieri, METH_VARARGS, "Type B/C increasing-label Bruhat-chain Pieri action."},
+    {"classical_elem_pieri", py_classical_elem_pieri, METH_VARARGS, "Classical B/C/D elementary Pieri action."},
+    {"classical_d_chevalley", py_classical_d_chevalley, METH_VARARGS, "Type D Chevalley action."},
+    {"classical_d_qrow", py_classical_d_qrow, METH_VARARGS, "Type D Schur Q row action."},
+    {"classical_row_pieri", py_classical_row_pieri, METH_VARARGS, "Apply a classical B/C/D Pieri row to an integer state."},
     {"pipe_dream_count", py_pipe_dream_count, METH_VARARGS, "S_w(1, ..., 1): the number of pipe dreams of w."},
     {"schubmult_double", py_schubmult_double, METH_VARARGS, "Double Schubert product; var2/var3 are generating sets, optional elem_func builds the elementary symmetric objects, optional evaluator enables probabilistic zero testing."},
     {"schubmult_double_alt_from_elems", py_schubmult_double_alt_from_elems, METH_VARARGS, "Pull-out-variable recursion with elem_func (positivity)."},

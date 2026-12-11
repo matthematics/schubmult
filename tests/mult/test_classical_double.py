@@ -3,10 +3,12 @@ import random
 import pytest
 
 from schubmult.combinatorics.signed_permutation import SignedPermutation as SP
+from schubmult.mult._classical_double_pieri import _evaluate_at_point, _nonzero_coefficients
 from schubmult.mult.classical_double import _classical_product, classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
 from schubmult.mult.classical_single import classical_elem_sym_pieri, classical_theta_pieri, schubmult_classical_py
 from schubmult.mult.schur_q import p_monomial_coefficient, q_product
-from schubmult.symbolic import S, expand
+from schubmult.symbolic import S, Symbol, expand
+from schubmult.symbolic.poly.schub_poly import complete_sym_poly
 from schubmult.symbolic.poly.variables import GeneratingSet, ZeroGeneratingSet
 
 t = GeneratingSet("t")
@@ -14,6 +16,32 @@ t = GeneratingSet("t")
 
 def _t(i):
     return t[i] if i > 0 else -t[-i]
+
+
+def test_complete_sym_poly_uses_bounded_memoized_recursion():
+    x = GeneratingSet("x")
+    expected = (x[1] - t[1]) * (x[1] - t[2])
+    assert complete_sym_poly(2, 1, [x[1]], [t[1], t[2]]) == expected
+    assert complete_sym_poly(2, 1, (x[1],), (t[1], t[2])) == expected
+
+
+def test_exact_support_evaluation_matches_symbolic_substitution():
+    z = GeneratingSet("z")
+    expr = (t[1] + z[1]) ** 2 + t[2] * z[1] / 2
+    point = {t[1]: 1, t[2]: 2, z[1]: -1}
+    memo = {}
+
+    assert _evaluate_at_point(expr, point, memo) == -1
+    assert expr.xreplace(point) == -1
+
+
+def test_exact_support_evaluation_keeps_unassigned_symbol_coefficients():
+    y = GeneratingSet("y")
+    z = GeneratingSet("z")
+    external = Symbol("external")
+    coefficient = external * (y[1] - 1)
+
+    assert _nonzero_coefficients({SP([-1]): coefficient}, y, z) == {SP([-1]): coefficient}
 
 
 def _billey_localizations(v, typ):
