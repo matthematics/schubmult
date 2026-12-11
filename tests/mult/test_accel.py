@@ -7,6 +7,8 @@ import sympy
 
 from schubmult import Permutation
 from schubmult.mult import _accel
+from schubmult.mult import classical_single
+from schubmult.combinatorics.signed_permutation import SignedPermutation as SP
 from schubmult.mult.double import schubmult_double, schubmult_double_alt_from_elems, schubmult_double_from_elems
 from schubmult.symbolic.common_polys import elem_sym_poly
 from schubmult.abc import y, z
@@ -42,6 +44,63 @@ def test_schubmult_py_non_int_coefficient_returns_none():
 def test_schubmult_py_int_coefficient_direct_call():
     u, v = Permutation([2, 1]), Permutation([2, 1])
     assert _accel.schubmult_py({u: 1}, v) == {Permutation([3, 1, 2]): 1}
+
+
+def test_classical_pieri_actions_match_python_and_fall_back(monkeypatch):
+    bcd = [SP([]), SP([-1]), SP([2, -1])]
+    d_type = [SP([]), SP([-2, -1]), SP([2, 1])]
+    cases = []
+    for v in bcd:
+        for k in range(3):
+            for p in range(min(k, 2) + 1):
+                cases.append(("theta", tuple(v), k, p, _accel.classical_theta_pieri(tuple(v), k, p)))
+                cases.append(("elem_c", tuple(v), k, p, _accel.classical_elem_pieri(tuple(v), k, p, "C")))
+    for v in d_type:
+        for k in range(3):
+            for p in range(min(k, 2) + 1):
+                cases.append(("elem_d", tuple(v), k, p, _accel.classical_elem_pieri(tuple(v), k, p, "D")))
+        for p in range(3):
+            cases.append(("qrow_d", tuple(v), 0, p, _accel.classical_d_qrow(tuple(v), p)))
+        for a in range(2):
+            cases.append(("chevalley_d", tuple(v), a, 0, _accel.classical_d_chevalley(tuple(v), a)))
+
+    state = {tuple(SP([2, -1])): 2, tuple(SP([-2, 1])): -1}
+    native_rows = {
+        typ: _accel.classical_row_pieri(state, 1, typ)
+        for typ in ("C", "D")
+    }
+    assert _accel.classical_theta_pieri((), _accel._cpp.MAXN, 1) is None
+
+    monkeypatch.setattr(_accel, "available", False)
+    for cached in (
+        classical_single._theta,
+        classical_single._elem,
+        classical_single._d_chevalley,
+        classical_single._d_elem,
+        classical_single._d_qrow,
+    ):
+        cached.cache_clear()
+
+    for kind, v, k, p, native in cases:
+        if kind == "theta":
+            python = classical_single._theta_python(v, k, p)
+        elif kind == "elem_c":
+            python = classical_single._elem_python(v, k, p)
+        elif kind == "elem_d":
+            python = classical_single._d_elem_python(v, k, p)
+        elif kind == "qrow_d":
+            python = classical_single._d_qrow_python(v, p)
+        else:
+            python = classical_single._d_chevalley_python(v, k)
+        assert dict(native) == dict(python), (kind, v, k, p)
+
+    for typ, native in native_rows.items():
+        python = {}
+        for v, c in state.items():
+            action = classical_single._d_qrow_python(v, 1) if typ == "D" else classical_single._theta_python(v, 0, 1)
+            for w, m in action:
+                python[w] = python.get(w, 0) + c * m
+        assert dict(native) == python
 
 
 def test_schubmult_double_direct_call():

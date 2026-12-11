@@ -1,9 +1,10 @@
 """C++ multiplication kernels (the ``schubmult_cpp`` extension, built from ``cpp/`` by setup.py).
 
-``schubmult_py``, ``schubmult_double``, ``schubmult_q_fast``, ``schubmult_q_double_fast`` and the
-``*_from_elems`` kernels dispatch here. The extension is a required part of the package; the
-pure-Python kernels remain only as the fallback for permutations beyond the compiled MAXN (the
-wrappers return ``None`` in that case). Set ``SCHUBMULT_NO_CPP=1`` to force the Python kernels.
+``schubmult_py``, the classical B/C/D Pieri actions, ``schubmult_double``, ``schubmult_q_fast``,
+``schubmult_q_double_fast`` and the ``*_from_elems`` kernels dispatch here. The extension is a
+required part of the package; the pure-Python kernels remain as the fallback when a classical
+signed action exceeds the compiled MAXN or native integer range (the wrappers return ``None``).
+Set ``SCHUBMULT_NO_CPP=1`` to force the Python kernels.
 """
 
 import os
@@ -12,7 +13,8 @@ import warnings
 if os.environ.get("SCHUBMULT_NO_CPP"):
     _cpp = None
     warnings.warn(
-        "schubmult: SCHUBMULT_NO_CPP is set; schubmult_py/schubmult_double/schubmult_q_fast/"
+        "schubmult: SCHUBMULT_NO_CPP is set; classical B/C/D Pieri, schubmult_py/"
+        "schubmult_double/schubmult_q_fast/"
         "schubmult_q_double_fast will use the (much slower) pure-Python kernels.",
         RuntimeWarning,
         stacklevel=2,
@@ -35,7 +37,7 @@ def _is_int(x):
 
 
 def _call(f, *args):
-    """Call the extension function ``f``; return ``None`` on its ``RuntimeError`` (exceeds ``MAXN``) signal."""
+    """Call an extension function; return ``None`` on its native-kernel fallback signal."""
     # RuntimeError is the extension's "exceeds MAXN" signal; let the caller fall back
     try:
         return f(*args)
@@ -62,6 +64,31 @@ def schubmult_py_hybrid(perm_dict, v):
     if not all(_is_int(c) for c in perm_dict.values()):
         return None
     return _call(_cpp.schubmult_py_hybrid, {k: int(c) for k, c in perm_dict.items()}, v)
+
+
+def classical_theta_pieri(v, k, p):
+    """C++ type B/C increasing-label Bruhat-chain action as ``((perm, coeff), ...)``."""
+    return _call(_cpp.classical_theta_pieri, v, k, p)
+
+
+def classical_elem_pieri(v, k, p, typ):
+    """C++ classical B/C/D elementary Pieri action as ``((perm, coeff), ...)``."""
+    return _call(_cpp.classical_elem_pieri, v, k, p, typ)
+
+
+def classical_d_chevalley(v, a):
+    """C++ type D Chevalley action; ``None`` outside the compiled rank."""
+    return _call(_cpp.classical_d_chevalley, v, a)
+
+
+def classical_d_qrow(v, p):
+    """C++ type D Schur Q row action as ``((perm, coeff), ...)``."""
+    return _call(_cpp.classical_d_qrow, v, p)
+
+
+def classical_row_pieri(state, p, typ):
+    """Apply a C/D row to an integer state, returning ``((perm, coeff), ...)``."""
+    return _call(_cpp.classical_row_pieri, state, p, typ)
 
 
 def pipe_dream_count(v):

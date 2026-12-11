@@ -42,6 +42,7 @@ from typing import TYPE_CHECKING
 
 from schubmult.combinatorics.permutation import Permutation, uncode
 from schubmult.combinatorics.signed_permutation import SignedPermutation
+from schubmult.mult import _accel
 
 from .classical_double import _check_type, _index, _single_mixed, _trim
 
@@ -122,7 +123,7 @@ def _chains(v: tuple[int, ...], k: int, p: int) -> list[dict]:
 
 
 @cache
-def _theta(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+def _theta_python(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
     levels = _chains(v, k, p)
     out: dict = {}
     if p < len(levels):
@@ -132,7 +133,16 @@ def _theta(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], i
 
 
 @cache
-def _elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+def _theta(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    if _accel.available:
+        result = _accel.classical_theta_pieri(v, k, p)
+        if result is not None:
+            return result
+    return _theta_python(v, k, p)
+
+
+@cache
+def _elem_python(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
     # e_p(x_1, ..., x_k) C_v = sum_j (-1)^j theta^{(k)}_{p-j} Q_j C_v
     if p > k:
         return ()
@@ -146,7 +156,16 @@ def _elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], in
 
 
 @cache
-def _d_chevalley(v: tuple[int, ...], a: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+def _elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    if _accel.available:
+        result = _accel.classical_elem_pieri(v, k, p, "C")
+        if result is not None:
+            return result
+    return _elem_python(v, k, p)
+
+
+@cache
+def _d_chevalley_python(v: tuple[int, ...], a: int) -> tuple[tuple[tuple[int, ...], int], ...]:
     # x_{a+1} D_v from the type D covers v < v t_ij and v < v r_ij with a in {i, j}; v and the results are trimmed.
     n = max(len(v), a + 1) + 1
     v = v + tuple(range(len(v) + 1, n + 1))
@@ -171,7 +190,16 @@ def _d_chevalley(v: tuple[int, ...], a: int) -> tuple[tuple[tuple[int, ...], int
 
 
 @cache
-def _d_elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+def _d_chevalley(v: tuple[int, ...], a: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    if _accel.available:
+        result = _accel.classical_d_chevalley(v, a)
+        if result is not None:
+            return result
+    return _d_chevalley_python(v, a)
+
+
+@cache
+def _d_elem_python(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
     # e_p(x_1, ..., x_k) D_v = e_p(x_1, ..., x_{k-1}) D_v + x_k e_{p-1}(x_1, ..., x_{k-1}) D_v
     if p == 0:
         return ((v, 1),)
@@ -185,7 +213,16 @@ def _d_elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], 
 
 
 @cache
-def _d_qrow(v: tuple[int, ...], p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+def _d_elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    if _accel.available:
+        result = _accel.classical_elem_pieri(v, k, p, "D")
+        if result is not None:
+            return result
+    return _d_elem_python(v, k, p)
+
+
+@cache
+def _d_qrow_python(v: tuple[int, ...], p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
     # Q_p D_v is (-1)^p e_p(x_1, ..., x_m) D_v restricted to rank at most m = max(rank(v), 1) + p. Since W_{D_m}
     # is a Bruhat order ideal, larger ranks are dropped at every step; levels[d] = e_d(x_1, ..., x_a) D_v.
     m = max(len(v), 1) + p
@@ -202,9 +239,22 @@ def _d_qrow(v: tuple[int, ...], p: int) -> tuple[tuple[tuple[int, ...], int], ..
     return tuple((w, sign * c) for w, c in levels[p].items())
 
 
+@cache
+def _d_qrow(v: tuple[int, ...], p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    if _accel.available:
+        result = _accel.classical_d_qrow(v, p)
+        if result is not None:
+            return result
+    return _d_qrow_python(v, p)
+
+
 def _row(state: Mapping, r: int, type_d: bool) -> dict:
     if r == 0:
         return dict(state)
+    if _accel.available:
+        result = _accel.classical_row_pieri(state, r, "D" if type_d else "C")
+        if result is not None:
+            return dict(result)
     out: dict = {}
     for x, c in state.items():
         for w, m in _d_qrow(x, r) if type_d else _theta(x, 0, r):

@@ -31,6 +31,7 @@ decomposition is signed.
 from __future__ import annotations
 
 from collections import defaultdict
+from fractions import Fraction
 from functools import lru_cache
 
 from schubmult.combinatorics.permutation import Permutation
@@ -150,6 +151,44 @@ def _row_degree(w, typ):
     return -w[0] - (typ == "D")
 
 
+class _UnsupportedPointEvaluation(Exception):
+    pass
+
+
+def _evaluate_at_point(expr, point, memo):
+    """Evaluate an integer/rational polynomial exactly, sharing work across expression trees."""
+    try:
+        return memo[expr]
+    except KeyError:
+        pass
+
+    if expr.is_Integer:
+        value = int(expr)
+    elif expr.is_Rational:
+        value = Fraction(int(expr.p), int(expr.q))
+    elif expr.is_Symbol:
+        try:
+            value = point[expr]
+        except KeyError:
+            raise _UnsupportedPointEvaluation(f"no value assigned to {expr}") from None
+    elif expr.is_Add:
+        value = sum((_evaluate_at_point(arg, point, memo) for arg in expr.args), 0)
+    elif expr.is_Mul:
+        value = 1
+        for arg in expr.args:
+            value *= _evaluate_at_point(arg, point, memo)
+    elif expr.is_Pow:
+        base, exponent = expr.args
+        if not exponent.is_Integer:
+            raise _UnsupportedPointEvaluation(f"nonintegral exponent in {expr}")
+        value = _evaluate_at_point(base, point, memo) ** int(exponent)
+    else:
+        raise _UnsupportedPointEvaluation(f"unsupported expression {expr}")
+
+    memo[expr] = value
+    return value
+
+
 @lru_cache(maxsize=256)
 def _transfer(v, y, z):
     """X_v(x;z) = sum_{v=a b} S_a(y;z) X_b(x;y), a unsigned."""
@@ -179,15 +218,34 @@ def _nonzero_coefficients(out, y, z):
     if not all(isinstance(a, GeneratingSet) or a is _ZERO for a in (y, z)):
         return out  # A user specialization need not be in the positive chamber.
     point = {}
+    memo = {}
     result = {}
     for w, c in out.items():
         c = sympify(c)
         if not c.is_Integer:
+            supported_symbols = True
             for s in c.free_symbols:
-                if s not in point:
-                    i = y.index(s)
-                    point[s] = i if i != -1 else -z.index(s)
-            if c.xreplace(point) == 0:
+                if s in point:
+                    continue
+                i = y.index(s)
+                if i != -1:
+                    point[s] = i
+                    continue
+                i = z.index(s)
+                if i != -1:
+                    point[s] = -i
+                    continue
+                supported_symbols = False
+                break
+            if not supported_symbols:
+                result[w] = c
+                continue
+            try:
+                is_zero = _evaluate_at_point(c, point, memo)
+            except (_UnsupportedPointEvaluation, ZeroDivisionError):
+                result[w] = c
+                continue
+            if is_zero == 0:
                 continue
         result[w] = c
     return result
