@@ -30,11 +30,22 @@ def _parent(ring, coeffs=()):
     parabolic = tuple(ring.index_comp) if isinstance(ring, ParabolicQuantumDoubleSchubertRing) else None
     quantum = parabolic is not None or isinstance(ring, QuantumDoubleSchubertRing)
     if letter is None:
+        extra_symbols = {
+            str(symbol)
+            for coeff in coeffs
+            for symbol in sympify(coeff).free_symbols
+            if not (groth and str(symbol) == BETA)
+            and not (quantum and _SCHUB_NAME.fullmatch(str(symbol)) and _SCHUB_NAME.fullmatch(str(symbol))[1] == "q")
+        }
+        R, named = polynomial_scalars(extra_symbols, shift=1)
         if groth:
-            return GrothendieckPolynomialRing(QQ)
-        if quantum:
-            return QuantumSchubertPolynomialRing(QQ, parabolic=parabolic)
-        return SchubertPolynomialRing(QQ)
+            parent = GrothendieckPolynomialRing(R)
+        elif quantum:
+            parent = QuantumSchubertPolynomialRing(R, parabolic=parabolic)
+        else:
+            return SchubertPolynomialRing(R)
+        parent._extra_sage_coeffs = {key: named[key] for key in extra_symbols}
+        return parent
 
     if groth and letter == "beta":
         raise ValueError("The Sage double Grothendieck parent reserves the beta alphabet")

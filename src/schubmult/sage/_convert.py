@@ -67,7 +67,7 @@ def sage_polynomial_to_symengine(p, gensets, named=None):
 
 
 def coefficient_from_sage(c, *, shift=0, aliases=None):
-    """Read an exact rational, polynomial or fraction over QQ/ZZ; only shift indexed names on request."""
+    """Read an exact polynomial or fraction over QQ/ZZ, including polynomial scalar extensions."""
     from sage.rings.fraction_field_element import FractionFieldElement
     from sage.rings.integer_ring import ZZ
     from sage.rings.polynomial.infinite_polynomial_element import InfinitePolynomial
@@ -76,7 +76,7 @@ def coefficient_from_sage(c, *, shift=0, aliases=None):
     from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
     from sage.rings.rational_field import QQ
 
-    from schubmult.symbolic import Symbol
+    from schubmult.symbolic import S, Symbol
 
     from .symengine_ring import SymEngineExpression
 
@@ -88,14 +88,25 @@ def coefficient_from_sage(c, *, shift=0, aliases=None):
         c = c.polynomial()
     if isinstance(c, Polynomial):
         c = PolynomialRing(c.base_ring(), 1, c.parent().variable_name())(c)
-    if isinstance(c, MPolynomial) and c.base_ring() in (QQ, ZZ):
+    if isinstance(c, MPolynomial):
         aliases = aliases or {}
-        named = {}
+        symbols = []
         for v in c.parent().variable_names():
             match = _SCHUB_NAME.fullmatch(v)
-            name = f"{match[1]}_{int(match[2]) + shift}" if shift and match else v
-            named[v] = Symbol(aliases.get(v, name))
-        return sage_polynomial_to_symengine(c, {}, named)
+            if v in aliases:
+                symbols.append(Symbol(aliases[v]))
+            elif match is not None:
+                symbols.append(Symbol(f"{match[1]}_{int(match[2]) + shift}"))
+            else:
+                symbols.append(Symbol(v))
+        result = S.Zero
+        for exponents, coeff in c.dict().items():
+            term = coefficient_from_sage(coeff, shift=shift, aliases=aliases)
+            for symbol, exponent in zip(symbols, exponents):
+                if exponent:
+                    term *= symbol**exponent
+            result += term
+        return result
     if c.parent() in (QQ, ZZ):
         return sage_coefficient_to_symengine(c)
     raise TypeError(f"Cannot read a coefficient over {c.parent()} as an exact rational or polynomial over QQ")

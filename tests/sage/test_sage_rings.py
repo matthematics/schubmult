@@ -145,6 +145,26 @@ def test_native_coefficients_and_parents():
         Sx.to_sage(QSx([2, 1]))
 
 
+def test_single_quantum_and_grothendieck_extra_coefficients():
+    from schubmult.abc import y
+
+    quantum = y[1] * (QSx([2, 1]) ** 2)
+    sage_quantum = quantum.to_sage()
+    quantum_parent = sage_quantum.parent()
+    quantum_scalars = quantum_parent.base_ring().base_ring()
+    assert "y_0" in quantum_scalars.variable_names()
+    assert sage_quantum == quantum_scalars.gen() * quantum_parent(QSx([2, 1]).to_sage() ** 2)
+    assert QSx.from_sage(sage_quantum).almosteq(quantum)
+
+    grothendieck = (y[1] + Gx.beta) * (Gx([2, 1]) ** 2)
+    sage_grothendieck = grothendieck.to_sage()
+    grothendieck_parent = sage_grothendieck.parent()
+    grothendieck_scalars = grothendieck_parent.base_ring().base_ring()
+    assert "y_0" in grothendieck_scalars.variable_names()
+    assert sage_grothendieck == (grothendieck_scalars.gen() + grothendieck_parent.beta()) * grothendieck_parent(Gx([2, 1]).to_sage() ** 2)
+    assert Gx.from_sage(sage_grothendieck).almosteq(grothendieck)
+
+
 def test_native_qsym_conversions():
     from schubmult.symbolic import Symbol
 
