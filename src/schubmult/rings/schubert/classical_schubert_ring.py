@@ -7,9 +7,9 @@ default, or zero for the single Billey–Haiman polynomials), and ``x`` is the a
 The structure constants are those of torus-equivariant cohomology of the corresponding complete flag
 varieties; see `schubmult.mult.classical_double` for the algorithm.
 
-The full polynomial API requires optional SageMath for ``expand()`` and arithmetic with its Schur
-Q/P output. SageMath is not required by schubmult in general; multiplication and ``as_mixed()``
-also work without it.
+``expand()`` is Sage-free: it returns an element of `schubmult.rings.schur_q_functions.SchurQFunctionRing`,
+whose Schur ``Q``/``P``-functions multiply correctly. ``to_sage()`` converts to Sage's symmetric functions
+when SageMath is installed.
 """
 
 import importlib.util
@@ -19,10 +19,12 @@ from schubmult.combinatorics.permutation import Permutation
 from schubmult.combinatorics.signed_permutation import SignedPermutation
 from schubmult.mult import classical_double as kernel
 from schubmult.symbolic import Add, Mul, Pow, S, sympify
+from schubmult.symbolic.poly.schub_poly import schubpoly
 from schubmult.symbolic.poly.variables import GeneratingSet, GeneratingSet_base, poly_genset
 
 from ..base_ring import BaseRing, BaseRingElement
 from ..printing import ClassicalSchubPoly
+from ..schur_q_functions import schur_q_function_ring
 from .base_schubert_ring import BaseSchubertElement, BaseSchubertRing
 
 __all__ = ["ClassicalSchubertElement", "ClassicalSchubertRing", "DSBx", "DSCx", "DSDx", "SBx", "SCx", "SDx"]
@@ -40,20 +42,23 @@ class ClassicalSchubertElement(BaseSchubertElement):
         return self.ring.localize(self, v)
 
     def as_polynomial(self):
-        """The explicit polynomial, as an element of Sage's Schur ``Q``-functions (type C) or ``P``-functions
-        (types B/D), i.e. the Hall--Littlewood ``Q``/``P`` basis at ``t = -1``, with coefficients in
-        ``QQ[genset, coefficient alphabets]``. Requires SageMath, which multiplies the ``Q_lambda`` correctly
-        (``Q_1^2 = 2 Q_2``); without it `as_mixed` gives the same data as a dict.
+        """``sum_lambda c_lambda F_lambda`` in the ring of Schur ``Q``-functions (type C) or ``P``-functions
+        (types B/D), with unexpanded coefficients ``c_lambda`` in ``genset`` and the coefficient alphabets.
+        The ``F_lambda`` multiply as symmetric functions (``Q_1^2 = 2 Q_2``); no SageMath is needed.
         """
-        return self.ring.to_sage(self)
+        return self.ring.as_polynomial(self)
 
     def expand(self, deep=True, *args, **kwargs):  # noqa: ARG002
-        """With ``deep=True`` (default) the explicit polynomial `as_polynomial` (requires SageMath); with
-        ``deep=False`` only expand each coefficient, keeping the Schubert basis.
+        """With ``deep=True`` (default) `as_polynomial` with expanded coefficients; with ``deep=False``
+        only expand each coefficient, keeping the Schubert basis.
         """
         if not deep:
             return super().expand(False, **kwargs)
-        return self.as_polynomial()
+        return self.as_polynomial().expand(**kwargs)
+
+    def to_sage(self):
+        """`as_polynomial` in Sage's symmetric functions (requires SageMath)."""
+        return self.ring.to_sage(self)
 
 
 class ClassicalSchubertRing(BaseSchubertRing):
@@ -185,22 +190,36 @@ class ClassicalSchubertRing(BaseSchubertRing):
         v = kernel._index(v, self.typ)
         return Add(*[c * kernel.classical_localization(w, v, self.coeff_genset, self.typ) for w, c in elem.items()])
 
+    @property
+    def schur_ring(self):
+        """The `SchurQFunctionRing` of `as_polynomial`: ``Q``-functions in type C, ``P``-functions in types B/D."""
+        return schur_q_function_ring("Q" if self.typ == "C" else "P")
+
+    @cache
+    def _type_a_schubpoly(self, b):
+        return schubpoly(b, self.genset, poly_genset(0))
+
+    def as_polynomial(self, elem):
+        """``elem`` in `schur_ring`, with unexpanded polynomial coefficients (see `as_mixed`)."""
+        terms = {}
+        for (lam, b), f in self.as_mixed(elem).items():
+            terms.setdefault(lam, []).append(f * self._type_a_schubpoly(b))
+        return self.schur_ring.from_dict({lam: Add(*parts) for lam, parts in terms.items()})
+
     def to_sage(self, elem):
-        """``elem`` as an element of Sage's Schur ``Q``-/``P``-functions over ``QQ[genset, coefficient alphabets]``
-        (see `ClassicalSchubertElement.as_polynomial`). Raises ``ImportError`` without SageMath.
+        """``elem`` as an element of Sage's Schur ``Q``-/``P``-functions over ``QQ[genset, coefficient alphabets]``,
+        i.e. the Hall--Littlewood ``Q``/``P`` basis at ``t = -1``. Raises ``ImportError`` without SageMath.
         """
         if importlib.util.find_spec("sage") is None:
-            raise ImportError(
-                "expanding type B/C/D Schubert polynomials needs SageMath; as_mixed() gives the expansion as a dict without it",
-            )
+            raise ImportError("converting to Sage's symmetric functions needs SageMath; expand() does not")
         from schubmult.sage._classical import classical_to_sage
 
         return classical_to_sage(elem)
 
     @cache
     def cached_schubpoly(self, k):
-        """``X_k`` expanded as an element of Sage's Schur ``Q``-/``P``-functions (requires SageMath)."""
-        return self.to_sage(self.from_dict({k: S.One}))
+        """``X_k`` expanded in `schur_ring`."""
+        return self.as_polynomial(self.from_dict({k: S.One})).expand()
 
 
 SCx = ClassicalSchubertRing(GeneratingSet("x"), None, "C")

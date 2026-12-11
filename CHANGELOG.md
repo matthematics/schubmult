@@ -26,6 +26,15 @@
 
 ### Changed
 
+- **Type B/C/D expansion no longer needs SageMath.** `ClassicalSchubertElement.expand()` returns
+  an element of the new `SchurQFunctionRing`: Schur $Q$-functions in type C and $P$-functions in
+  types B/D, with expanded polynomial coefficients. Its products use the shifted
+  Littlewood–Richardson coefficients `q_product`/`p_product`, so expansion is multiplicative.
+  `SchurQFunctionElement.specialize(values)` evaluates the $Q$/$P$ functions at finitely many
+  values. The previous Sage output is available from the new `.to_sage()` method when SageMath is
+  installed. `q_product` and `p_product` match Sage's Hall–Littlewood $t=-1$ products whenever
+  $|\lambda|+|\mu|\le 8$.
+
 - `schubmult_classical_double` and the `schubmult_double` CLI now use factorial Pieri
   multiplication for double and mixed-alphabet B/C/D products. The type A v-paths select
   the right-hand shifts; factorial Q/P rows act directly on the left Schubert basis.

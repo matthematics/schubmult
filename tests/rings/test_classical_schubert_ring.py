@@ -3,7 +3,7 @@ import sys
 import pytest
 
 from schubmult import ClassicalSchubertRing, DSBx, DSCx, DSDx, SBx, SCx, SDx, SignedPermutation
-from schubmult.symbolic import expand
+from schubmult.symbolic import Symbol, expand
 from schubmult.symbolic.poly.variables import GeneratingSet
 
 x = GeneratingSet("x")
@@ -66,10 +66,34 @@ def test_mixed_expansion_round_trip():
     assert R(x[1]).as_mixed() == {((), (2, 1)): 1}
 
 
-def test_expand_without_sage_points_to_as_mixed(monkeypatch):
+def test_expand_without_sage(monkeypatch):
     monkeypatch.setitem(sys.modules, "sage", None)
-    with pytest.raises(ImportError, match="as_mixed"):
-        SCx([-1]).expand()
+    Q, P = DSCx([]).ring.schur_ring, SBx([]).ring.schur_ring
+    assert Q[1] ** 2 == 2 * Q[2]
+    assert P[1] ** 2 == P[2]
+    assert DSCx([2, 1]).expand() == Q[1] + (x[1] - y[1]) * Q.one
+    assert DSBx([-2, 1]).expand() == P[2] - y[1] * P[1]
+    assert str(SBx([-1]).expand()) == "P[1]"
+    a, b = Symbol("a"), Symbol("b")
+    assert expand(Q[1].specialize([a, b]) - 2 * (a + b)) == 0
+    with pytest.raises(ImportError, match="expand"):
+        SCx([-1]).to_sage()
+    with pytest.raises(ValueError, match="strict partition"):
+        Q[1, 1]
+    with pytest.raises(ValueError, match="Addition"):
+        Q[1] + P[1]
+
+
+@pytest.mark.parametrize(
+    "left,right",
+    [(SCx([-1, -3, 4, 2]), SCx([-1, -3, 4, 2])), (SBx([2, -3, 1]), DSBx([-2, 1], z)), (DSCx([2, -3, 1]), DSCx([-2, 1])), (DSDx([-3, -1, 2]), DSDx([2, -3, -1], z))],
+)
+def test_expand_is_multiplicative(left, right, monkeypatch):
+    monkeypatch.setitem(sys.modules, "sage", None)
+    product = (left * right).expand()
+    assert product == (left.expand() * right.expand()).expand()
+    values = [Symbol("a"), Symbol("b"), Symbol("c")]
+    assert expand(product.specialize(values) - left.expand().specialize(values) * right.expand().specialize(values)) == 0
 
 
 def test_printing():
@@ -86,8 +110,7 @@ def test_type_d_fork_products_without_sage(monkeypatch):
     assert fork**2 == DSDx([-3, -1, 2]) + (y[1] + y[2]) * fork
     assert fork * DSDx([2, 1], z) == DSDx([-1, -2]) + (y[1] - z[1]) * fork
     assert SDx.one * DSDx([2, 1]) == SDx([2, 1]) - y[1] * SDx.one
-    with pytest.raises(ImportError, match="as_mixed"):
-        fork.expand()
+    assert fork.expand() == fork.ring.schur_ring[1]
     for i in (1, 2, 3):
         elem = fork * x[i]
         v = SignedPermutation([-4, 3, 2, -1])

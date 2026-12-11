@@ -1,22 +1,17 @@
-"""Type B/C/D double Schubert polynomials expanded in Sage's ring of Schur ``Q``-/``P``-functions.
+"""Type B/C/D double Schubert polynomials converted to Sage's ring of Schur ``Q``-/``P``-functions.
 
-``ClassicalSchubertElement.expand()`` lands here. An element is ``sum f(t) F_lambda(x) S_b(z)`` (see
-``ClassicalSchubertRing.as_mixed``), with ``F = Q`` in type C and ``F = P`` in types B/D. The ``F_lambda`` are not
-algebraically independent (``Q_1^2 = 2 Q_2``), so they cannot be polynomial variables. The expansion lands in
-Sage's symmetric functions, which multiply them correctly: the Hall--Littlewood ``Q`` (type C) or ``P`` (types B/D)
-basis at ``t = -1``, whose elements indexed by strict partitions are the Schur ``Q``-/``P``-functions, with
-coefficients in an ``InfinitePolynomialRing`` over ``QQ`` containing the ring's alphabets and any additional
-coefficient alphabets from mixed products. Unlike the rest of ``schubmult.sage``, variables keep schubmult's
-1-based indices: ``x_1`` stays ``x_1``.
+``ClassicalSchubertElement.to_sage()`` lands here. It converts the Sage-free expansion
+``ClassicalSchubertRing.as_polynomial``, ``sum c_lambda F_lambda`` with ``F = Q`` in type C and ``F = P`` in
+types B/D, to the Hall--Littlewood ``Q`` (type C) or ``P`` (types B/D) basis at ``t = -1``. Its elements indexed
+by strict partitions are the Schur ``Q``-/``P``-functions. Coefficients lie in an ``InfinitePolynomialRing`` over
+``QQ`` containing the ring's alphabets and any additional coefficient alphabets from mixed products. Unlike the
+rest of ``schubmult.sage``, variables keep schubmult's 1-based indices: ``x_1`` stays ``x_1``.
 """
 
 from fractions import Fraction
 from functools import cache
 
 from sage.all import QQ, InfinitePolynomialRing, Partition, SymmetricFunctions
-
-from schubmult.symbolic.poly.schub_poly import schubpoly
-from schubmult.symbolic.poly.variables import poly_genset
 
 from ._convert import _SCHUB_NAME, symengine_to_sage
 
@@ -31,9 +26,10 @@ def gamma_parent(letters, typ):
 def classical_to_sage(elem):
     """The `ClassicalSchubertElement` ``elem`` as an element of `gamma_parent`."""
     ring = elem.ring
+    expansion = ring.as_polynomial(elem)
     letters = (ring.genset.label,) if ring.genset.label is not None else ()
     extra_letters = {ring.coeff_genset.label} if ring.coeff_genset.label is not None else set()
-    for coeff in elem.values():
+    for coeff in expansion.values():
         for symbol in coeff.free_symbols:
             match = _SCHUB_NAME.match(str(symbol))
             if match is None:
@@ -53,8 +49,4 @@ def classical_to_sage(elem):
     def scalar(n):
         return R(QQ((n.numerator, n.denominator))) if isinstance(n, Fraction) else R(n)
 
-    coeffs = {}
-    for (lam, b), f in ring.as_mixed(elem).items():
-        term = symengine_to_sage(f, variable, scalar) * symengine_to_sage(schubpoly(b, ring.genset, poly_genset(0)), variable, scalar)
-        coeffs[lam] = coeffs.get(lam, R.zero()) + term
-    return F.sum_of_terms(((Partition(list(lam)), c) for lam, c in coeffs.items()), distinct=True)
+    return F.sum_of_terms(((Partition(list(lam)), symengine_to_sage(c, variable, scalar)) for lam, c in expansion.items()), distinct=True)

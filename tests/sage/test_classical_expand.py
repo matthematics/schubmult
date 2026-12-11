@@ -1,48 +1,63 @@
-"""``ClassicalSchubertElement.expand()``: type B/C/D Schubert polynomials in Sage's Schur Q-/P-functions."""
+"""``ClassicalSchubertElement.to_sage()``: type B/C/D Schubert polynomials in Sage's Schur Q-/P-functions."""
 
 import pytest
 
 pytest.importorskip("sage.all")
 
+from sage.all import Partition  # noqa: E402
+
 from schubmult import ClassicalSchubertRing, DSBx, DSCx, DSDx, SBx, SCx, SDx  # noqa: E402
+from schubmult.mult.schur_q import p_product, q_product, strict_partitions  # noqa: E402
+from schubmult.sage._classical import gamma_parent  # noqa: E402
+
+
+@pytest.mark.parametrize("typ,product", [("C", q_product), ("B", p_product)])
+def test_sage_free_gamma_products_match_sage(typ, product):
+    F = gamma_parent(("x",), typ)
+    for size in range(7):
+        for n in range(size + 1):
+            for lam in strict_partitions(n):
+                for mu in strict_partitions(size - n):
+                    expected = F[Partition(list(lam))] * F[Partition(list(mu))]
+                    assert expected == F.sum_of_terms(((Partition(list(nu)), c) for nu, c in product(lam, mu).items()), distinct=True)
 
 
 def test_low_degree_expansions():
-    Q = DSCx([2, 1]).expand().parent()
+    Q = DSCx([2, 1]).to_sage().parent()
     x, y = Q.base_ring().gens()
-    assert DSCx([2, 1]).expand() == Q[1] + (x[1] - y[1]) * Q[[]]
-    P = DSBx([-2, 1]).expand().parent()
-    assert DSBx([-2, 1]).expand() == P[2] - y[1] * P[1]
-    assert str(SBx([-1]).expand()) == "HLP[1]"
+    assert DSCx([2, 1]).to_sage() == Q[1] + (x[1] - y[1]) * Q[[]]
+    P = DSBx([-2, 1]).to_sage().parent()
+    assert DSBx([-2, 1]).to_sage() == P[2] - y[1] * P[1]
+    assert str(SBx([-1]).to_sage()) == "HLP[1]"
 
 
 @pytest.mark.parametrize("X", [SCx, SBx, SDx])
-def test_expand_is_multiplicative(X):
+def test_to_sage_is_multiplicative(X):
     a = X([-1, -3, 4, 2])
-    assert (a**2).expand() == a.expand() ** 2
+    assert (a**2).to_sage() == a.to_sage() ** 2
 
 
 @pytest.mark.parametrize("X", [DSCx, DSBx])
-def test_double_expand_is_multiplicative(X):
+def test_double_to_sage_is_multiplicative(X):
     u, v = X([2, -3, 1]), X([-2, 1])
-    assert (u * v).expand() == u.expand() * v.expand()
+    assert (u * v).to_sage() == u.to_sage() * v.to_sage()
 
 
 @pytest.mark.parametrize("typ", ["B", "C"])
 @pytest.mark.parametrize("left,right", [("y", "z"), (None, "z"), ("y", None)])
-def test_mixed_coefficients_expand(typ, left, right):
+def test_mixed_coefficients_to_sage(typ, left, right):
     R, T = ClassicalSchubertRing("x", left, typ), ClassicalSchubertRing("x", right, typ)
     a, b = R([-2, 1]), T([2, -3, 1])
-    result = (a * b).expand()
+    result = (a * b).to_sage()
     F = result.parent()
-    assert result == F(a.expand()) * F(b.expand())
-    assert F((b * a).expand()) == result
+    assert result == F(a.to_sage()) * F(b.to_sage())
+    assert F((b * a).to_sage()) == result
 
 
 def test_type_d_mixed_polynomials_in_sage():
     a, b = DSDx([-3, -1, 2]), DSDx([2, -3, -1], "z")
-    product = (a * b).expand()
+    product = (a * b).to_sage()
     P = product.parent()
-    assert P(DSDx([-2, -1]).expand()) == P[1]
-    assert product == P(a.expand()) * P(b.expand())
-    assert (b * a).expand() == product
+    assert P(DSDx([-2, -1]).to_sage()) == P[1]
+    assert product == P(a.to_sage()) * P(b.to_sage())
+    assert (b * a).to_sage() == product

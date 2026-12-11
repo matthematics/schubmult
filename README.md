@@ -96,10 +96,8 @@ non-equivariant, classical (`q = 0`), and cohomological (`beta = 0`) specializat
 
 ### Types B, C and D
 
-**Optional SageMath support:** the full type B/C/D Schubert and double Schubert polynomial API
-currently requires SageMath for `.expand()` and arithmetic with the resulting Schur P/Q-functions.
-SageMath is **not a general dependency of schubmult**; those operations are available only in an
-environment with SageMath installed. The multiplication kernel and `as_mixed()` remain Sage-free.
+Products, expansion, localization and mixed-basis conversion are all Sage-free. With SageMath
+installed, `.to_sage()` also converts expansions to Sage's symmetric functions.
 
 `DSBx`, `DSCx` and `DSDx` are the type B, C and D double Schubert polynomials of Ikeda--Mihalcea--Naruse
 ([arXiv:0810.1348](https://arxiv.org/abs/0810.1348)). Their non-equivariant (Billey--Haiman)
@@ -123,7 +121,8 @@ DSDx([-2, -1]).localize([-2, -1])  # y_1 + y_2
 DSCx([2, -1]) * x[1]               # multiply by the z-variables x_i
 DSCx([-2, 1]).as_mixed()            # {((2,), ()): 1, ((1,), ()): -y_1}, i.e. Q_2(x) - y_1 Q_1(x)
 DSCx([-2, 1]).localize([-2, -1])   # 2*y_2*y_1 + 2*y_2**2, restriction to a torus-fixed point
-DSCx([2, 1]).expand()              # (x_1-y_1)*HLQ[] + HLQ[1]   (requires SageMath)
+DSCx([2, 1]).expand()              # x_1 - y_1 + Q[1]
+(SCx([-1]) ** 2).expand()          # 2*Q[2], i.e. Q[1]**2
 ```
 
 The polynomials live in Z[y] ⊗ Γ ⊗ Z[x], where Γ is spanned by Schur Q-functions in an auxiliary
@@ -140,15 +139,21 @@ factored where possible; use `.expand(deep=False)` to expand just the coefficien
 `schubmult_double --type B|C|D` CLI uses the same kernel; `--mixed-var` selects `z` for
 every factor after the first.
 
-`as_mixed()` gives the expansion as a dict and needs nothing beyond schubmult. `.expand()` needs
-SageMath and raises `ImportError` without it. It returns an element of Sage's Schur Q-functions
-(type C) or P-functions (types B/D), i.e. the Hall--Littlewood Q/P basis at t = -1 (printed `HLQ`/`HLP`),
-with coefficients in QQ[x, y] (and any additional coefficient alphabets in mixed products).
-Indices are not shifted: schubmult's x_1 is Sage's x_1. Because Sage
-multiplies the Q_λ, `.expand()` respects products: `(SCx(w)**2).expand() == SCx(w).expand()**2`.
-Mixed products include the extra coefficient alphabets in the Sage parent. To multiply separately
-expanded elements with different alphabets, coerce them into a common parent, for example
-`F = (a*b).expand().parent()` followed by `F(a.expand()) * F(b.expand())`.
+`as_mixed()` gives the expansion as a dict `{(λ, b): f}`. `.expand()` returns
+`sum c_λ F_λ` as an element of `SchurQFunctionRing("Q")` in type C or `SchurQFunctionRing("P")` in
+types B and D. Here the `c_λ` are expanded polynomials in x, y and any other coefficient alphabets.
+Q/P functions are basis elements, not variables. Products use shifted Littlewood–Richardson
+coefficients, so `.expand()` respects products:
+`(SCx(w)**2).expand() == (SCx(w).expand()**2).expand()`. The parent is `DSCx([]).ring.schur_ring`;
+if `F` is that ring, `F[2, 1]` is `F_(2,1)`. `.specialize(values)` substitutes finitely many values
+for the auxiliary alphabet and returns an ordinary polynomial. For example,
+`DSCx([2, 1]).expand().specialize([a, b])` is `2*a + 2*b + x_1 - y_1`.
+
+With SageMath installed, `.to_sage()` returns the same expansion in Sage's Hall--Littlewood Q/P
+basis at t = -1 (printed `HLQ`/`HLP`) over QQ[x, y] and any extra coefficient alphabets.
+Indices are not shifted: schubmult's x_1 is Sage's x_1. To multiply Sage elements with different
+alphabets, coerce them into a common parent, for example
+`F = (a*b).to_sage().parent()` followed by `F(a.to_sage()) * F(b.to_sage())`.
 
 #### Quantum flags (Sage-free)
 

@@ -409,6 +409,54 @@ class ClassicalGrothendieckPoly(ClassicalSchubPoly):
         return (self.__class__, (self._key, self._genset, self._coeff_genset, self._typ, self._beta))
 
 
+class SchurQFunctionTerm(PrintingTerm):
+    """Schur ``Q``- or ``P``-function of a strict partition, displayed as ``Q[2, 1]``."""
+
+    is_Atom = True
+
+    def __new__(cls, k, basis):
+        return SchurQFunctionTerm.__xnew_cached__(cls, tuple(k), basis)
+
+    @staticmethod
+    def __xnew__(_class, k, basis):
+        obj = PrintingTerm.__new__(_class, k, None, None)
+        obj._basis = basis
+        return obj
+
+    def _hashable_content(self):
+        return (self._key, self._basis)
+
+    def __hash__(self):
+        return hash(("SchurQFunctionTerm", self._hashable_content()))
+
+    def _subscript(self):
+        separator = "" if all(part < 10 for part in self._key) else ","
+        return separator.join(map(str, self._key))
+
+    def _sympystr(self, printer):
+        if not self._key:
+            return printer.doprint(ssymb.S.One)
+        return f"{self._basis}[{', '.join(map(str, self._key))}]"
+
+    def _pretty(self, printer):
+        if not self._key:
+            return printer._print(ssymb.S.One)
+        return printer._print_Symbol(ssymb.Symbol(f"{self._basis}_{self._subscript()}"))
+
+    def _latex(self, printer):
+        if not self._key:
+            return printer._print(ssymb.S.One)
+        return f"{self._basis}_{{{self._subscript()}}}"
+
+    def __reduce__(self):
+        return (self.__class__, (self._key, self._basis))
+
+    @staticmethod
+    @cache
+    def __xnew_cached__(_class, k, basis):
+        return SchurQFunctionTerm.__xnew__(_class, k, basis)
+
+
 class SepDescSchubPoly(PrintingTerm):
     """Separated-descents term for the key ``(perm, numvars)``: ``Xi_{perm}^{numvars}``."""
 
