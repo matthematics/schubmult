@@ -52,6 +52,7 @@ class SchurQFunctionRing(BaseRing):
     """
 
     strict_parent_arithmetic = True
+    _sage_module = "_classical"
 
     def __init__(self, basis="Q", domain=None):
         if basis not in ("Q", "P"):

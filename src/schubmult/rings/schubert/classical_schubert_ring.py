@@ -12,7 +12,6 @@ whose Schur ``Q``/``P``-functions multiply correctly. ``to_sage()`` converts to 
 when SageMath is installed.
 """
 
-import importlib.util
 from functools import cache
 
 from schubmult.combinatorics.permutation import Permutation
@@ -56,10 +55,6 @@ class ClassicalSchubertElement(BaseSchubertElement):
             return super().expand(False, **kwargs)
         return self.as_polynomial().expand(**kwargs)
 
-    def to_sage(self):
-        """`as_polynomial` in Sage's symmetric functions (requires SageMath)."""
-        return self.ring.to_sage(self)
-
 
 class ClassicalSchubertRing(BaseSchubertRing):
     """The ring of type ``typ`` (``"B"``, ``"C"`` or ``"D"``) double Schubert polynomials in ``genset`` and ``coeff_genset``.
@@ -68,6 +63,8 @@ class ClassicalSchubertRing(BaseSchubertRing):
     with a polynomial in ``genset`` to construct an element. ``coeff_genset=None`` gives the single
     (Billey–Haiman) polynomials, with integer structure constants.
     """
+
+    _sage_module = "_classical"
 
     def __init__(self, genset, coeff_genset=None, typ="C", domain=None):
         if isinstance(genset, str):
@@ -205,16 +202,6 @@ class ClassicalSchubertRing(BaseSchubertRing):
         for (lam, b), f in self.as_mixed(elem).items():
             terms.setdefault(lam, []).append(f * self._type_a_schubpoly(b))
         return self.schur_ring.from_dict({lam: Add(*parts) for lam, parts in terms.items()})
-
-    def to_sage(self, elem):
-        """``elem`` as an element of Sage's Schur ``Q``-/``P``-functions over ``QQ[genset, coefficient alphabets]``,
-        i.e. the Hall--Littlewood ``Q``/``P`` basis at ``t = -1``. Raises ``ImportError`` without SageMath.
-        """
-        if importlib.util.find_spec("sage") is None:
-            raise ImportError("converting to Sage's symmetric functions needs SageMath; expand() does not")
-        from schubmult.sage._classical import classical_to_sage
-
-        return classical_to_sage(elem)
 
     @cache
     def cached_schubpoly(self, k):

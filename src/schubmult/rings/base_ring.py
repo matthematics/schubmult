@@ -9,6 +9,9 @@ concrete rings must implement (``new``, ``printing_term``, ``mul_expr``, ...).
 A ring's element type is created dynamically as ``self.dtype`` with ``ring`` bound.
 """
 
+from importlib import import_module
+from importlib.util import find_spec
+
 from schubmult.symbolic import EXRAW, CoercionFailed, CompositeDomain, DefaultPrinting, DomainElement, Ring, S, expand, sympify, sympify_sympy, sympy_Add, sympy_Mul
 from schubmult.utils.perm_utils import add_perm_dict
 
@@ -33,6 +36,12 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
     def parent(self):
         """The ring this element belongs to (sympy domain protocol)."""
         return self.ring
+
+    def to_sage(self, **options):
+        """Convert to the corresponding Sage element, if this ring implements the conversion."""
+        if not hasattr(self, "ring"):
+            raise NotImplementedError("No Sage conversion is defined for an element without a parent")
+        return self.ring.to_sage(self, **options)
 
     def has_free(self, *args):
         """Whether any of the given symbols appears in ``free_symbols``."""
@@ -260,6 +269,30 @@ def _check_strict_parent(left, right, operation, error_type):
 
 class BaseRing(Ring, CompositeDomain):
     """Abstract base ring over a sympy coefficient domain (default ``EXRAW``); see the module docstring."""
+
+    _sage_module: str | None = None
+
+    def _sage_bridge(self):
+        if self._sage_module is None:
+            raise NotImplementedError(f"No Sage conversion is implemented for {type(self).__name__}")
+        if find_spec("sage") is None:
+            raise ImportError("Sage conversion requires SageMath")
+        return import_module(f"schubmult.sage.{self._sage_module}")
+
+    def to_sage(self, elem=None, **options):
+        """Return the corresponding Sage parent, or convert ``elem`` of this ring to Sage.
+
+        Rings without a Sage counterpart raise ``NotImplementedError``. Supported rings load
+        Sage only on request; the Sage parent may extend its scalars to represent coefficients.
+        """
+        bridge = self._sage_bridge()
+        if elem is not None and (not isinstance(elem, BaseRingElement) or elem.ring != self):
+            raise TypeError(f"Expected an element of {self}")
+        return bridge.to_sage(self, elem, **options)
+
+    def from_sage(self, elem, **options):
+        """Read a Sage element in a compatible basis into this ring, if implemented."""
+        return self._sage_bridge().from_sage(self, elem, **options)
 
     def __str__(self):
         return self.__class__.__name__

@@ -144,6 +144,8 @@ class QSymElement(BaseSchubertElement):
 class QSym(BaseSchubertRing):
     """Quasisymmetric functions in the monomial basis; ``QSym()(2, 1)`` is ``M_(2,1)``. See the module docstring."""
 
+    _sage_module = "_qsym"
+
     def __init__(self, genset=abc.x, domain=None):
         super().__init__(genset, None, domain)
         self.dtype = type("QSymElement", (QSymElement,), {"ring": self})

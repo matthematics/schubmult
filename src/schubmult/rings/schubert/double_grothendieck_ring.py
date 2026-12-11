@@ -78,6 +78,8 @@ class DoubleGrothendieckRing(BaseSchubertRing):
     converted back to the G-basis with ``to_groth_with_ring``.
     """
 
+    _sage_module = "_type_a"
+
     def __init__(self, genset, coeff_genset, beta=None):
         super().__init__(genset, coeff_genset)
         if beta is None:

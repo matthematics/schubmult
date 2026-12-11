@@ -135,6 +135,8 @@ class PolynomialAlgebra(BaseRing):
         basis: A basis instance (e.g. ``MonomialBasis(x)``).
         domain: Coefficient domain (default ``EXRAW``).
     """
+    _sage_module = "polynomial_algebra"
+
     def __str__(self):
         return self.__class__.__name__
 

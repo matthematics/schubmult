@@ -403,7 +403,36 @@ FA(1, 0) * FA(2)                  # word basis: concatenation, [102]
 
 ## Using with SageMath
 
-Sage is **not** a dependency: everything above works in plain Python. If you do have Sage, install schubmult into that environment (`sage -pip install schubmult`, or `pip install schubmult` inside a conda `sage` env) and `schubmult.sage` provides Sage parents whose arithmetic is delegated to the kernels, alongside Sage's own `SchubertPolynomialRing`:
+Sage is **not** a dependency. To use the optional conversions, install schubmult into a Sage
+environment (`sage -pip install schubmult`, or `pip install schubmult` inside a conda `sage` env).
+
+From a native ring `R`, `R.to_sage()` returns its Sage parent over `QQ`; `f.to_sage()` (or
+`R.to_sage(f)`) converts an element, and `R.from_sage(g)` reads a Sage element in a compatible
+basis back into `R`. For example:
+
+```python
+sage: from schubmult import QSx
+sage: f = QSx([2, 1])**2
+sage: f.to_sage()
+q_0*Xq[1] + Xq[3, 1, 2]
+sage: QSx.from_sage(f.to_sage()) == f
+True
+```
+
+The conversions cover ordinary, double, quantum and parabolic quantum type A Schubert rings,
+single and double Grothendieck rings with formal `beta`, type B/C/D Schubert rings and their
+Schur Q/P expansions, and monomial `QSym`. Type A translates `y_1, q_1` to Sage's `y_0, q_0`
+(the quantum alphabet is `q`); Schur Q/P coefficients keep their native indices, with alphabet
+`x` first if present and the other alphabets sorted by name. An element
+with extra coefficient variables can have a larger Sage parent than `R.to_sage()`.
+
+The polynomial-algebra bases listed below convert **one variable-count slice at a time**.
+`f.to_sage()` infers the count from the native keys, including trailing zeros; `R.to_sage(n=3)`
+selects the three-variable Sage parent. A sum mixing different counts is rejected, since
+distinct slices multiply to zero on the native side. For the K-theoretic bases the conversion
+preserves the polynomial despite the different signs of `beta`.
+
+You can also construct the Sage parents directly:
 
 ```python
 sage: from schubmult.sage import DoubleSchubertPolynomialRing, QuantumSchubertPolynomialRing

@@ -66,6 +66,72 @@ def sage_polynomial_to_symengine(p, gensets, named=None):
     return result
 
 
+def coefficient_from_sage(c, *, shift=0, aliases=None):
+    """Read an exact rational, polynomial or fraction over QQ/ZZ; only shift indexed names on request."""
+    from sage.rings.fraction_field_element import FractionFieldElement
+    from sage.rings.integer_ring import ZZ
+    from sage.rings.polynomial.infinite_polynomial_element import InfinitePolynomial
+    from sage.rings.polynomial.multi_polynomial import MPolynomial
+    from sage.rings.polynomial.polynomial_element import Polynomial
+    from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
+    from sage.rings.rational_field import QQ
+
+    from schubmult.symbolic import Symbol
+
+    from .symengine_ring import SymEngineExpression
+
+    if isinstance(c, SymEngineExpression):
+        return c.expr()  # already uses native names and indices
+    if isinstance(c, FractionFieldElement):
+        return coefficient_from_sage(c.numerator(), shift=shift, aliases=aliases) / coefficient_from_sage(c.denominator(), shift=shift, aliases=aliases)
+    if isinstance(c, InfinitePolynomial):
+        c = c.polynomial()
+    if isinstance(c, Polynomial):
+        c = PolynomialRing(c.base_ring(), 1, c.parent().variable_name())(c)
+    if isinstance(c, MPolynomial) and c.base_ring() in (QQ, ZZ):
+        aliases = aliases or {}
+        named = {}
+        for v in c.parent().variable_names():
+            match = _SCHUB_NAME.fullmatch(v)
+            name = f"{match[1]}_{int(match[2]) + shift}" if shift and match else v
+            named[v] = Symbol(aliases.get(v, name))
+        return sage_polynomial_to_symengine(c, {}, named)
+    if c.parent() in (QQ, ZZ):
+        return sage_coefficient_to_symengine(c)
+    raise TypeError(f"Cannot read a coefficient over {c.parent()} as an exact rational or polynomial over QQ")
+
+
+def polynomial_scalars(coeffs, *, shift=0):
+    """A Sage coefficient ring over QQ and its generator map, inferred from native coefficients."""
+    from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
+    from sage.rings.rational_field import QQ
+
+    from schubmult.symbolic import sympify
+
+    def sage_name(name):
+        match = _SCHUB_NAME.fullmatch(name)
+        if not shift or match is None:
+            return name
+        i = int(match[2]) - shift
+        if i < 0:
+            raise ValueError(f"{name} has no corresponding zero-based Sage variable")
+        return f"{match[1]}_{i}"
+
+    names = sorted({str(s) for c in coeffs for s in sympify(c).free_symbols})
+    if not names:
+        return QQ, {}
+    R = PolynomialRing(QQ, len(names), [sage_name(name) for name in names])
+    return R, dict(zip(names, R.gens()))
+
+
+def polynomial_coefficient(c, R, named):
+    """Convert using an explicit name map, without substituting in or expanding the native expression."""
+    def variable(letter, i):
+        return named[f"{letter}_{i}"]
+
+    return R(symengine_to_sage(c, variable, R, named))
+
+
 def symengine_to_base_ring(exprs, B, named=None):
     """Batch-convert SymEngine expressions to elements of the coefficient ring ``B``.
 
