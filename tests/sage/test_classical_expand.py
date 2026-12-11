@@ -61,3 +61,24 @@ def test_type_d_mixed_polynomials_in_sage():
     assert P(DSDx([-2, -1]).to_sage()) == P[1]
     assert product == P(a.to_sage()) * P(b.to_sage())
     assert (b * a).to_sage() == product
+
+
+@pytest.mark.parametrize("typ", ["B", "C", "D"])
+def test_from_sage_inverts_classical_and_schur_expansions(typ):
+    R, T = ClassicalSchubertRing("x", "y", typ), ClassicalSchubertRing("x", "z", typ)
+    a = R([-2, -1]) * T([2, 1])
+    image = a.to_sage()
+    assert R.from_sage(image).almosteq(a)
+    assert R.schur_ring.from_sage(image).almosteq(a.expand())
+    assert a.expand().to_sage() == image
+    assert R.to_sage(R.zero) == R.to_sage().zero()
+    F = R.schur_ring.to_sage()
+    with pytest.raises(ValueError, match="strict partition"):
+        R.schur_ring.from_sage(F[1, 1])
+    with pytest.raises(TypeError, match="Hall-Littlewood"):
+        R.from_sage(ClassicalSchubertRing("x", None, "B" if typ == "C" else "C").to_sage().one())
+
+
+def test_schur_conversion_has_a_common_coefficient_parent():
+    f = ClassicalSchubertRing("z", "a", "C")([2, 1])
+    assert f.to_sage() == f.expand().to_sage()

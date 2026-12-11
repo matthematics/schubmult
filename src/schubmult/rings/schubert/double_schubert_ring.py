@@ -372,6 +372,8 @@ class DoubleSchubertRing(BaseSchubertRing):
     def __hash__(self):
         return hash((self.genset, self.coeff_genset, "DBS"))
 
+    _sage_module = "_type_a"
+
     def __init__(self, genset, coeff_genset, domain=None):
         super().__init__(genset, coeff_genset, domain)
         self.dtype = type("DoubleSchubertElement", (DoubleSchubertElement,), {"ring": self})
@@ -801,6 +803,8 @@ class DoubleSchubertRingDown(DoubleSchubertRing):
     (``schubmult_double_down``/``schubmult_py_down``); basis symbols print with an ``op`` prefix.
     """
 
+    _sage_module = None
+
     def __hash__(self):
         return hash((self.genset, self.coeff_genset, "fatcabasi"))
 
@@ -833,6 +837,8 @@ class ElemDoubleSchubertRing(DoubleSchubertRing):
     """`DoubleSchubertRing` whose coefficients are kept as unevaluated `FactorialElemSym`
     functions instead of being expanded to polynomials; products use the ``*_from_elems`` kernels.
     """
+
+    _sage_module = None
 
     def __init__(self, genset, coeff_genset):
         super().__init__(genset, coeff_genset)

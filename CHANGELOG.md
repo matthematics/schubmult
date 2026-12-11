@@ -4,6 +4,11 @@
 
 ### Added
 
+- Native rings and elements with Sage counterparts now support `R.to_sage()`, `f.to_sage()`,
+  and `R.from_sage(g)`. Conversions preserve the type A permutation basis and its parameters,
+  invert the type B/C/D Schur Q/P expansion, and support QSym and fixed-variable slices of the
+  polynomial algebra. None of these bridges imports Sage during native arithmetic.
+
 - **Pieri-vehicle kernel for single type B/C/D products** (`schubmult.mult.schubmult_classical_py`).
   It writes the shorter factor as $\mathfrak C_v=\sum c_{\lambda b}Q_\lambda\mathfrak S_b(x)$ and
   multiplies by $\mathfrak S_b(x)$ with the type A v-path recursion. Each step is an

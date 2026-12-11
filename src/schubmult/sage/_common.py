@@ -325,7 +325,7 @@ class SchubmultBackedRing(CombinatorialFreeModule):
 
     def _named_base_elements(self):
         """``{schubmult symbol name: element of the base ring}`` for the unindexed scalars (e.g. beta)."""
-        return {}
+        return getattr(self, "_extra_sage_coeffs", {})
 
     def _from_polynomial(self, p, all_x=False):
         from schubmult.symbolic import Symbol

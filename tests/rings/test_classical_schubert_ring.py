@@ -76,7 +76,7 @@ def test_expand_without_sage(monkeypatch):
     assert str(SBx([-1]).expand()) == "P[1]"
     a, b = Symbol("a"), Symbol("b")
     assert expand(Q[1].specialize([a, b]) - 2 * (a + b)) == 0
-    with pytest.raises(ImportError, match="expand"):
+    with pytest.raises(ImportError, match="SageMath"):
         SCx([-1]).to_sage()
     with pytest.raises(ValueError, match="strict partition"):
         Q[1, 1]

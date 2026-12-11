@@ -223,7 +223,7 @@ class _GrothendieckMixin:
         return self._beta
 
     def _named_base_elements(self):
-        return {BETA: self._beta_scalar}  # in a ring every underlying finite ring converts from
+        return {BETA: self._beta_scalar, **getattr(self, "_extra_sage_coeffs", {})}
 
     def _schub_beta(self):
         from schubmult.symbolic import Symbol
