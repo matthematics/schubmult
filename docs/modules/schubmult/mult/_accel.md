@@ -14,7 +14,9 @@ kernels.
 The classical actions use trimmed signed one-line permutations. ``classical_theta_pieri`` computes
 the type B/C increasing-label Bruhat-chain action; ``classical_elem_pieri`` computes the B/C
 elementary action or its type D Chevalley recursion; ``classical_d_qrow`` computes a type D row;
-and ``classical_row_pieri`` applies a row to an integer state in one native call. Results are
+and ``classical_row_pieri`` applies a row to a whole integer state in one native call. It merges
+the type C chains of all terms by permutation and last letter, and the type D columns of terms
+sharing a rank bound, dropping cancelled terms after every step. Results are
 returned as tuples of ``(permutation_tuple, integer_coefficient)`` pairs to avoid constructing
 Python permutation objects for intermediate states.
 

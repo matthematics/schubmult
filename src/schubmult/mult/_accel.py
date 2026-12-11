@@ -87,7 +87,7 @@ def classical_d_qrow(v, p):
 
 
 def classical_row_pieri(state, p, typ):
-    """Apply a C/D row to an integer state, returning ``((perm, coeff), ...)``."""
+    """Apply a C/D row to a whole integer state, merging terms before each step; ``((perm, coeff), ...)``."""
     return _call(_cpp.classical_row_pieri, state, p, typ)
 
 

@@ -32,12 +32,20 @@ agree in rank at most ``m``, and ``Q_p D_w`` has no terms of larger rank: they w
 whose Chevalley moves are the signed exchanges ``r_ij``, and each of these raises the rank by at most one
 (two from the identity). Since ``W_{D_m}`` is a Bruhat order ideal, terms of larger rank are dropped at every
 step of the column.
+
+The integer coefficients are pruned at every step, but nonzero intermediate terms that cancel later are the
+real cost, so cancellation is brought forward. The rows commute, so ``sum_lambda Q_lambda acc_lambda`` is
+regrouped as ``sum_R Q_R (sum_lambda d_{lambda R} acc_lambda)`` over row products ``Q_R = Q_{r_1} ... Q_{r_l}``
+(``r_1 >= ... >= r_l``), where ``d_{lambda R}`` are the Pfaffian coefficients. The products are evaluated in
+Horner form, innermost row first, merging the states that share an outer row before it is applied. Each row
+acts on a whole state: type C merges chains from all terms by ``(permutation, last letter)``, and type D merges
+the columns of terms sharing ``m``. In type D every term is scaled to a common power of two and divided once.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from functools import cache, partial
+from functools import cache
 from typing import TYPE_CHECKING
 
 from schubmult.combinatorics.permutation import Permutation, uncode
@@ -221,22 +229,31 @@ def _d_elem(v: tuple[int, ...], k: int, p: int) -> tuple[tuple[tuple[int, ...], 
     return _d_elem_python(v, k, p)
 
 
-@cache
-def _d_qrow_python(v: tuple[int, ...], p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+def _d_row_python(state: Mapping, p: int) -> dict:
     # Q_p D_v is (-1)^p e_p(x_1, ..., x_m) D_v restricted to rank at most m = max(rank(v), 1) + p. Since W_{D_m}
     # is a Bruhat order ideal, larger ranks are dropped at every step; levels[d] = e_d(x_1, ..., x_a) D_v.
-    m = max(len(v), 1) + p
-    levels = [{v: 1}] + [{} for _ in range(p)]
-    for a in range(m):
-        for d in range(min(a + 1, p), max(0, p - m + a), -1):
-            level = levels[d]
-            for y, c in levels[d - 1].items():
-                for w, s in _d_chevalley(y, a):
-                    if len(w) <= m:
-                        level[w] = level.get(w, 0) + s * c
-            levels[d] = _nonzero(level)
-    sign = -1 if p % 2 else 1
-    return tuple((w, sign * c) for w, c in levels[p].items())
+    # Terms sharing m are merged before each Chevalley step.
+    groups: dict = {}
+    for v, c in state.items():
+        groups.setdefault(max(len(v), 1) + p, {})[v] = c
+    out: dict = {}
+    for m, start in groups.items():
+        levels = [start] + [{} for _ in range(p)]
+        for a in range(m):
+            for d in range(min(a + 1, p), max(0, p - m + a), -1):
+                level = levels[d]
+                for y, c in levels[d - 1].items():
+                    for w, s in _d_chevalley(y, a):
+                        if len(w) <= m:
+                            level[w] = level.get(w, 0) + s * c
+                levels[d] = _nonzero(level)
+        _add(out, levels[p], -1 if p % 2 else 1)
+    return _nonzero(out)
+
+
+@cache
+def _d_qrow_python(v: tuple[int, ...], p: int) -> tuple[tuple[tuple[int, ...], int], ...]:
+    return tuple(_d_row_python({v: 1}, p).items())
 
 
 @cache
@@ -248,6 +265,23 @@ def _d_qrow(v: tuple[int, ...], p: int) -> tuple[tuple[tuple[int, ...], int], ..
     return _d_qrow_python(v, p)
 
 
+def _theta_row_python(state: Mapping, p: int) -> dict:
+    # Q_p on a whole type C state: chains from different terms merge, and cancellations are dropped level by level.
+    level = {(x, _NO_LABEL): c for x, c in state.items()}
+    for _ in range(p):
+        nxt: dict = {}
+        for (x, last), c in level.items():
+            for y, letters in _suffix_covers(x, 0):
+                for b in letters:
+                    if b > last:
+                        nxt[(y, b)] = nxt.get((y, b), 0) + c
+        level = _nonzero(nxt)
+    out: dict = {}
+    for (w, _), c in level.items():
+        out[w] = out.get(w, 0) + c
+    return _nonzero(out)
+
+
 def _row(state: Mapping, r: int, type_d: bool) -> dict:
     if r == 0:
         return dict(state)
@@ -255,11 +289,35 @@ def _row(state: Mapping, r: int, type_d: bool) -> dict:
         result = _accel.classical_row_pieri(state, r, "D" if type_d else "C")
         if result is not None:
             return dict(result)
-    out: dict = {}
-    for x, c in state.items():
-        for w, m in _d_qrow(x, r) if type_d else _theta(x, 0, r):
-            out[w] = out.get(w, 0) + c * m
-    return _nonzero(out)
+    return _d_row_python(state, r) if type_d else _theta_row_python(state, r)
+
+
+@cache
+def _row_products(lam: tuple[int, ...]) -> tuple[tuple[tuple[int, ...], int], ...]:
+    """``Q_lambda`` as a polynomial in the rows ``Q_p``, keyed by row tuples in decreasing order."""
+
+    def row(terms: Mapping, p: int) -> dict:
+        if not p:
+            return dict(terms)
+        out: dict = {}
+        for rows, c in terms.items():
+            key = tuple(sorted((*rows, p), reverse=True))
+            out[key] = out.get(key, 0) + c
+        return out
+
+    return tuple(_pfaffian_apply({(): 1}, lam, row).items())
+
+
+def _apply_row_products(pending: dict, type_d: bool) -> dict:
+    # pending maps row tuples (outermost row first) to states. Rows commute, so the innermost row of the longest
+    # products is applied once to the merged state of each product and folded into the shorter product; merged
+    # terms cancel before the larger outer rows are applied.
+    for depth in range(max(map(len, pending), default=0), 0, -1):
+        for rows in [r for r in pending if len(r) == depth]:
+            state = _nonzero(pending.pop(rows))
+            if state:
+                _add(pending.setdefault(rows[:-1], {}), _row(state, rows[-1], type_d))
+    return _nonzero(pending.get((), {}))
 
 
 def _pair(state: Mapping, a: int, b: int, row: Callable[[Mapping, int], dict], p_basis: bool) -> dict:
@@ -323,13 +381,11 @@ def _times_schubert(state: Mapping, b: Permutation, type_d: bool) -> dict:
         nxt: dict = {}
         for up, by_vp in paths.items():
             for vp, c in by_vp.items():
-                if not c:
-                    continue
                 for v2, vdiff, s in level[vp]:
                     for up2, m in elem(up, k, k - vdiff):
                         d = nxt.setdefault(up2, {})
                         d[v2] = d.get(v2, 0) + s * c * m
-        paths = nxt
+        paths = {up: nz for up, by_vp in nxt.items() if (nz := _nonzero(by_vp))}
     return _nonzero({w: by_vp.get(vmu, 0) for w, by_vp in paths.items()})
 
 
@@ -339,18 +395,25 @@ def _product(u: tuple[int, ...], v: SignedPermutation, type_d: bool) -> tuple[tu
     by_lam: dict = {}
     for (lam, b), c in _single_mixed(v, type_d).items():
         by_lam.setdefault(lam, {})[b] = c
+    # In type D every term is scaled to the common denominator 2^scale, divided once at the end.
+    scale = max(map(len, by_lam), default=0) if type_d else 0
     start = {u: 1}
     times_b: dict = {}
-    total: dict = {}
+    pending: dict = {}
     for lam, coeffs in by_lam.items():
         acc: dict = {}
         for b, c in coeffs.items():
             if b not in times_b:
                 times_b[b] = _times_schubert(start, b, type_d)
             _add(acc, times_b[b], c)
-        term = _pfaffian_apply(_nonzero(acc), lam, partial(_row, type_d=type_d))
-        _add(total, _divide(term, len(lam)) if type_d else term)
-    return tuple(_nonzero(total).items())
+        acc = _nonzero(acc)
+        if not acc:
+            continue
+        shift = scale - len(lam) if type_d else 0
+        for rows, d in _row_products(lam):
+            _add(pending.setdefault(rows, {}), acc, d << shift)
+    total = _apply_row_products(pending, type_d)
+    return tuple((_divide(total, scale) if scale else total).items())
 
 
 def _to_type_b(product: Mapping, input_signs: int) -> dict:

@@ -4,6 +4,7 @@
 #include "schub_common.h"
 
 #include <limits>
+#include <map>
 #include <unordered_map>
 
 typedef std::vector<int> ClassicalPerm;
@@ -96,36 +97,60 @@ struct ClassicalCover {
     std::vector<int> letters;
 };
 
+// Covers v < w changing A_k(v) = {-v(i) : i > k}, with the incoming letters A_k(w) - A_k(v).
 static std::vector<ClassicalCover> classical_suffix_covers(const ClassicalPerm& v, int k) {
     int n = std::max((int)v.size(), k) + 1;
-    ClassicalPerm full = classical_pad(v, n);
-    int target = classical_length_bc(full) + 1;
+    ClassicalPerm w = classical_pad(v, n);
+    int target = classical_length_bc(w) + 1;
     std::vector<ClassicalCover> out;
     for (int i = 0; i < n; ++i) {
-        int vi = full[i];
+        int vi = w[i];
         if (i >= k) {
-            ClassicalPerm w = full;
             w[i] = -vi;
-            if (classical_length_bc(w) == target) out.push_back({classical_trim(std::move(w)), {vi}});
+            if (classical_length_bc(w) == target) out.push_back({classical_trim(w), {vi}});
+            w[i] = vi;
         }
-        for (int j = i + 1; j < n; ++j) {
-            if (j < k) continue;
-            int vj = full[j];
+        for (int j = std::max(i + 1, k); j < n; ++j) {
+            int vj = w[j];
             if (i < k) {
-                ClassicalPerm w = full;
                 w[i] = vj;
                 w[j] = vi;
-                if (classical_length_bc(w) == target) out.push_back({classical_trim(std::move(w)), {-vi}});
+                if (classical_length_bc(w) == target) out.push_back({classical_trim(w), {-vi}});
             }
-            ClassicalPerm w = full;
             w[i] = -vj;
             w[j] = -vi;
             if (classical_length_bc(w) == target) {
-                out.push_back({classical_trim(std::move(w)), i >= k ? std::vector<int>{vi, vj} : std::vector<int>{vi}});
+                out.push_back({classical_trim(w), i >= k ? std::vector<int>{vi, vj} : std::vector<int>{vi}});
             }
+            w[i] = vi;
+            w[j] = vj;
         }
     }
     return out;
+}
+
+// Caches are trimmed only on entry to the top-level actions, so references returned by the
+// cached lookups below stay valid for the duration of one action.
+typedef std::unordered_map<ClassicalKey, std::vector<ClassicalCover>, ClassicalKeyHash> ClassicalCoverCache;
+
+static ClassicalCoverCache& classical_cover_cache() {
+    static auto* cache = new ClassicalCoverCache();
+    return *cache;
+}
+
+static size_t& classical_cover_count() {
+    static size_t count = 0;
+    return count;
+}
+
+static const std::vector<ClassicalCover>& classical_suffix_covers_cached(const ClassicalPerm& v, int k) {
+    ClassicalCoverCache& cache = classical_cover_cache();
+    ClassicalKey key{v, k, 0};
+    auto it = cache.find(key);
+    if (it != cache.end()) return it->second;
+    std::vector<ClassicalCover> covers = classical_suffix_covers(v, k);
+    classical_cover_count() += covers.size() + 1;
+    return cache.emplace(std::move(key), std::move(covers)).first->second;
 }
 
 struct ClassicalChainState {
@@ -155,53 +180,62 @@ static size_t& classical_chain_state_count() {
     return count;
 }
 
-static std::unordered_map<ClassicalKey, ClassicalAction, ClassicalKeyHash>& classical_theta_cache() {
-    static auto* cache = new std::unordered_map<ClassicalKey, ClassicalAction, ClassicalKeyHash>();
+typedef std::unordered_map<ClassicalKey, ClassicalAction, ClassicalKeyHash> ClassicalChevalleyCache;
+
+static ClassicalChevalleyCache& classical_d_chevalley_cache() {
+    static auto* cache = new ClassicalChevalleyCache();
     return *cache;
 }
 
-static size_t& classical_theta_term_count() {
+static size_t& classical_d_chevalley_count() {
     static size_t count = 0;
     return count;
 }
 
+static void classical_trim_caches() {
+    if (classical_cover_count() > 500000) {
+        classical_cover_cache().clear();
+        classical_cover_count() = 0;
+    }
+    if (classical_chain_cache().size() > 8192 || classical_chain_state_count() > 250000) {
+        classical_chain_cache().clear();
+        classical_chain_state_count() = 0;
+    }
+    if (classical_d_chevalley_count() > 500000) {
+        classical_d_chevalley_cache().clear();
+        classical_d_chevalley_count() = 0;
+    }
+}
+
+// One step of the increasing-label chain recursion, merging chains from different starting points.
+static ClassicalChainLevel classical_chain_step(const ClassicalChainLevel& level, int k) {
+    ClassicalChainLevel next;
+    for (const auto& state : level) {
+        for (const ClassicalCover& cover : classical_suffix_covers_cached(state.first.w, k)) {
+            for (int letter : cover.letters) {
+                if (letter <= state.first.last) continue;
+                ClassicalChainState key{cover.w, letter};
+                auto it = next.find(key);
+                if (it == next.end()) next.emplace(std::move(key), state.second);
+                else it->second = classical_add_checked(it->second, state.second);
+            }
+        }
+    }
+    for (auto it = next.begin(); it != next.end();) it = it->second ? std::next(it) : next.erase(it);
+    return next;
+}
+
 static ClassicalAction classical_theta(const ClassicalPerm& v, int k, int p) {
     if (p < 0 || k < 0) return {};
-    ClassicalKey result_key{v, k, p};
-    auto& result_cache = classical_theta_cache();
-    size_t& result_terms = classical_theta_term_count();
-    if (result_cache.size() > 8192 || result_terms > 250000) {
-        result_cache.clear();
-        result_terms = 0;
-    }
-    auto result_it = result_cache.find(result_key);
-    if (result_it != result_cache.end()) return result_it->second;
-    ClassicalKey base{v, k, 0};
-    ClassicalChainCache& cache = classical_chain_cache();
+    classical_trim_caches();
     size_t& chain_states = classical_chain_state_count();
-    if (cache.size() > 8192 || chain_states > 250000) {
-        cache.clear();
-        chain_states = 0;
-    }
-    auto& levels = cache[base];
+    auto& levels = classical_chain_cache()[ClassicalKey{v, k, 0}];
     if (levels.empty()) {
         levels.push_back({{{v, std::numeric_limits<int>::min()}, 1}});
         ++chain_states;
     }
     while ((int)levels.size() <= p && !levels.back().empty()) {
-        ClassicalChainLevel next;
-        for (const auto& state : levels.back()) {
-            for (const ClassicalCover& cover : classical_suffix_covers(state.first.w, k)) {
-                for (int letter : cover.letters) {
-                    if (letter > state.first.last) {
-                        ClassicalChainState key{cover.w, letter};
-                        auto it = next.find(key);
-                        if (it == next.end()) next.emplace(std::move(key), state.second);
-                        else it->second = classical_add_checked(it->second, state.second);
-                    }
-                }
-            }
-        }
+        ClassicalChainLevel next = classical_chain_step(levels.back(), k);
         chain_states += next.size();
         levels.push_back(std::move(next));
     }
@@ -209,18 +243,18 @@ static ClassicalAction classical_theta(const ClassicalPerm& v, int k, int p) {
     if (p < (int)levels.size()) {
         for (const auto& state : levels[p]) classical_add(out, state.first.w, state.second);
     }
-    if (out.size() <= 32768) {
-        if (result_terms + out.size() > 250000) {
-            result_cache.clear();
-            result_terms = 0;
-        }
-        result_cache.emplace(std::move(result_key), out);
-        result_terms += out.size();
-    }
-    if (chain_states > 250000) {
-        cache.clear();
-        chain_states = 0;
-    }
+    return out;
+}
+
+// Q_p on a whole type C state, so chains from different terms merge and cancel level by level.
+static ClassicalAction classical_bc_row(const ClassicalAction& state, int p) {
+    if (p <= 0) return p ? ClassicalAction{} : state;
+    classical_trim_caches();
+    ClassicalChainLevel level;
+    for (const auto& term : state) level.emplace(ClassicalChainState{term.first, std::numeric_limits<int>::min()}, term.second);
+    for (int d = 0; d < p && !level.empty(); ++d) level = classical_chain_step(level, 0);
+    ClassicalAction out;
+    for (const auto& state_term : level) classical_add(out, state_term.first.w, state_term.second);
     return out;
 }
 
@@ -255,26 +289,19 @@ static ClassicalAction classical_d_chevalley_uncached(const ClassicalPerm& v, in
     return out;
 }
 
-static ClassicalAction classical_d_chevalley(const ClassicalPerm& v, int a) {
-    static auto* cache = new std::unordered_map<ClassicalKey, ClassicalAction, ClassicalKeyHash>();
-    static size_t term_count = 0;
+static const ClassicalAction& classical_d_chevalley_cached(const ClassicalPerm& v, int a) {
+    ClassicalChevalleyCache& cache = classical_d_chevalley_cache();
     ClassicalKey key{v, a, 0};
-    if (cache->size() > 4096 || term_count > 250000) {
-        cache->clear();
-        term_count = 0;
-    }
-    auto it = cache->find(key);
-    if (it != cache->end()) return it->second;
+    auto it = cache.find(key);
+    if (it != cache.end()) return it->second;
     ClassicalAction out = classical_d_chevalley_uncached(v, a);
-    if (out.size() <= 4096) {
-        if (term_count + out.size() > 250000) {
-            cache->clear();
-            term_count = 0;
-        }
-        cache->emplace(std::move(key), out);
-        term_count += out.size();
-    }
-    return out;
+    classical_d_chevalley_count() += out.size() + 1;
+    return cache.emplace(std::move(key), std::move(out)).first->second;
+}
+
+static ClassicalAction classical_d_chevalley(const ClassicalPerm& v, int a) {
+    classical_trim_caches();
+    return classical_d_chevalley_cached(v, a);
 }
 
 static ClassicalAction classical_d_elem_impl(const ClassicalPerm& v, int k, int p,
@@ -288,7 +315,7 @@ static ClassicalAction classical_d_elem_impl(const ClassicalPerm& v, int k, int 
     } else if (p <= k) {
         out = classical_d_elem_impl(v, k - 1, p, memo);
         for (const auto& term : classical_d_elem_impl(v, k - 1, p - 1, memo)) {
-            for (const auto& cover : classical_d_chevalley(term.first, k - 1)) {
+            for (const auto& cover : classical_d_chevalley_cached(term.first, k - 1)) {
                 classical_add(out, cover.first, classical_mul_checked(term.second, cover.second));
             }
         }
@@ -298,34 +325,49 @@ static ClassicalAction classical_d_elem_impl(const ClassicalPerm& v, int k, int 
 }
 
 static ClassicalAction classical_d_elem(const ClassicalPerm& v, int k, int p) {
+    classical_trim_caches();
     std::unordered_map<ClassicalKey, ClassicalAction, ClassicalKeyHash> memo;
     return classical_d_elem_impl(v, k, p, memo);
 }
 
-static ClassicalAction classical_d_qrow(const ClassicalPerm& v, int p) {
-    if (p < 0) return {};
-    int m = std::max((int)v.size(), 1) + p;
-    if (m + 1 > MAXN) die("classical type D row exceeds MAXN; rebuild with a larger -DMAXN");
-    std::vector<ClassicalAction> levels((size_t)p + 1);
-    levels[0].emplace(v, 1);
-    for (int a = 0; a < m; ++a) {
-        int first = std::min(a + 1, p);
-        int stop = std::max(0, p - m + a);
-        for (int d = first; d > stop; --d) {
-            ClassicalAction& current = levels[d];
-            for (const auto& term : levels[d - 1]) {
-                for (const auto& cover : classical_d_chevalley(term.first, a)) {
-                    if ((int)cover.first.size() <= m) {
-                        classical_add(current, cover.first, classical_mul_checked(term.second, cover.second));
+// Q_p D_w is (-1)^p e_p(x_1, ..., x_m) D_w restricted to rank at most m = max(rank(w), 1) + p.
+// Terms sharing m are merged before each Chevalley step.
+static ClassicalAction classical_d_row(const ClassicalAction& state, int p) {
+    if (p <= 0) return p ? ClassicalAction{} : state;
+    classical_trim_caches();
+    std::map<int, ClassicalAction> groups;
+    for (const auto& term : state) groups[std::max((int)term.first.size(), 1) + p].emplace(term.first, term.second);
+    ClassicalAction out;
+    for (auto& group : groups) {
+        int m = group.first;
+        if (m + 1 > MAXN) die("classical type D row exceeds MAXN; rebuild with a larger -DMAXN");
+        std::vector<ClassicalAction> levels((size_t)p + 1);
+        levels[0] = std::move(group.second);
+        for (int a = 0; a < m; ++a) {
+            int first = std::min(a + 1, p);
+            int stop = std::max(0, p - m + a);
+            for (int d = first; d > stop; --d) {
+                ClassicalAction& current = levels[d];
+                for (const auto& term : levels[d - 1]) {
+                    for (const auto& cover : classical_d_chevalley_cached(term.first, a)) {
+                        if ((int)cover.first.size() <= m) {
+                            classical_add(current, cover.first, classical_mul_checked(term.second, cover.second));
+                        }
                     }
                 }
             }
         }
+        ClassicalCoef sign = p % 2 ? -1 : 1;
+        for (const auto& term : levels[p]) classical_add(out, term.first, classical_mul_checked(sign, term.second));
     }
-    if (p % 2 == 0) return levels[p];
-    ClassicalAction out;
-    for (const auto& term : levels[p]) classical_add(out, term.first, classical_mul_checked(-1, term.second));
     return out;
+}
+
+static ClassicalAction classical_d_qrow(const ClassicalPerm& v, int p) {
+    if (p < 0) return {};
+    ClassicalAction state;
+    state.emplace(v, 1);
+    return classical_d_row(state, p);
 }
 
 static ClassicalAction classical_elem_pieri(const ClassicalPerm& v, int k, int p, bool type_d) {
@@ -346,12 +388,5 @@ static ClassicalAction classical_elem_pieri(const ClassicalPerm& v, int k, int p
 }
 
 static ClassicalAction classical_row_pieri(const ClassicalAction& state, int p, bool type_d) {
-    if (!p) return state;
-    ClassicalAction out;
-    for (const auto& term : state) {
-        ClassicalAction row = type_d ? classical_d_qrow(term.first, p) : classical_theta(term.first, 0, p);
-        for (const auto& w : row) classical_add(out, w.first, classical_mul_checked(term.second, w.second));
-    }
-    return out;
+    return type_d ? classical_d_row(state, p) : classical_bc_row(state, p);
 }
-

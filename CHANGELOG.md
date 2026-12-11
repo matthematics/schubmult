@@ -44,6 +44,16 @@
   multiplication for double and mixed-alphabet B/C/D products. The type A v-paths select
   the right-hand shifts; factorial Q/P rows act directly on the left Schubert basis.
 
+- **Earlier cancellation in single type B/C/D products** (`schubmult_classical_py`). Zero
+  coefficients were already dropped, but most of the work went into nonzero intermediate terms that
+  cancelled later. Since the rows $Q_p$ commute, the Pfaffians for all $\lambda$ are now regrouped
+  by row product and evaluated in Horner form, so states are merged before each row is applied.
+  Each row acts on a whole state: type C chains are merged by permutation and last letter, and
+  type D columns are merged by rank bound. The native and Python kernels prune cancelled terms after
+  every step. Results are unchanged on 119 B/C/D pairs. Two type C products of rank 4–5 with 1721
+  and 7612 terms now take 0.35 s and 0.75 s instead of 10.7 s and 64 s; two type D products take
+  about 0.2 s instead of 3 s. The pure-Python fallback is also faster than the previous native path.
+
 - **Dead-prefix pruning in the v-path search** (`kdown_perms`, Python and C++). The backward label
   search behind `compute_vpathdicts` expanded every chain of Bruhat descents through the pivot.
   A swapped non-pivot position never moves again, and a recorded label $y$ satisfies
