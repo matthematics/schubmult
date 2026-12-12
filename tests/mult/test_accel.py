@@ -118,6 +118,12 @@ def test_schubmult_q_fast_int_and_fractional_coefficients():
     assert frac_res == {w: c / 2 for w, c in int_res.items()}
 
 
+def test_schubmult_q_fast_quantum_pieri_weights():
+    # Swapping 4 with 1 crosses both intermediate values; swapping 4 with 3 is blocked by 2.
+    result = _accel.schubmult_q_fast({Permutation([4, 2, 3, 1]): 1}, Permutation([2, 1]), q)
+    assert result == {Permutation([]): q[1] * q[2] * q[3], Permutation([2, 4, 3, 1]): q[1], Permutation([5, 2, 3, 1, 4]): 1}
+
+
 def test_schubmult_q_fast_fractional_coefficient_none_on_oversized_permutation():
     from schubmult import schubmult_cpp as cpp
 

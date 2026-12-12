@@ -1,12 +1,36 @@
-"""Tests for the freeze prune in ``schubmult.utils.schub_lib.kdown_perms``."""
+"""Tests for Pieri move enumeration in ``schubmult.utils.schub_lib``."""
 
 import random
 from collections import Counter
+from itertools import combinations, permutations
 
 from schubmult import Permutation
 from schubmult.combinatorics.permutation import uncode
 from schubmult.utils import schub_lib
-from schubmult.utils.perm_utils import has_bruhat_descent
+from schubmult.utils.perm_utils import count_bruhat, has_bruhat_descent
+
+
+def test_quantum_bruhat_step_matches_length_change():
+    for entries in permutations(range(1, 6)):
+        w = Permutation(entries)
+        for i, j in combinations(range(6), 2):  # include the first implicit fixed point
+            delta = count_bruhat(w, i, j)
+            for reverse in (False, True):
+                length_change = -delta if reverse else delta
+                expected = {1: 1, 1 - 2 * (j - i): -1}.get(length_change, 0)
+                assert schub_lib._quantum_bruhat_step(w, i, j, reverse=reverse) == expected
+
+
+def test_quantum_bruhat_step_stops_at_first_blocker():
+    class FirstBlocker(list):
+        def __getitem__(self, k):
+            assert k != 2, "position 1 already rules out the edge"
+            return super().__getitem__(k)
+
+    for entries in ([1, 2, 4, 3], [3, 4, 2, 1]):
+        assert schub_lib._quantum_bruhat_step(FirstBlocker(entries), 0, 3) == 0
+        swapped = [entries[3], *entries[1:3], entries[0]]
+        assert schub_lib._quantum_bruhat_step(FirstBlocker(swapped), 0, 3, reverse=True) == 0
 
 
 def _kdown_unpruned(perm, monoperm, p, k):

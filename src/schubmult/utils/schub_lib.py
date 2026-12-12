@@ -10,6 +10,7 @@ reductions (`reduce_coeff`, `reduce_descents`, ``try_reduce_*``) that shrink a t
 before computing an LR coefficient, and the parabolic ``q``-vector checks.
 """
 
+from collections.abc import Sequence
 from functools import cache, lru_cache
 
 from schubmult.combinatorics.permutation import (
@@ -18,8 +19,8 @@ from schubmult.combinatorics.permutation import (
 )
 from schubmult.symbolic import S, prod
 from schubmult.symbolic.poly.variables import GeneratingSet
+from schubmult.utils.perm_utils import count_bruhat as count_bruhat
 from schubmult.utils.perm_utils import (
-    count_bruhat,
     get_cycles,
     has_bruhat_ascent,
     has_bruhat_descent,
@@ -579,6 +580,26 @@ def reduce_q_coeff_u_only(u, v, w, qv):
     return u, v, w, qv, False
 
 
+def _quantum_bruhat_step(perm: Permutation | Sequence[int], i: int, j: int, *, reverse: bool = False) -> int:
+    """Classify a swap at i < j: 1 for an ordinary edge, -1 for a q-weighted edge, 0 for neither.
+
+    An ordinary edge skips no value between its endpoints; a quantum edge skips only such
+    values. For the reverse graph, read the endpoints as they would be after the swap.
+    """
+    a, b = perm[i], perm[j]
+    if reverse:
+        a, b = b, a
+    if a < b:
+        for k in range(i + 1, j):
+            if a < perm[k] < b:
+                return 0
+        return 1
+    for k in range(i + 1, j):
+        if not b < perm[k] < a:
+            return 0
+    return -1
+
+
 def elem_sym_perms_q(orig_perm, p, k, q_var=q_var):
     """Quantum Pieri moves for ``E_p^q(x_1..x_k)``: all ``(perm, degree, q_monomial)`` reachable from
     ``orig_perm`` by up to ``p`` transpositions ``(i, j)`` with ``i < k <= j`` on still-untouched positions
@@ -592,12 +613,12 @@ def elem_sym_perms_q(orig_perm, p, k, q_var=q_var):
             pos_list = [i for i in range(k) if up_perm[i] == orig_perm[i]]
             for j in range(min(max(k + 1, len(up_perm)), last_j), k - 1, -1):
                 for i in pos_list:
-                    ct = count_bruhat(up_perm, i, j)
-                    if ct == 1 or ct == 2 * (i - j) + 1:
+                    step = _quantum_bruhat_step(up_perm, i, j)
+                    if step:
                         new_perm_add = up_perm.swap(i, j)
                         # print(f"{new_perm_add=}")
                         new_val = val
-                        if ct < 0:
+                        if step < 0:
                             new_val *= prod([q_var[index] for index in range(i + 1, j + 1)])
                         perm_list += [(new_perm_add, new_val, j)]
                         total_list += [(new_perm_add, pp + 1, new_val)]
@@ -618,14 +639,13 @@ def elem_sym_perms_q_op(orig_perm, p, k, n, q_var=q_var):
             pos_list = [i for i in range(k) if (i >= len(orig_perm) and up_perm2[i] == i + 1) or (i < len(orig_perm) and up_perm2[i] == orig_perm[i])]
             for j in range(last_j, n):
                 for i in pos_list:
-                    ct = count_bruhat(up_perm2, i, j)
-                    # print(f"{up_perm2=} {ct=} {i=} {j=} {k=} {pp=}")
-                    if ct == -1 or ct == 2 * (j - i) - 1:
+                    step = _quantum_bruhat_step(up_perm2, i, j, reverse=True)
+                    if step:
                         new_perm = [*up_perm2]
                         new_perm[i], new_perm[j] = new_perm[j], new_perm[i]
                         new_perm_add = Permutation(new_perm)
                         new_val = val
-                        if ct > 0:
+                        if step < 0:
                             new_val *= prod([q_var[index] for index in range(i + 1, j + 1)])
                         perm_list += [(new_perm_add, new_val, j)]
                         total_list += [(new_perm_add, pp + 1, new_val)]
@@ -833,14 +853,13 @@ def elem_sym_positional_perms_q(orig_perm, p, *k, q_var=q_var):
             for i in pos_list:
                 for j in rg:
                     a, b = (i, j) if i < j else (j, i)
-                    ct = count_bruhat(up_perm, a, b)
-                    # print(f"{up_perm=} {a=} {b=} {ct=}")
-                    if ct == 1 or ct == 2 * (a - b) + 1:
+                    step = _quantum_bruhat_step(up_perm, a, b)
+                    if step:
                         new_perm_add = up_perm.swap(i, j)
                         # print(f"{new_perm_add=} {i=} {j=} {p=} {pos_list=}")
                         new_sign = sign if i < j else -sign
                         new_val = val
-                        if ct < 0:
+                        if step < 0:
                             new_val *= prod([q_var[index] for index in range(a + 1, b + 1)])
                         # print(f"{val=} {new_val=}")
                         perm_list.add((new_perm_add, new_sign, new_val, j))
