@@ -3,6 +3,7 @@
 import itertools
 import math
 import random
+from fractions import Fraction
 
 import pytest
 
@@ -50,6 +51,14 @@ def test_pipe_dream_count_matches_rc_graphs_and_monomials(w):
 @pytest.mark.parametrize("w", [Permutation([3, 1, 5, 2, 4]), Permutation([5, 4, 1, 3, 2, 6, 8, 7]), Permutation([2, 7, 1, 5, 3, 8, 4, 6])])
 def test_compiled_pipe_dream_count_matches_python(w):
     assert _accel.pipe_dream_count(w) == RCGraph.count_rc_graphs(w)
+
+
+def test_pipe_dream_count_exceeds_signed_long():
+    # This Grassmannian permutation gives the 5x5 square in 27 variables.
+    # The hook-content formula gives 25661233767033876375, beyond even uint64.
+    w = Permutation([*range(1, 23), *range(28, 33), *range(23, 28)])
+    expected = math.prod(Fraction(27 + j - i, 11 - i - j) for i in range(1, 6) for j in range(1, 6))
+    assert pipe_dream_count(w) == expected
 
 
 @pytest.mark.parametrize("u,v", list(itertools.product(S4, S4))[::7])

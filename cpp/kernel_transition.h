@@ -155,6 +155,12 @@ typedef std::unordered_map<Perm, long, PermHash> CountMemo;
 
 static long count_rec(const Perm& w, int n, CountMemo& memo, long budget);
 
+// Counts are nonnegative. Check before adding, even when the budget is LONG_MAX.
+static long add_count(long total, long part, long budget) {
+    if (part > budget - total) throw TransBudgetExceeded{};
+    return total + part;
+}
+
 // Row 1 of a pipe dream for w has crosses in columns 1..w(1)-1 and a subset of columns > w(1)
 // whose decreasing word s_c (left multiplication, swapping values c, c+1) stays reduced against w.
 // Enumerate the subsets for columns c, c-1, ..., m+1 and recurse on w with row 1 removed.
@@ -169,14 +175,13 @@ static long first_rows(Perm cur, int c, int m, int n, CountMemo& memo, long budg
         if (pc1 < pc) {
             Perm nxt = cur;
             std::swap(nxt.p[pc], nxt.p[pc1]);
-            total += first_rows(nxt, c - 1, m, n, memo, budget);
-            if (total > budget) throw TransBudgetExceeded{};
+            total = add_count(total, first_rows(nxt, c - 1, m, n, memo, budget), budget);
         }
     }
     // the forced crosses s_{m-1} ... s_1 move value m to 1; delete it and standardize
     Perm r = identity_perm();
     for (int i = 1; i < n; ++i) r.p[i - 1] = (uint8_t)(cur.p[i] > m ? cur.p[i] - 1 : cur.p[i]);
-    return total + count_rec(r, n - 1, memo, budget);
+    return add_count(total, count_rec(r, n - 1, memo, budget), budget);
 }
 
 static long count_rec(const Perm& w, int n, CountMemo& memo, long budget) {
