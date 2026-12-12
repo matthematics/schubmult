@@ -1,5 +1,5 @@
 // schub_quantum.h: quantum-step combinatorics shared by the quantum kernels
-// (schub_lib.elem_sym_perms_q / double_elem_sym_q, perm_utils.count_bruhat).
+// (schub_lib.elem_sym_perms_q / double_elem_sym_q).
 
 #pragma once
 
@@ -26,18 +26,15 @@ static inline Mono mono_mul(const Mono& a, const Mono& b) {
     return r;
 }
 
-// perm_utils.count_bruhat
-static inline int count_bruhat(const Perm& a, int i, int j) {
+// As in schub_lib._quantum_bruhat_step: 1 ordinary, -1 q-weighted, 0 inadmissible.
+static inline int quantum_bruhat_step(const Perm& a, int i, int j) {
     int ai = a.p[i], aj = a.p[j];
-    int up = ai < aj ? 1 : -1;
+    if (ai < aj) return bruhat_ascent(a, i, j) ? 1 : 0;
     for (int q = i + 1; q < j; ++q) {
         int aq = a.p[q];
-        if (ai < aq && aq < aj)
-            up += 2;
-        else if (ai > aq && aq > aj)
-            up -= 2;
+        if (aq <= aj || aq >= ai) return 0;
     }
-    return up;
+    return -1;
 }
 
 struct QUp {
@@ -72,10 +69,10 @@ static void elem_sym_perms_q(const Perm& orig, int p, int k, std::vector<QUp>& o
             for (int j = std::min(MAXN - 1, e.last_j); j >= k; --j) {
                 for (int t = 0; t < npos; ++t) {
                     int i = pos[t];
-                    int ct = count_bruhat(up, i, j);
-                    if (ct != 1 && ct != 2 * (i - j) + 1) continue;
+                    int step = quantum_bruhat_step(up, i, j);
+                    if (!step) continue;
                     Mono nq = e.q;
-                    if (ct < 0)
+                    if (step < 0)
                         for (int idx = i; idx < j; ++idx) ++nq.e[idx];  // q_{i+1} ... q_j
                     Perm np = swapped(up, i, j);
                     nxt.push_back({np, nq, j});
