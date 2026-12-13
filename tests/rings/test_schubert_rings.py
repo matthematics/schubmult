@@ -46,6 +46,49 @@ def test_schubert_element_accepts_integer_powers():
     assert element**sympify(2) == element * element
 
 
+@pytest.mark.parametrize("family", ["Sx", "DSx", "QSx", "QDSx", "Gx", "DGx", "QDGx"])
+def test_scalar_division_is_exact_and_preserves_parent(family):
+    import schubmult
+    from schubmult.symbolic import S
+
+    make = getattr(schubmult, family)
+    element = make([2, 1]) + 3 * make([1, 3, 2])
+    original = dict(element)
+
+    assert element / 2 == S.Half * element
+    assert element / Fraction(2, 3) == (3 * S.Half) * element
+    assert (element / 2).ring is element.ring
+    assert element.ring.zero / 2 == element.ring.zero
+    assert dict(element) == original
+
+
+def test_scalar_division_accepts_coefficient_expressions():
+    from schubmult import DSx
+    from schubmult.abc import y
+
+    element = DSx([2, 1]) + 3 * DSx([1, 3, 2])
+    divisor = (1 + y[1]) * (1 + y[2])
+    result = element / divisor
+
+    assert result * divisor == element
+    assert result.ring is element.ring
+
+
+def test_scalar_division_rejects_zero_and_non_scalar_divisors():
+    from schubmult import DSx
+    from schubmult.abc import x
+    from schubmult.symbolic import S
+
+    basis_element = DSx([2, 1])
+    for element in (basis_element, basis_element.ring.zero):
+        for divisor in (0, 0.0, S.Zero):
+            with pytest.raises(ZeroDivisionError):
+                element / divisor
+        for divisor in (basis_element, x[1], x[1] + 1, [1, 2]):
+            with pytest.raises(TypeError):
+                element / divisor
+
+
 def test_strip_zeros_exact_finds_hidden_zeros():
     """Unexpanded coefficients that cancel are invisible to the structural strip_zeros(); exact=True
     removes them by random-point evaluation, agreeing with full coefficient expansion."""
