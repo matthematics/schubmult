@@ -469,8 +469,11 @@ Alias for ``uncode(cd)``: the permutation with Lehmer code ``cd``.
 def has_pattern(pattern)
 ```
 
-Whether ``self`` contains ``pattern`` (a plain list, not necessarily reduced) as a pattern:
-some subsequence of ``self``'s window order-isomorphic to ``pattern``.
+Whether a subsequence of the window has the same relative order as ``pattern``.
+
+Pass a list or tuple, not a ``Permutation``: trailing fixed points are part of
+the pattern and a ``Permutation`` trims them. The window of ``self`` is padded
+with fixed points only if it is shorter than the pattern.
 
 <a id="schubmult.combinatorics.permutation.Permutation.zero_indexed_descents"></a>
 
@@ -768,8 +771,8 @@ Whether ``self`` is dominant with a strictly decreasing ``trimcode``.
 def is_vexillary()
 ```
 
-Whether ``self`` avoids the pattern ``2143`` (equivalently, its Schubert polynomial is a
-single Schur polynomial in the ``trimcode``-shape).
+Whether ``self`` avoids ``2143``: no subsequence ``(a, b, c, d)`` satisfies
+``b < a < d < c``. Runs in linear time.
 
 <a id="schubmult.combinatorics.permutation.Permutation.swap"></a>
 
