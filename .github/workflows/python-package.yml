@@ -47,9 +47,10 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         python -m pip install ruff==0.11.0 build
-        # Editable install with the test extra (pytest, pytest-xdist, mypy, latex2sympy2_extended);
+        # Editable install with the test extra (pytest, pytest-xdist, mypy, latex2sympy2_extended),
+        # plus the web extra (Flask) on Linux for tests/web, which needs SIGALRM and fork;
         # compiles the schubmult_cpp extension (MSVC / clang / gcc)
-        python -m pip install -e ".[test]"
+        python -m pip install -e ".[${{ runner.os == 'Linux' && 'test,web' || 'test' }}]"
     - name: Check the extension loaded
       run: python -c "from schubmult import schubmult_cpp; print(schubmult_cpp.__file__, schubmult_cpp.MAXN)"
     - name: Lint with ruff
@@ -76,6 +77,28 @@ jobs:
         name: dist-${{ matrix.python-version }}
         path: dist/
         retention-days: 30
+
+  # The pure-Python kernels are the fallback when an input exceeds the compiled MAXN or native
+  # integer range, and the reference the C++ kernels are checked against. SCHUBMULT_NO_CPP=1 makes
+  # every dispatch use them; tests/mult/test_accel.py is skipped because it calls the extension directly.
+  pure-python-kernels:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0  # setuptools-scm version
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.14"
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install -e ".[test]"
+    - name: Test with pytest (pure-Python kernels)
+      env:
+        SCHUBMULT_NO_CPP: "1"
+      run: pytest tests/ -n auto --ignore=tests/mult/test_accel.py
 
   # The optional SageMath integration (schubmult.sage). Sage is never a dependency of the package
   # itself (tests/test_api_surface.py::test_package_is_fully_usable_without_sage guards that), so

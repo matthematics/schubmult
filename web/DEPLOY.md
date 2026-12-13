@@ -19,7 +19,7 @@ cd ~/schubmult
 python3.12 -m venv ~/.venvs/schubmult
 source ~/.venvs/schubmult/bin/activate
 pip install --upgrade pip
-pip install -e . flask
+pip install -e ".[web]"
 pip cache purge          # IMPORTANT: pip caches ~400MB of wheels
 ```
 
