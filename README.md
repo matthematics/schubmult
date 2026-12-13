@@ -474,7 +474,7 @@ zensical serve
 ```bash
 git clone https://github.com/matthematics/schubmult.git
 cd schubmult
-pip install -e .
+pip install -e ".[test]"
 pytest
 ```
 
