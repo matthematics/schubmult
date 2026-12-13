@@ -6,6 +6,17 @@ def test_rc_zeroing():
     result = RCGraph([(3,1),(2,)])
     assert rc.zero_out_last_row() == result
 
+
+def test_rc_perm_is_cached():
+    from schubmult import RCGraph
+
+    rc = RCGraph([(3, 2), (3,), ()])
+    perm = rc.perm
+
+    assert rc.__dict__["perm"] is perm
+    assert rc.perm is perm
+
+
 def test_rc_zero_padding():
     from schubmult import RCGraph, BPD
 
