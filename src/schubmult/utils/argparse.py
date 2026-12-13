@@ -39,6 +39,44 @@ def supported_schubert_types(prog_name: str) -> tuple[str, ...]:
     return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double", "grothmult_py", "grothmult_double") else ("A",)
 
 
+def _validate_double_options(parser, prog_name, args):
+    """Reject shared double-variable flags that a CLI cannot honor."""
+    supported = {
+        "schubmult_double": {"--down", "--no-check", "--expand", "--optimizer-message", "--probabilistic"},
+        "schubmult_q_double": {"--optimizer-message", "--probabilistic"},
+        "grothmult_double": {"--expand", "--optimizer-message"},
+        "grothmult_q_double": set(),
+    }.get(prog_name, set())
+    enabled = (
+        ("--down", args.down),
+        ("--no-check", not args.check),
+        ("--expand", args.expa),
+        ("--optimizer-message", args.msg),
+        ("--probabilistic", args.probabilistic),
+    )
+    for flag, is_enabled in enabled:
+        if is_enabled and flag not in supported:
+            parser.error(f"{flag} is not supported for {prog_name}")
+
+    positivity_options = (args.down, not args.check, args.msg)
+    if any(positivity_options) and not (args.display_positive and not args.same):
+        parser.error("--down, --no-check, and --optimizer-message require --display-positive --mixed-var")
+    if (args.down or not args.check) and (
+        prog_name != "schubmult_double" or len(args.perms) != 2 or getattr(args, "coprod", False)
+    ):
+        parser.error("--down and --no-check are supported only for two-factor schubmult_double products")
+    if args.probabilistic and (
+        (prog_name == "schubmult_double" and (args.display_positive or getattr(args, "coprod", False)))
+        or (
+            prog_name == "schubmult_q_double"
+            and (args.slow or args.nilhecke is not None or args.nilhecke_apply is not None)
+        )
+    ):
+        parser.error(f"--probabilistic is not supported in this {prog_name} mode")
+    if args.msg and prog_name == "schubmult_q_double" and (args.nilhecke is not None or args.nilhecke_apply is not None):
+        parser.error("--optimizer-message is not supported with --nil-hecke or --nil-hecke-apply")
+
+
 def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod=True):
     """Parse the common CLI of the ``schubmult_*`` scripts and return ``(args, formatter)``.
 
@@ -158,7 +196,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             "--down",
             action="store_true",
             default=False,
-            help="Reverse multiplication",
+            help="Use the reversed input order when finding a positive form (schubmult_double with --display-positive --mixed-var)",
         )
 
         parser.add_argument(
@@ -276,6 +314,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
     )
 
     args = parser.parse_args(argv)
+    if yz:
+        _validate_double_options(parser, prog_name, args)
     if getattr(args, "multiplicative_variables", False):
         if args.beta is not None and _sym().sympify(args.beta) != -1:
             parser.error("--multiplicative-variables requires --beta=-1")
