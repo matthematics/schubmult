@@ -38,7 +38,7 @@ def _is_int(x):
 
 def _call(f, *args):
     """Call an extension function; return ``None`` on its native-kernel fallback signal."""
-    # RuntimeError is the extension's "exceeds MAXN" signal; let the caller fall back
+    # RuntimeError is the extension's size or integer range signal; let the caller fall back
     try:
         return f(*args)
     except RuntimeError:
@@ -92,7 +92,7 @@ def classical_row_pieri(state, p, typ):
 
 
 def pipe_dream_count(v):
-    """C++ ``S_v(1, ..., 1)``; returns ``None`` if ``v`` exceeds ``MAXN``."""
+    """C++ ``S_v(1, ..., 1)``; returns ``None`` if the size or count exceeds the native range."""
     return _call(_cpp.pipe_dream_count, v)
 
 

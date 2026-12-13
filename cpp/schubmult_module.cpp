@@ -255,7 +255,9 @@ PyObject* py_pipe_dream_count(PyObject*, PyObject* args) {
         PyPerm vp = perm_in(v);
         int n = std::max(2, perm_len(vp));
         if (n > MAXN) die("permutation longer than MAXN");
-        return pyexpr_detail::checked(PyLong_FromLong(pipe_dream_count(perm_from_py(vp), n)));
+        long count = pipe_dream_count(perm_from_py(vp), n);
+        if (count < 0) die("pipe dream count exceeds the native integer range");
+        return pyexpr_detail::checked(PyLong_FromLong(count));
     });
 }
 
