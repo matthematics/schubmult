@@ -137,8 +137,10 @@ class TensorRing(BaseRing):
 
     def mul(self, elem1, elem2):
         """Factorwise product: ``(a_1 (x) ... (x) a_n) * (b_1 (x) ... (x) b_n) = (a_1 b_1) (x) ... (x) (a_n b_n)``,
-        expanding each factor product in its own ring.
+        expanding each factor product in its own ring. Scalars scale every coefficient via ``rmul``.
         """
+        if not isinstance(elem2, BaseRingElement):
+            return self.rmul(elem1, elem2)
         ret_dict = {}
 
         for k1, v1 in elem1.items():

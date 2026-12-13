@@ -270,6 +270,19 @@ def test_double_grothendieck_product_polynomial():
         assert cancel(sympify_sympy(resid)) == 0
 
 
+def test_double_grothendieck_right_scalar_multiplication():
+    from schubmult import DGx
+    from schubmult.abc import y
+
+    elem = DGx([2, 1]) + 3 * DGx([1, 3, 2])
+    original = dict(elem)
+    for scalar in (0, 2, -1, Fraction(1, 2), (y[1] + 1) * (y[2] - 1)):
+        result = elem * scalar
+        assert result == scalar * elem
+        assert result.ring is elem.ring
+    assert dict(elem) == original
+
+
 def test_double_grothendieck_mult_poly():
     from sympy import cancel
     from schubmult import DGx
@@ -277,7 +290,9 @@ def test_double_grothendieck_mult_poly():
     from schubmult.symbolic import expand, sympify_sympy
 
     elem = DGx([1, 3, 2])
-    resid = expand((x[1] * elem).expand() - expand(x[1] * elem.expand()))
+    result = elem * x[1]
+    assert result == x[1] * elem
+    resid = expand(result.expand() - expand(x[1] * elem.expand()))
     assert cancel(sympify_sympy(resid)) == 0
 
 

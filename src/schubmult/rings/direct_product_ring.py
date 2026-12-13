@@ -99,8 +99,10 @@ class DirectProductRing(BaseRing):
         """Componentwise multiplication.
 
         Only terms in the same component interact; cross-component products
-        are zero.
+        are zero. Scalars scale every coefficient via ``rmul``.
         """
+        if not isinstance(elem2, BaseRingElement):
+            return self.rmul(elem1, elem2)
         result = {}
         for (i1, k1), v1 in elem1.items():
             for (i2, k2), v2 in elem2.items():
