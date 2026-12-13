@@ -214,6 +214,36 @@ def test_parabolic_display_positive_mixed_var(u, v, blocks):
         assert re.search(r"-(?!\s*(\d+\*)?z_)", str(val)) is None, val
 
 
+@pytest.mark.parametrize(
+    ("perms", "blocks"),
+    [
+        (((1, 3, 2),) * 3, None),
+        (((2, 1),) * 3, (1, 2)),
+    ],
+)
+@pytest.mark.parametrize("slow", [False, True])
+def test_multifactor_display_positive_mixed_var(perms, blocks, slow):
+    from schubmult._scripts.schubmult_q_double import main
+    from schubmult.symbolic import expand
+
+    argv = ["schubmult_q_double", "--mixed-var", "--display-mode", "raw"]
+    if slow:
+        argv.append("--basic-pieri")
+    for i, perm in enumerate(perms):
+        if i:
+            argv.append("-")
+        argv.extend(map(str, perm))
+    if blocks:
+        argv.extend(["--parabolic", *map(str, blocks)])
+
+    raw = main(argv)
+    positive = main([*argv, "--display-positive"])
+    assert raw
+    assert raw.keys() == positive.keys()
+    for w, value in raw.items():
+        assert expand(value - positive[w]) == 0
+
+
 if __name__ == "__main__":
     # test_coeff_equal_exec()
     test_with_same_args_exec()
