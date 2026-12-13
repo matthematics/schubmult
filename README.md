@@ -161,9 +161,10 @@ alphabets, coerce them into a common parent, for example
 quantum Schubert classes of a signed permutation `w` in the rank-`rank` flag
 variety; elements print as e.g. `QSCx((-2, 1), 2)`. Their ring is
 `QuantumClassicalSchubertRing(rank, typ)`. They compute non-equivariant quantum products
-in **fixed rank**, without SageMath. For complete flags the kernel uses Peterson's
-isomorphism and affine Grassmannian localization with exact rational arithmetic,
-not a Chevalley formula ([Lam--Shimozono](https://arxiv.org/abs/0705.1386)).
+in **fixed rank**, without SageMath. For complete flags, a divisor factor uses the
+quantum Chevalley formula. Other nontrivial products use Peterson's isomorphism
+and affine Grassmannian localization with exact rational arithmetic
+([Lam--Shimozono](https://arxiv.org/abs/0705.1386)).
 
 ```python
 from schubmult import QSCx, SignedPermutation

@@ -1,7 +1,7 @@
 """Finite-rank quantum cohomology of flags in types B/C/D, without Sage.
 
 This is a Schubert-class multiplication API, not a quantum polynomial
-presentation. Products use Peterson localization rather than a Chevalley rule.
+presentation. Full flags use quantum Chevalley for divisors and Peterson localization otherwise.
 Partial flags use Peterson--Woodward or, for maximal isotropic spaces, classical multiplication.
 """
 
