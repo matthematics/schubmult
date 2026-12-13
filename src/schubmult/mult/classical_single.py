@@ -472,8 +472,7 @@ def classical_elem_sym_pieri(v: SignedPermutation, k: int, p: int, typ: str = "C
 def schubmult_classical_py(perm_dict: Mapping, v: SignedPermutation, typ: str = "C") -> dict[SignedPermutation, object]:
     """Multiply ``sum_u perm_dict[u] X_u`` by ``X_v`` for single (Billey–Haiman) ``X = B``, ``C`` or ``D``.
 
-    Agrees with ``schubmult_classical_double(perm_dict, v, None, typ)``, computed from Pieri vehicles
-    instead of the mixed basis; see the module docstring.
+    Uses the same Pieri structure constants as the single specialization of ``schubmult_classical_double``.
     """
     typ = _check_type(typ)
     v = _index(v, typ)

@@ -3,6 +3,7 @@ import sys
 import pytest
 
 from schubmult import ClassicalSchubertRing, DSBx, DSCx, DSDx, SBx, SCx, SDx, SignedPermutation
+from schubmult.mult import classical_double
 from schubmult.symbolic import Symbol, expand
 from schubmult.symbolic.poly.variables import GeneratingSet
 
@@ -19,6 +20,13 @@ def test_products():
     assert DSBx([-1]) * DSBx([-1]) == DSBx([-2, 1]) + y[1] * DSBx([-1])
     assert SCx([-1]) ** 2 == 2 * SCx([-2, 1])
     assert SBx([-1]) ** 2 == SBx([-2, 1])
+
+
+@pytest.mark.parametrize(("ring", "u", "w", "c"), [(SBx, [-1], [-2, 1], 1), (SCx, [-1], [-2, 1], 2), (SDx, [-2, -1], [-3, -1, 2], 1)])
+def test_single_ring_products_bypass_mixed_basis_reference(ring, u, w, c, monkeypatch):
+    monkeypatch.setattr(classical_double, "_single_product", lambda *_: pytest.fail("ordinary product used the mixed-basis reference"))
+    factor = (y[1] - z[1]) ** 2
+    assert (factor * ring(u)) * ring(u) == (c * factor) * ring(w)
 
 
 @pytest.mark.parametrize("X", [DSCx, DSBx])
