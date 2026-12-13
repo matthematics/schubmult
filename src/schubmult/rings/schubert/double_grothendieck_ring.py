@@ -346,8 +346,9 @@ class DoubleGrothendieckRing(BaseSchubertRing):
         return self.from_dict({k: v * self.domain_new(x) for k, v in elem.items()})
 
     def mul(self, elem, other):
-        """Ring product via ``_best_effort_grothmult_double``."""
-        # return self.from_double_schubert_elem(self._as_schub(elem) * other.ring._as_schub(other))
+        """Multiply ring elements via ``_best_effort_grothmult_double``; use the base path for scalars and expressions."""
+        if not isinstance(other, BaseSchubertElement):
+            return super().mul(elem, other)
         return self._best_effort_grothmult_double(elem, other)
 
     def from_expr(self, expr):

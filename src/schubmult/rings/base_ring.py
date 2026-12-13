@@ -61,14 +61,8 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
         pass
 
     def simplify(self):
-        """Simplify the coefficients of the elements of this ring."""
-        new_elem = self.__class__(self)
-        for key in self:
-            try:
-                new_elem[key] = new_elem[key].simplify()
-            except AttributeError:
-                pass
-        return new_elem
+        """Return a copy in the same ring, simplifying coefficients that support ``simplify()``."""
+        return self.ring.from_dict({key: value.simplify() if hasattr(value, "simplify") else value for key, value in self.items()})
 
 
     def _sympystr(self, printer):
