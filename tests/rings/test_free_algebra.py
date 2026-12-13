@@ -116,6 +116,15 @@ def test_schubert_basis_transitions(basis):
     assert schub_elem2 == schub_elem
 
 
+def test_scalar_division_does_not_replace_free_algebra_skewing():
+    from schubmult import ASx
+
+    element = ASx([2, 1], 2)
+    assert element / [2, 1] == ASx([], 2)
+    with pytest.raises(NotImplementedError):
+        element / 2
+
+
 @pytest.mark.parametrize("basis", [WordBasis, SchubertBasis, ElementaryBasis, FundamentalSlideBasis, ForestBasis, MonomialSlideBasis, KeyBasis, SchurElementaryBasis, GrothendieckBasis, GroveBasis, GlideBasis, LascouxBasis])
 def test_basis_product_matches_word_concatenation(basis):
     left_word = FA(2)

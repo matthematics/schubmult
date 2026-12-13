@@ -101,6 +101,52 @@ def test_unique_representation():
 
 
 @pytest.mark.parametrize(
+    "make",
+    [
+        DoubleSchubertPolynomialRing,
+        QuantumSchubertPolynomialRing,
+        QuantumDoubleSchubertPolynomialRing,
+        GrothendieckPolynomialRing,
+        DoubleGrothendieckPolynomialRing,
+    ],
+)
+@pytest.mark.parametrize("raw", [False, True])
+def test_scalar_division(make, raw):
+    ring = make(QQ, raw_coefficients=raw)
+    element = ring([2, 1]) + 3 * ring([1, 3, 2])
+    original = dict(element)
+
+    for divisor in (2, QQ(3) / 2):
+        result = element / divisor
+        assert result == (QQ.one() / divisor) * element
+        assert result.parent() is ring
+    assert ring.zero() / 2 == ring.zero()
+    assert dict(element) == original
+
+    for numerator in (element, ring.zero()):
+        for divisor in (0, ring.base_ring().zero()):
+            with pytest.raises(ZeroDivisionError):
+                numerator / divisor
+
+
+@pytest.mark.parametrize("make", [DoubleSchubertPolynomialRing, QuantumSchubertPolynomialRing, QuantumDoubleSchubertPolynomialRing])
+def test_scalar_division_over_integers_requires_exact_quotients(make):
+    ring = make(ZZ)
+    element = ring([2, 1])
+    assert (2 * element) / 2 == element
+    with pytest.raises(ValueError, match="not divisible"):
+        element / 2
+
+
+def test_scalar_division_preserves_polynomial_divisors(X):
+    element = X([2, 1])
+    divisor = X.base_ring().gen()[1] + 1
+    assert (divisor * element) / divisor == element
+    with pytest.raises(ValueError, match="not divisible"):
+        element / divisor
+
+
+@pytest.mark.parametrize(
     "native,sage_parent",
     [
         (Sx, SchubertPolynomialRing(QQ)),

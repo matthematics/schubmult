@@ -184,6 +184,22 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
         except CoercionFailed:
             return NotImplemented
 
+    def __truediv__(self, other):
+        """Divide by a nonzero coefficient scalar, retaining this ring and basis.
+
+        Integer and rational divisors preserve exact arithmetic. Ring elements and
+        expressions outside the coefficient domain are not supported as divisors.
+        """
+        try:
+            scalar = self.ring.domain_new(other)
+        except CoercionFailed:
+            raise TypeError("Division requires a scalar coefficient") from None
+        # SymEngine's is_zero is only defined for numbers, including floating zero.
+        if scalar == 0 or (getattr(scalar, "is_Number", False) and scalar.is_zero):
+            raise ZeroDivisionError("division by zero")
+        reciprocal = S.One / scalar
+        return self.ring.from_dict({key: value * reciprocal for key, value in self.items()})
+
     def coproduct(self):
         """Coproduct into the tensor square ring, via ``ring.coproduct_on_basis``."""
         result = (self.ring@self.ring).zero

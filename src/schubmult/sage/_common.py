@@ -93,6 +93,24 @@ def _coefficient_variables(c):
 
 
 class SchubmultBackedElement(CombinatorialFreeModule.Element):
+    def __truediv__(self, other):
+        r"""Divide by a coefficient, preserving the parent and its coefficient-division rules.
+
+        EXAMPLES::
+
+            sage: from schubmult.sage import DoubleSchubertPolynomialRing
+            sage: X = DoubleSchubertPolynomialRing(QQ)
+            sage: X([2, 1]) / 2
+            1/2*X_y[2, 1]
+        """
+        divisor = self.base_ring()(other)
+        if not divisor:
+            raise ZeroDivisionError("division by zero")
+        if self.parent()._raw:
+            # Raw coefficients support division, but not Sage's quo_rem-based hook.
+            return self * ~divisor
+        return super().__truediv__(divisor)
+
     def _repr_(self):
         P = self.parent()
         if not P._raw:

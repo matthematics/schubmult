@@ -34,6 +34,12 @@ def test_right_scalar_multiplication_rejects_invalid_operand(product_element):
         product_element * object()
 
 
+def test_scalar_division_preserves_product_ring(product_element):
+    result = product_element / 2
+    assert result == S.Half * product_element
+    assert result.ring is product_element.ring
+
+
 def test_simplify_preserves_parent_and_input(product_element):
     ring = product_element.ring
     a = sympify_sympy(Symbol("a"))

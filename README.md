@@ -84,6 +84,11 @@ w.code, w.inv, w.descents()                  # ([2, 0, 1], 3, {0, 2})
 
 Ring objects: `Sx` (single), `DSx` (double), `QSx`/`QDSx` (quantum, quantum double), `QPSx`/`QPDSx` (parabolic quantum), `Gx`/`DGx` (single/double Grothendieck). Elements are dictionaries `{Permutation: coefficient}` with `*`, `+`, `.expand()`, `.coproduct()`, and change of basis between them. The underlying multiplication kernels live in `schubmult.mult` (`single`, `double`, `quantum`, `quantum_double`, `groth`, `groth_double`).
 
+Scalar division preserves the ring and basis: `Sx([2, 1]) / 2` has the exact coefficient
+`1/2`. Nonzero coefficient expressions, such as `y[1] + 1`, are also valid divisors;
+ring elements and polynomials in the primary `x` variables are not. Division by zero
+raises `ZeroDivisionError`.
+
 `QDGx` constructs stable quantum double Grothendieck elements, with symbolic beta by default.
 It supports linear combinations, kernel multiplication, coefficient simplification, and explicit
 polynomial expansion; `QDGx(w, "0")` uses the zero coefficient alphabet. The ring class is
@@ -442,6 +447,8 @@ sage: X([3, 1, 2]) * X([2, 1])
 (y_2-y_0)*X_y[3, 1, 2] + X_y[4, 1, 2, 3]
 sage: X([3, 1, 2]).expand()
 x0^2 - x0*y0 - x0*y1 + y0*y1
+sage: X([2, 1]) / 2
+1/2*X_y[2, 1]
 sage: G = QuantumSchubertPolynomialRing(QQ, parabolic=(2, 3))   # QH^*(Gr(2, 5))
 sage: G([3, 5, 1, 2, 4]) * G([1, 3, 2])
 q_0*Xq[1, 3, 2] + Xq[3, 6, 1, 2, 4, 5] + Xq[4, 5, 1, 2, 3]
