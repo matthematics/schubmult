@@ -125,6 +125,29 @@ def test_scalar_division_does_not_replace_free_algebra_skewing():
         element / 2
 
 
+def test_free_algebra_equality_respects_basis():
+    from schubmult import AGx, ASx, FreeAlgebra
+    from schubmult.rings.free_algebra import SchubertBasis, WordBasis
+
+    same_basis = FreeAlgebra(SchubertBasis)
+    assert ASx == same_basis
+    assert hash(ASx) == hash(same_basis)
+
+    schubert_element = ASx([2, 3, 1])
+    grothendieck_element = AGx([2, 3, 1])
+    assert schubert_element.ring != grothendieck_element.ring
+    assert schubert_element != grothendieck_element
+    with pytest.raises(ValueError, match="identical rings"):
+        schubert_element + grothendieck_element
+    with pytest.raises(ValueError, match="identical rings"):
+        schubert_element - grothendieck_element
+
+    schubert_word = schubert_element.change_basis(WordBasis)
+    grothendieck_word = grothendieck_element.change_basis(WordBasis)
+    assert schubert_word.ring == grothendieck_word.ring
+    assert schubert_word != grothendieck_word
+
+
 @pytest.mark.parametrize("basis", [WordBasis, SchubertBasis, ElementaryBasis, FundamentalSlideBasis, ForestBasis, MonomialSlideBasis, KeyBasis, SchurElementaryBasis, GrothendieckBasis, GroveBasis, GlideBasis, LascouxBasis])
 def test_basis_product_matches_word_concatenation(basis):
     left_word = FA(2)
