@@ -175,6 +175,8 @@ def main(argv=None):
                         traceback.print_exc()
                         print(f"error; write to schubmult@gmail.com with the case {perms=} {perm=} {val=}")
                         return 1
+                if args.expa:
+                    val = expand(val)
                 raw_result_dict[perm] = val
                 if pr and formatter:
                     print(f"{str(perm)!s:>{width}}  {formatter(val)}", flush=True)

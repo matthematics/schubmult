@@ -239,6 +239,8 @@ def _display_full(
     var3,
     check=True,
 ):
+    if args.expa:
+        coeff_dict = {w: expand(c) for w, c in coeff_dict.items()}
     raw_result_dict = {}
     perms = args.perms
     ascode = args.ascode
