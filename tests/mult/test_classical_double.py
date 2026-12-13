@@ -4,7 +4,7 @@ import pytest
 
 from schubmult.combinatorics.signed_permutation import SignedPermutation as SP
 from schubmult.mult._classical_double_pieri import _evaluate_at_point, _nonzero_coefficients
-from schubmult.mult.classical_double import _classical_product, classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
+from schubmult.mult.classical_double import _classical_product, _single_product, classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
 from schubmult.mult.classical_single import classical_elem_sym_pieri, classical_theta_pieri, schubmult_classical_py
 from schubmult.mult.schur_q import p_monomial_coefficient, q_product
 from schubmult.symbolic import S, Symbol, expand
@@ -111,7 +111,7 @@ def test_pieri_kernel_matches_mixed_basis_kernel(typ):
     W4 = [w for w in SP.all_permutations(4) if typ != "D" or w.sign_changes % 2 == 0]
     pairs = [(u, v) for u in W3 for v in W3] + [tuple(random.sample(W4, 2)) for _ in range(4)]
     for u, v in pairs:
-        assert schubmult_classical_py({u: 1}, v, typ) == schubmult_classical_double({u: 1}, v, None, typ), (u, v)
+        assert schubmult_classical_py({u: 1}, v, typ) == _single_product(u, v, typ), (u, v)
     if typ == "D":
         perm_dict, v = {SP([-2, -1, 3]): 3, SP([1, -3, -2]): -2}, SP([-1, 3, -2])
     else:

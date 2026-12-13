@@ -15,8 +15,9 @@ Schubert polynomial), IMN give the explicit expansion (Cor. 8.10 and Lemma 8.11)
 
 over length-additive factorizations with ``a, b`` in ``S_infinity``, where ``F_v = C_v(0, 0; x)`` is the
 type C Stanley symmetric function. Equivalently ``C_w(z, t; x) = sum_{w = a v} S_{a^{-1}}(-t) C_v(z, 0; x)``,
-a unitriangular change of basis to the single (Billey–Haiman) polynomials. Single products are computed
-with integer arithmetic: the mixed expansions are multiplied with the shifted Littlewood–Richardson rule of
+a unitriangular change of basis to the single (Billey–Haiman) polynomials. Single products use the
+integer Pieri kernel in `classical_single`. In the independent reference calculation, the mixed
+expansions are multiplied with the shifted Littlewood–Richardson rule of
 `schur_q` and the type A kernel `schubmult_py`, and the result is converted back to the ``C_w`` basis by
 peeling leading terms: writing ``w = w_lambda b`` with ``w_lambda`` Grassmannian, ``Q_lambda S_b`` is the
 unique term of ``C_w`` maximizing ``(l(b), |lambda|)``, with coefficient ``1``. For double and mixed-alphabet
@@ -330,6 +331,7 @@ def schubmult_classical_double(perm_dict: Mapping, v: SignedPermutation, coeff_g
     coefficient alphabets, or integers when both are single. Type B uses ``B_w = 2^{-s(w)} C_w``.
     """
     from ._classical_double_pieri import pieri_product
+    from .classical_single import _structure_constants
 
     typ = _check_type(typ)
     if coeff_genset2 is None:
@@ -341,7 +343,7 @@ def schubmult_classical_double(perm_dict: Mapping, v: SignedPermutation, coeff_g
     out: dict[SignedPermutation, object] = {}
     for u, cu in perm_dict.items():
         u = _index(u, typ)
-        terms = _single_product(u, v, typ) if single else pieri_product(u, v, y, z, typ)
+        terms = _structure_constants(u, v, typ) if single else pieri_product(u, v, y, z, typ)
         for w, c in terms.items():
             out[w] = out.get(w, S.Zero) + cu * c
     return {w: c for w, c in out.items() if c != S.Zero}
