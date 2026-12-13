@@ -169,6 +169,8 @@ class AffineSignedPermutation:
 
     @cached_property
     def length(self) -> int:
+        if not any(self.translation):
+            return self.finite.inv - (self.finite.sign_changes if self.typ == "D" else 0)
         inverse = ~self.finite
         return sum(abs(_dot(beta, self.translation) - (not _positive(_act(inverse, beta)))) for beta in self._roots.positive)
 

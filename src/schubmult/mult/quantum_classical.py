@@ -3,7 +3,8 @@
 Peterson's isomorphism (Lam--Shimozono, arXiv:0705.1386) turns a product into
 affine Grassmannian homology. Billey's subword localization formula and a
 triangular solve express homology classes in the fixed-point basis, where
-Pontryagin multiplication adds translations. No Chevalley formula is used.
+Pontryagin multiplication adds translations. For a divisor factor, the quantum
+Chevalley formula gives the product directly from finite positive roots.
 
 Only coefficients of homological degree zero are retained. They are constants,
 so evaluating the torus at the regular point epsilon_i = i is exact, not random
@@ -17,7 +18,7 @@ from collections.abc import Mapping
 from fractions import Fraction
 from functools import lru_cache
 
-from schubmult.combinatorics.affine_signed_permutation import AffineSignedPermutation, Vector
+from schubmult.combinatorics.affine_signed_permutation import AffineSignedPermutation, Vector, _dot
 from schubmult.combinatorics.signed_permutation import SignedPermutation
 from schubmult.mult._classical_parabolic import maximal_isotropic_product, parabolic_nodes, peterson_woodward
 from schubmult.symbolic import S
@@ -39,6 +40,18 @@ def _normalize_q_var(q_var):
 class _PetersonLocalization:
     def __init__(self, typ: str, rank: int):
         self.identity = AffineSignedPermutation(typ, rank)
+        self.simple = tuple(AffineSignedPermutation.simple(typ, rank, i) for i in range(rank + 1))
+
+    @lru_cache(maxsize=4096)
+    def _grassmannian_ascent(self, i: int, v: AffineSignedPermutation) -> AffineSignedPermutation | None:
+        """Return s_i v only if it is a longer minimal representative, assuming v is minimal."""
+        beta, k = self.identity._roots.simple[i]
+        # The delta coefficient of v^{-1}(alpha_i) is k + <beta, translation>.
+        # Negative means a descent; zero means s_i v stays in the same finite
+        # right coset. Only a strictly positive level gives a Grassmannian ascent.
+        if k + _dot(beta, v.translation) <= 0:
+            return None
+        return self.simple[i] * v
 
     @lru_cache(maxsize=256)
     def row(self, y: AffineSignedPermutation) -> dict[AffineSignedPermutation, int]:
@@ -47,15 +60,15 @@ class _PetersonLocalization:
         letters = []
         for i in y.reduced_word():
             beta, _ = prefix.action(y._roots.simple[i])
-            letters.append((AffineSignedPermutation.simple(y.typ, y.rank, i), sum((j + 1) * c for j, c in enumerate(beta))))
-            prefix = prefix.mul_simple(i)
+            letters.append((i, sum((j + 1) * c for j, c in enumerate(beta))))
+            prefix = prefix * self.simple[i]
         row = {self.identity: 1}
         # Every reduced suffix of a minimal right coset representative is minimal.
         # Reading the weighted subwords backwards avoids building the full interval.
-        for s, weight in reversed(letters):
+        for i, weight in reversed(letters):
             for v, c in tuple(row.items()):
-                sv = s * v
-                if sv.is_grassmannian and sv.length > v.length:
+                sv = self._grassmannian_ascent(i, v)
+                if sv is not None:
                     row[sv] = row.get(sv, 0) + weight * c
         return row
 
@@ -101,12 +114,45 @@ def _localization(typ: str, rank: int) -> _PetersonLocalization:
     return _PetersonLocalization(typ, rank)
 
 
-@lru_cache(maxsize=256)
-def _structure_constants(u: AffineSignedPermutation, v: AffineSignedPermutation) -> tuple[tuple[SignedPermutation, Vector, int], ...]:
-    if not u.length:
-        return ((v.finite, (0,) * u.rank, 1),)
-    if not v.length:
-        return ((u.finite, (0,) * u.rank, 1),)
+@lru_cache(maxsize=32)
+def _chevalley_roots(typ: str, rank: int) -> tuple[tuple[SignedPermutation, Vector], ...]:
+    """Finite positive-root reflections paired with their degrees in simple coroots."""
+    identity = AffineSignedPermutation(typ, rank)
+    roots = []
+    for beta in identity._roots.positive:
+        norm = _dot(beta, beta)
+        degree = identity.coroot_coordinates(tuple(2 * c // norm for c in beta))
+        window = list(range(1, rank + 1))
+        i, *other = (k for k, c in enumerate(beta) if c)
+        if other:  # e_j - e_i swaps the positions; e_j + e_i also negates both.
+            (j,) = other
+            sign = -beta[i] * beta[j]
+            window[i], window[j] = sign * (j + 1), sign * (i + 1)
+        else:
+            window[i] = -(i + 1)
+        roots.append((SignedPermutation(window), degree))
+    return tuple(roots)
+
+
+def _quantum_chevalley(node: int, w: AffineSignedPermutation) -> tuple[tuple[SignedPermutation, Vector, int], ...]:
+    """Quantum Chevalley in G/B: the weight pairing is the node's simple-coroot coefficient."""
+    zero = (0,) * w.rank
+    result = []
+    for reflection, degree in _chevalley_roots(w.typ, w.rank):
+        coeff = degree[node]
+        if not coeff:
+            continue
+        ws = w.finite * reflection
+        delta = AffineSignedPermutation(w.typ, w.rank, ws).length - w.length
+        if delta == 1:
+            result.append((ws, zero, coeff))
+        elif delta == 1 - 2 * sum(degree):
+            result.append((ws, degree, coeff))
+    return tuple(result)
+
+
+def _peterson_structure_constants(u: AffineSignedPermutation, v: AffineSignedPermutation) -> tuple[tuple[SignedPermutation, Vector, int], ...]:
+    """Full-flag product by affine localization, also valid for divisor factors."""
     left, lam = u.peterson_lift()
     right, mu = v.peterson_lift()
     result = []
@@ -118,6 +164,19 @@ def _structure_constants(u: AffineSignedPermutation, v: AffineSignedPermutation)
             raise ArithmeticError(f"invalid quantum structure constant for {u.finite} * {v.finite}: {(x.finite, degrees, c)}")
         result.append((x.finite, degrees, int(c)))
     return tuple(result)
+
+
+@lru_cache(maxsize=256)
+def _structure_constants(u: AffineSignedPermutation, v: AffineSignedPermutation) -> tuple[tuple[SignedPermutation, Vector, int], ...]:
+    if not u.length:
+        return ((v.finite, (0,) * u.rank, 1),)
+    if not v.length:
+        return ((u.finite, (0,) * u.rank, 1),)
+    if u.length == 1:
+        return _quantum_chevalley(u._roots.reflections.index(u.finite), v)
+    if v.length == 1:
+        return _quantum_chevalley(v._roots.reflections.index(v.finite), u)
+    return _peterson_structure_constants(u, v)
 
 
 def quantum_classical_structure_constants(u, v, rank: int, typ: str = "C", *, parabolic=()) -> dict[tuple[SignedPermutation, Vector], int]:

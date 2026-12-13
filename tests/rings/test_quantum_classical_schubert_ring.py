@@ -4,9 +4,39 @@ import sys
 import pytest
 
 from schubmult import AffineSignedPermutation, ClassicalSchubertRing, DSx, Permutation, QSBx, QSCx, QSDx, QuantumClassicalSchubertRing, SignedPermutation
-from schubmult.mult import quantum_classical_structure_constants, schubmult_classical_q
+from schubmult.mult import quantum_classical, quantum_classical_structure_constants, schubmult_classical_q
 from schubmult.mult.quantum import schubmult_q_fast
 from schubmult.symbolic.poly.variables import CustomGeneratingSet, GeneratingSet, MaskedGeneratingSet
+
+
+@pytest.mark.parametrize(("typ", "rank"), [("B", 2), ("C", 2), ("D", 3)])
+def test_divisor_fast_path_matches_peterson(typ, rank, monkeypatch):
+    reference = quantum_classical._peterson_structure_constants
+    monkeypatch.setattr(quantum_classical, "_peterson_structure_constants", lambda *_: pytest.fail("divisor used localization"))
+    for w in SignedPermutation.all_permutations(rank):
+        if typ == "D" and w.sign_changes % 2:
+            continue
+        v = AffineSignedPermutation(typ, rank, w)
+        for i in range(rank):
+            s = AffineSignedPermutation.simple(typ, rank, i)
+            expected = {(x, d): c for x, d, c in reference(s, v)}
+            assert quantum_classical_structure_constants(s.finite, w, rank, typ) == expected
+
+
+@pytest.mark.parametrize(("typ", "rank"), [("B", 3), ("C", 3), ("D", 4)])
+def test_grassmannian_ascent_matches_length_and_minimality(typ, rank):
+    loc = quantum_classical._PetersonLocalization(typ, rank)
+    frontier = {loc.identity}
+    for _ in range(8):
+        following = set()
+        for v in frontier:
+            for i, s in enumerate(loc.simple):
+                sv = s * v
+                expected = sv if sv.length > v.length and sv.is_grassmannian else None
+                assert loc._grassmannian_ascent(i, v) == expected
+                if expected is not None:
+                    following.add(expected)
+        frontier = following
 
 
 @pytest.mark.parametrize(
