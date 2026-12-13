@@ -76,6 +76,17 @@ writing/cas-common.sty
 writing/cas-model2-names.bst
 writing/cas-sc.cls
 wordpress-plugin/schubmult-embed.zip
+/schubmult-embed.zip
+/package_api.html
+/generate_test_cmd_lines.sh
+/test_cmd_lines.dat
+/_lscripts/qkey.ipynb
+/_lscripts/bench_lrcalc/harness_c
+/_lscripts/bench_lrcalc/harness_rs
+/_lscripts/bench_lrcalc/harness_sm
+/_lscripts/bench_lrcalc/scaling_feat
+/_lscripts/bench_lrcalc/scaling_pairs
+/_lscripts/bench_lrcalc/scaling_pairs_stats
 
 # Coverage
 .coverage
