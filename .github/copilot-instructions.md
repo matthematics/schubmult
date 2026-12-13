@@ -51,7 +51,7 @@ pytest -k "test_root_tableau"    # Specific test pattern
 
 ### Building & Installation
 ```bash
-pip install -e .                 # Editable dev install
+pip install -e ".[test]"         # Editable dev install with test dependencies
 python -m build                  # Build distribution packages
 ```
 - Uses `setuptools>=61.0` backend with PEP 621 metadata in `pyproject.toml`

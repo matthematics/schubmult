@@ -46,9 +46,10 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        python -m pip install ruff==0.11.0 mypy pytest pytest-xdist build
-        # Editable install; compiles the schubmult_cpp extension (MSVC / clang / gcc)
-        python -m pip install -e .
+        python -m pip install ruff==0.11.0 build
+        # Editable install with the test extra (pytest, pytest-xdist, mypy, latex2sympy2_extended);
+        # compiles the schubmult_cpp extension (MSVC / clang / gcc)
+        python -m pip install -e ".[test]"
     - name: Check the extension loaded
       run: python -c "from schubmult import schubmult_cpp; print(schubmult_cpp.__file__, schubmult_cpp.MAXN)"
     - name: Lint with ruff
