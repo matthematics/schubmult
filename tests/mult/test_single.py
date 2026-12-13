@@ -89,13 +89,14 @@ def test_schubmult_py_down_nontrivial_v():
 
 
 def test_schubmult_py_pure_python_matches_dispatcher():
-    # the pure-Python kernel can leave explicit zero entries (from cancelling v-paths)
-    # that the C++ kernel omits, so compare with zeros stripped.
+    # the pure-Python kernel must omit zero coefficients (from cancelling v-paths, or across
+    # signed input terms) exactly as the C++ kernel does, so compare the dicts unfiltered.
     for u in S4:
         for v in S4:
-            pure = {w: c for w, c in _schubmult_py_python({u: S.One}, v).items() if c != 0}
-            fast = {w: c for w, c in schubmult_py({u: S.One}, v).items() if c != 0}
-            assert pure == fast, (u, v)
+            assert _schubmult_py_python({u: S.One}, v) == schubmult_py({u: S.One}, v), (u, v)
+    for (u1, u2), v in itertools.product(itertools.combinations(S4, 2), S3):
+        d = {u1: 2, u2: -1}
+        assert _schubmult_py_python(d, v) == schubmult_py(d, v), (u1, u2, v)
 
 
 def test_schubmult_py_falls_back_to_pure_python_when_accel_unavailable(monkeypatch):
