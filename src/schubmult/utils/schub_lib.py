@@ -628,13 +628,15 @@ def elem_sym_perms_q(orig_perm, p, k, q_var=q_var):
 
 def elem_sym_perms_q_op(orig_perm, p, k, n, q_var=q_var):
     """Adjoint (downward) version of `elem_sym_perms_q` on permutations padded to length ``n``."""
+    if n < max(k, len(orig_perm)):
+        raise ValueError(f"Nil-Hecke rank N={n} must be at least {max(k, len(orig_perm))}")
     total_list = [(orig_perm, 0, 1)]
     up_perm_list = [(orig_perm, 1, k)]
     for pp in range(p):
         perm_list = []
         for up_perm, val, last_j in up_perm_list:
             up_perm2 = [*up_perm]
-            if len(up_perm) < n:
+            if len(up_perm2) < n:
                 up_perm2 += [i + 1 for i in range(len(up_perm2), n)]
             pos_list = [i for i in range(k) if (i >= len(orig_perm) and up_perm2[i] == i + 1) or (i < len(orig_perm) and up_perm2[i] == orig_perm[i])]
             for j in range(last_j, n):
