@@ -143,6 +143,8 @@ def nil_hecke(perm_dict, v, n, var2=None, var3=None):
     ``elem_sym_perms_q_op`` moves (bounded by ``n``) with ``up`` and ``up2`` swapped in the
     coefficient function.
     """
+    if n < len(v):
+        raise ValueError(f"Nil-Hecke rank N={n} must be at least {len(v)} for permutation {v}")
     if v == Permutation([1, 2]):
         return perm_dict
     th = (~v).strict_theta()

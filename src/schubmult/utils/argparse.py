@@ -264,7 +264,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
                 default=None,
                 dest="nilhecke",
                 metavar="N",
-                help="Substitute up to N of Fomin-Gelfand-Postnikov commuting difference operators",
+                help="Use rank N for the Fomin-Gelfand-Postnikov commuting difference-operator expansion",
             )
 
             parser.add_argument(
@@ -274,7 +274,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
                 default=None,
                 dest="nilhecke_apply",
                 metavar="N",
-                help="Substitute commuting difference operators for perm1, then apply to Schub indexed by perm2",
+                help="Use rank N to expand perm1 into commuting difference operators, then apply to Schub indexed by perm2",
             )
 
     disp_mode_list = ["basic", "sympy", "pretty", "latex", "raw"]

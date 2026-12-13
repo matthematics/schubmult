@@ -23,7 +23,6 @@ from schubmult.mult.quantum_double import (
     schubmult_q_double_fast,
 )
 from schubmult.symbolic.functions import efficient_subs
-from schubmult.symbolic.poly.schub_poly import div_diff
 from schubmult.symbolic.poly.variables import GeneratingSet
 from schubmult.utils.perm_utils import add_perm_dict
 
@@ -188,12 +187,14 @@ def main(argv=None):
         iterative_q_posified = q_display_positive and len(perms) > 2
 
         if nilhecke:
-            coeff_dict = nil_hecke({Permutation([1, 2]): 1}, perms[0], nil_N)
+            coeff_dict = nil_hecke({Permutation([1, 2]): 1}, perms[0], nil_N, var2, var3)
         elif nilhecke_apply:
             coeff_dict0 = nil_hecke({Permutation([1, 2]): 1}, perms[0], nil_N, var2, var2)
-            coeff_dict = {Permutation([]): 0}
-            for v in coeff_dict0:
-                coeff_dict[Permutation([])] += coeff_dict0[v] * div_diff(v, perms[1], var2, var3)
+            from schubmult.rings.schubert.double_schubert_ring import DSx
+            from schubmult.rings.schubert.nil_hecke import NilHeckeRing
+
+            operator = NilHeckeRing(var2).from_dict(coeff_dict0)
+            coeff_dict = dict(operator.apply(DSx(perms[1], genset=var3)))
         else:
             coeff_dict = {perms[0]: 1}
             for perm in perms[1:]:
