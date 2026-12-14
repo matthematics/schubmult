@@ -130,7 +130,10 @@ def schubmult_q_fast(perm_dict, v, q_var=_vars.q_var):
 
 
 def _schubmult_q_fast_python(perm_dict, v, q_var=_vars.q_var):
-    """Pure-Python implementation of ``schubmult_q_fast``; see there for the contract."""
+    """Pure-Python implementation of ``schubmult_q_fast``; see there for the contract.
+
+    Omit explicit zero coefficients produced by the recursion, as in the compiled kernel.
+    """
     if v.inv == 0:
         return perm_dict
     th = (~v).medium_theta()
@@ -223,7 +226,7 @@ def _schubmult_q_fast_python(perm_dict, v, q_var=_vars.q_var):
             {ep: vpathsums[ep].get(toget, 0) for ep in vpathsums},
             ret_dict,
         )
-    return ret_dict
+    return {w: c for w, c in ret_dict.items() if c != 0}
 
 
 def schubmult_q(perm_dict, v):
