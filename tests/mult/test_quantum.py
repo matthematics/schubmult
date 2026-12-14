@@ -2,6 +2,7 @@
 
 import itertools
 
+import pytest
 import sympy
 
 from schubmult import Permutation
@@ -93,6 +94,19 @@ def test_schubmult_q_fast_pure_python_matches_dispatcher_and_fallback(monkeypatc
     for u in S3:
         for v in S3:
             assert _same(schubmult_q_fast({u: S.One}, v), _schubmult_q_fast_python({u: S.One}, v)), (u, v)
+
+
+@pytest.mark.parametrize("q_var", [q, GeneratingSet("p")], ids=["default", "custom"])
+def test_schubmult_q_fast_pure_python_omits_zero_coefficients(q_var):
+    s1 = Permutation([2, 1])
+    square = _schubmult_q_fast_python({s1: S.One}, s1, q_var)
+    assert square == {Permutation([3, 1, 2]): 1, Permutation([]): q_var[1]}
+    assert _schubmult_q_fast_python(square, s1, q_var) == {
+        Permutation([4, 1, 2, 3]): 1,
+        s1: q_var[1],
+        Permutation([1, 3, 2]): q_var[1],
+    }
+    assert _schubmult_q_fast_python({s1: S.Zero}, s1, q_var) == {}
 
 
 def test_schubmult_q_fast_pure_python_identity_and_s4_cancellation():
