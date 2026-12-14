@@ -3,6 +3,7 @@ import sys
 import pytest
 
 from schubmult import ClassicalSchubertRing, DSBx, DSCx, DSDx, SBx, SCx, SDx, SignedPermutation
+from schubmult.combinatorics.permutation import Permutation as P
 from schubmult.mult import classical_double
 from schubmult.symbolic import Symbol, expand
 from schubmult.symbolic.poly.variables import GeneratingSet
@@ -70,8 +71,8 @@ def test_mixed_expansion_round_trip():
     R = ClassicalSchubertRing(x, y, "B")
     w = R([3, -1, 2])
     assert R.from_mixed(w.as_mixed()) == w
-    assert DSBx([-2, 1]).as_mixed() == {((2,), ()): 1, ((1,), ()): -y[1]}
-    assert R(x[1]).as_mixed() == {((), (2, 1)): 1}
+    assert DSBx([-2, 1]).as_mixed() == {((2,), P([])): 1, ((1,), P([])): -y[1]}
+    assert R(x[1]).as_mixed() == {((), P([2, 1])): 1}
 
 
 def test_expand_without_sage(monkeypatch):
@@ -113,7 +114,7 @@ def test_type_d_fork_products_without_sage(monkeypatch):
     monkeypatch.setitem(sys.modules, "sage", None)
     fork = DSDx([-2, -1])
     assert str(fork) == "DSDx((-2, -1), y)"
-    assert fork.as_mixed() == {((1,), ()): 1}
+    assert fork.as_mixed() == {((1,), P([])): 1}
     assert SDx([-2, -1]) ** 2 == SDx([-3, -1, 2])
     assert fork**2 == DSDx([-3, -1, 2]) + (y[1] + y[2]) * fork
     assert fork * DSDx([2, 1], z) == DSDx([-1, -2]) + (y[1] - z[1]) * fork

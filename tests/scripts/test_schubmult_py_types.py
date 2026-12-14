@@ -2,7 +2,7 @@ import pytest
 
 import importlib
 
-from schubmult import SBx, SCx, SDx
+from schubmult import Permutation, SBx, SCx, SDx
 from schubmult._scripts.schubmult_py import main
 from schubmult.mult.single import schubmult_py
 
@@ -34,7 +34,7 @@ def test_cli_rejects_removed_mult_option(capsys, prog, mult_args):
 
 
 def test_type_a_default_is_unchanged():
-    assert main(["schubmult_py", "--display-mode", "raw", "2", "1", "-", "1", "2"]) == schubmult_py({(2, 1): 1}, (1, 2))
+    assert main(["schubmult_py", "--display-mode", "raw", "2", "1", "-", "1", "2"]) == schubmult_py({Permutation([2, 1]): 1}, Permutation([1, 2]))
 
 
 @pytest.mark.parametrize(
