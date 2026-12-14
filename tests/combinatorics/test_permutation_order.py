@@ -1,4 +1,4 @@
-from itertools import permutations
+from itertools import combinations, permutations
 
 import pytest
 
@@ -7,6 +7,34 @@ from schubmult import Permutation
 
 def all_perms(n):
     return [Permutation(p) for p in permutations(range(1, n + 1))]
+
+
+def test_pattern_length_is_explicit():
+    w = Permutation([3, 2, 1])
+    assert w.has_pattern([])
+    assert w.has_pattern([1])
+    assert w.has_pattern([2, 1])
+    assert not w.has_pattern([2, 1, 3])
+    assert Permutation([2, 1]).has_pattern((2, 1, 3))
+    assert Permutation([]).has_pattern([1, 2, 3])
+    assert not w.has_pattern((1, 1))
+
+
+def test_has_pattern_matches_standardized_subsequences():
+    for w in all_perms(5):
+        for k in (3, 4):
+            window = [w[i] for i in range(max(len(tuple(w)), k))]
+            present = set()
+            for sub in combinations(window, k):
+                ordered = sorted(sub)
+                present.add(tuple(ordered.index(x) + 1 for x in sub))
+            for pattern in permutations(range(1, k + 1)):
+                assert w.has_pattern(pattern) == (pattern in present), (w, pattern)
+
+
+def test_is_vexillary_matches_2143_avoidance():
+    for w in all_perms(6):
+        assert w.is_vexillary == (not any(b < a < d < c for a, b, c, d in combinations(w, 4))), w
 
 
 def bruhat_closure(n):
