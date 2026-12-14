@@ -176,7 +176,7 @@ only the ``parabolic``-minimal results, and reindexes the surviving ``q`` variab
 
 - `coeff_dict` - Full-flag quantum coefficient dict ``{Permutation: coeff}``.
 - `parabolic_index` - Sorted list of 1-indexed positions generating the parabolic subgroup.
-- `q_var` - Quantum parameter generating set.
+- `q_var` - Quantum parameter generating set for both the input and the projected output.
 - `n` - Ambient flag size ``S_n``; results indexed by longer permutations are dropped. Defaults to
   ``parabolic_index[-1] + 1``, which undercounts when the last block has size 1 (it
   contributes no reflection), so callers that know the block sizes should pass their sum.

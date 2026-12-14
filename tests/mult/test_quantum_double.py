@@ -9,7 +9,7 @@ import schubmult.mult.quantum_double as qdouble
 from schubmult import Permutation
 from schubmult.abc import x, y, z
 from schubmult.mult.double import schubmult_double
-from schubmult.mult.quantum import schubmult_q
+from schubmult.mult.quantum import schubmult_q, schubmult_q_fast
 from schubmult.mult.quantum_double import factor_out_q, mult_poly_q_double, q_posify, schubmult_q_double, schubmult_q_double_fast, schubpoly_quantum, single_variable
 from schubmult.symbolic import S, sympify_sympy
 from schubmult.symbolic.poly.schub_poly import _vars
@@ -84,15 +84,37 @@ def test_mult_poly_q_double_matches_single_variable_chain():
         assert _same(direct, expected), u
 
 
-def test_finite_full_flag_discards_quantum_parameters_outside_rank():
+@pytest.mark.parametrize("q_var", [q, GeneratingSet("p")], ids=["default", "custom"])
+def test_peterson_woodward_uses_quantum_alphabet(q_var):
+    s1 = Permutation([2, 1])
+    full_flag = schubmult_q_fast(schubmult_q_fast({s1: 1}, s1, q_var), s1, q_var)
+    assert qdouble.apply_peterson_woodward(full_flag, [2], q_var=q_var, n=3) == {Permutation([]): q_var[1]}
+
+
+def test_peterson_woodward_custom_alphabet_coeff_map():
+    p = GeneratingSet("p")
+    s1 = Permutation([2, 1])
+    coeff = y[1] + q[1]
+    calls = []
+
+    def coeff_map(w, monomial, coefficient):
+        calls.append((w, monomial, coefficient))
+        return 2 * coefficient
+
+    result = qdouble.apply_peterson_woodward({s1: p[2] * coeff}, [1], q_var=p, n=3, coeff_map=coeff_map)
+    assert result == {Permutation([]): 2 * p[1] * coeff}
+    assert calls == [(s1, p[2], coeff)]
+
+
+@pytest.mark.parametrize("q_var", [q, GeneratingSet("p")], ids=["default", "custom"])
+def test_finite_full_flag_discards_quantum_parameters_outside_rank(q_var):
     from schubmult import Permutation
-    from schubmult.abc import q
     from schubmult.mult.quantum_double import apply_peterson_woodward
 
     # Identity coefficient in the stable product S_21^6.
     identity = Permutation([])
-    stable = {identity: q[1]**3 + q[1]**2 * q[2]}
-    assert apply_peterson_woodward(stable, [], n=2) == {identity: q[1]**3}
+    stable = {identity: q_var[1]**3 + q_var[1]**2 * q_var[2]}
+    assert apply_peterson_woodward(stable, [], q_var=q_var, n=2) == {identity: q_var[1]**3}
 
 
 def test_factor_out_q_roundtrip():
