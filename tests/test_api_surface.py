@@ -137,6 +137,33 @@ def test_declared_top_level_export_resolves(name):
     assert getattr(schubmult, name) is not None
 
 
+def test_quantum_ring_exports_need_no_scan():
+    """Start fresh so earlier imports cannot hide a trip through the AST fallback."""
+    code = """
+import schubmult
+from schubmult import QDSx, QPDSx, QPDSx_index, QPSx, QSx
+
+assert not schubmult._scanned
+assert {"QSx", "QDSx", "QPSx", "QPDSx", "QPDSx_index"} <= set(schubmult.__all__)
+"""
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("name", ["grothmult_double", "GrothendieckPoly", "Monomial", "logger"])
+def test_discovery_omits_ambiguous_names(name):
+    assert name not in dir(schubmult)
+    with pytest.raises(AttributeError):
+        getattr(schubmult, name)
+
+
+def test_discovery_keeps_unique_names():
+    from schubmult.mult.single import schubmult_py
+
+    assert "schubmult_py" in dir(schubmult)
+    assert schubmult.schubmult_py is schubmult_py
+
+
 @pytest.mark.parametrize(("package", "name"), _subpackage_exports(), ids=lambda v: v.rsplit(".", 1)[-1])
 def test_subpackage_export_resolves(package, name):
     import importlib

@@ -89,6 +89,10 @@ Scalar division preserves the ring and basis: `Sx([2, 1]) / 2` has the exact coe
 ring elements and polynomials in the primary `x` variables are not. Division by zero
 raises `ZeroDivisionError`.
 
+For names outside `schubmult.__all__`, top-level discovery skips names defined in multiple modules.
+Import the intended object directly, for example `from schubmult.mult import grothmult_double`
+or `from schubmult.rings.polynomial_algebra import Monomial`.
+
 `QDGx` constructs stable quantum double Grothendieck elements, with symbolic beta by default.
 It supports linear combinations, kernel multiplication, coefficient simplification, and explicit
 polynomial expansion; `QDGx(w, "0")` uses the zero coefficient alphabet. The ring class is
