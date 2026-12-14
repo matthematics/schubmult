@@ -1121,7 +1121,8 @@ def schub_dict_to_groth_dict(base_groth, schub_dict, beta):
 
     import sympy
 
-    from schubmult import FactorialElemSym, Sx
+    from schubmult import Sx
+    from schubmult.symbolic.symmetric_polynomials import FactorialElemSym
     from schubmult.utils.perm_utils import add_perm_dict
     from schubmult.utils.schub_lib import groth_pieri_mul
 

@@ -166,6 +166,13 @@ if TYPE_CHECKING:
     from schubmult.rings.schubert.nil_hecke import (
         NilHeckeRing,
     )
+    from schubmult.rings.schubert.parabolic_quantum_double_schubert_ring import (
+        QPDSx,
+        QPDSx_index,
+    )
+    from schubmult.rings.schubert.parabolic_quantum_schubert_ring import (
+        QPSx,
+    )
     from schubmult.rings.schubert.quantum_classical_schubert_ring import (
         QSBx,
         QSCx,
@@ -177,6 +184,12 @@ if TYPE_CHECKING:
         QDGx,
         QuantumDoubleGrothendieckElement,
         QuantumDoubleGrothendieckRing,
+    )
+    from schubmult.rings.schubert.quantum_double_schubert_ring import (
+        QDSx,
+    )
+    from schubmult.rings.schubert.quantum_schubert_ring import (
+        QSx,
     )
     from schubmult.rings.schubert.schubert_ring import (
         DoubleSchubertElement,
@@ -246,6 +259,11 @@ _lazy_exports = {
     "GrothendieckElement": "schubmult.rings.schubert.grothendieck_ring",
     "Sx": "schubmult.rings.schubert.schubert_ring",
     "DSx": "schubmult.rings.schubert.schubert_ring",
+    "QSx": "schubmult.rings.schubert.quantum_schubert_ring",
+    "QDSx": "schubmult.rings.schubert.quantum_double_schubert_ring",
+    "QPSx": "schubmult.rings.schubert.parabolic_quantum_schubert_ring",
+    "QPDSx": "schubmult.rings.schubert.parabolic_quantum_double_schubert_ring",
+    "QPDSx_index": "schubmult.rings.schubert.parabolic_quantum_double_schubert_ring",
     "ASx": "schubmult.rings.free_algebra",
     "AGx": "schubmult.rings.free_algebra",
     "ADSx": "schubmult.rings.free_algebra",
@@ -342,16 +360,16 @@ _package_root = Path(__file__).resolve().parent
 
 
 def _scan_modules():
-    """Deferred AST scan - only called when needed"""
+    """Discover public names defined in exactly one module."""
     global _scanned  # noqa: PLW0603
     if _scanned:
         return
-    _scanned = True
 
     _skipped_dirs = {"__pycache__", "tests", "docs", "scripts", "build", "_scripts"}
     experimental_root = _package_root / "combinatorics" / "experimental"
+    candidates: dict[str, set[str]] = {}
 
-    for py in _package_root.rglob("*.py"):
+    for py in sorted(_package_root.rglob("*.py")):
         if py.samefile(Path(__file__)):
             continue
         if experimental_root in py.parents:
@@ -374,15 +392,19 @@ def _scan_modules():
 
         for node in tree.body:
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-                name = node.name
-                if not name.startswith("_") and name not in _module_map:
-                    _module_map[name] = modname
+                names = [node.name]
             elif isinstance(node, ast.Assign):
-                for target in node.targets:
-                    if isinstance(target, ast.Name):
-                        name = target.id
-                        if not name.startswith("_") and name not in _module_map:
-                            _module_map[name] = modname
+                names = [target.id for target in node.targets if isinstance(target, ast.Name)]
+            else:
+                continue
+            for name in names:
+                if not name.startswith("_") and name != "logger":
+                    candidates.setdefault(name, set()).add(modname)
+
+    for name, modules in candidates.items():
+        if len(modules) == 1:
+            _module_map[name] = next(iter(modules))
+    _scanned = True
 
 
 def __getattr__(name: str) -> Any:
