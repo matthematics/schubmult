@@ -25,8 +25,12 @@ A finite permutation, stored as a 1-indexed array and extended by the identity.
 
 Construct from array form, e.g. ``Permutation([2, 1, 3])``, or via
 ``uncode(lehmer_code)``. Supports composition (``*``), inversion (``~``),
-Bruhat order (``<=``/``bruhat_leq``), and iteration over the window
-(``list(perm)``, ``perm[i]`` 0-indexed).
+Bruhat order (``bruhat_leq``), and iteration over the window
+(``list(perm)``, ``perm[i]`` 0-indexed, extended by fixed points).
+``<``/``<=``/``>``/``>=`` are lexicographic in one-line notation, a total order
+used for sorting.
+A permutation never equals a list or tuple; compare ``tuple(perm)`` or
+``Permutation(seq)`` instead.
 
 <a id="schubmult.combinatorics.permutation.Permutation.apply"></a>
 

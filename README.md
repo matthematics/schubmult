@@ -144,7 +144,7 @@ factored where possible; use `.expand(deep=False)` to expand just the coefficien
 `schubmult_double --type B|C|D` CLI uses the same kernel; `--mixed-var` selects `z` for
 every factor after the first.
 
-`as_mixed()` gives the expansion as a dict `{(λ, b): f}`. `.expand()` returns
+`as_mixed()` gives the expansion as a dict `{(λ, b): f}`, where `λ` is a tuple and `b` is a `Permutation`. `.expand()` returns
 `sum c_λ F_λ` as an element of `SchurQFunctionRing("Q")` in type C or `SchurQFunctionRing("P")` in
 types B and D. Here the `c_λ` are expanded polynomials in x, y and any other coefficient alphabets.
 Q/P functions are basis elements, not variables. Products use shifted Littlewood–Richardson

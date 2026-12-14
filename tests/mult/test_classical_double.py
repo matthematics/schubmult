@@ -2,6 +2,7 @@ import random
 
 import pytest
 
+from schubmult.combinatorics.permutation import Permutation as P
 from schubmult.combinatorics.signed_permutation import SignedPermutation as SP
 from schubmult.mult._classical_double_pieri import _evaluate_at_point, _nonzero_coefficients
 from schubmult.mult.classical_double import _classical_product, _single_product, classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
@@ -72,8 +73,8 @@ def test_stanley_functions():
 
 
 def test_low_degree_polynomials():
-    assert classical_mixed_expansion(SP([2, 1]), t) == {((1,), ()): 1, ((), (2, 1)): 1, ((), ()): -t[1]}
-    assert classical_mixed_expansion(SP([-2, 1]), t) == {((2,), ()): 1, ((1,), ()): -t[1]}
+    assert classical_mixed_expansion(SP([2, 1]), t) == {((1,), P([])): 1, ((), P([2, 1])): 1, ((), P([])): -t[1]}
+    assert classical_mixed_expansion(SP([-2, 1]), t) == {((2,), P([])): 1, ((1,), P([])): -t[1]}
 
 
 @pytest.mark.parametrize("typ", ["B", "C"])

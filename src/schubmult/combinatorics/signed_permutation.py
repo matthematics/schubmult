@@ -156,8 +156,6 @@ class SignedPermutation(Permutation):
     def __eq__(self, other: object) -> bool:
         if isinstance(other, SignedPermutation):
             return self._perm == other._perm
-        if isinstance(other, list | tuple):
-            return self._signed == tuple(other)
         return False
 
     def __hash__(self) -> int:

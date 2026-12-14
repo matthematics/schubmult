@@ -162,7 +162,7 @@ class GenericPrintingTerm(PrintingTerm):
 
     def _sympystr(self, printer):
         key = self._key
-        if self._key == Permutation([]):
+        if key == () or key == Permutation([]):
             return printer.doprint(ssymb.S.One)
         return printer.doprint(f"{self._name}{printer.doprint(key)}")
 

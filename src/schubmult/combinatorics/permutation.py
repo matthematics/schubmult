@@ -35,8 +35,12 @@ class Permutation(LazyPrintable):
 
     Construct from array form, e.g. ``Permutation([2, 1, 3])``, or via
     ``uncode(lehmer_code)``. Supports composition (``*``), inversion (``~``),
-    Bruhat order (``<=``/``bruhat_leq``), and iteration over the window
-    (``list(perm)``, ``perm[i]`` 0-indexed).
+    Bruhat order (``bruhat_leq``), and iteration over the window
+    (``list(perm)``, ``perm[i]`` 0-indexed, extended by fixed points).
+    ``<``/``<=``/``>``/``>=`` are lexicographic in one-line notation, a total order
+    used for sorting.
+    A permutation never equals a list or tuple; compare ``tuple(perm)`` or
+    ``Permutation(seq)`` instead.
     """
 
     _perm: tuple[int, ...]
@@ -524,12 +528,19 @@ class Permutation(LazyPrintable):
     def __call__(self, first: int, second: int, /, *rest: int) -> tuple[int, ...]: ...
 
     def __call__(self, *tup):
-        """``perm(i)`` is the 1-indexed value at position ``i``; ``perm(i, j, ...)`` or ``perm([i, j, ...])`` the tuple of values."""
+        """``perm(i)`` is the 1-indexed value at position ``i >= 1`` (fixed past the window);
+        ``perm(i, j, ...)`` or ``perm([i, j, ...])`` the tuple of values.
+        """
         if len(tup) == 1:
             if isinstance(tup[0], list | tuple):
-                return tuple(self[i - 1] for i in tup[0])
-            return self._perm[tup[0] - 1]
-        return tuple(self[i - 1] for i in tup)
+                return tuple(self._value_at(i) for i in tup[0])
+            return self._value_at(tup[0])
+        return tuple(self._value_at(i) for i in tup)
+
+    def _value_at(self, i: int) -> int:
+        if i < 1:
+            raise ValueError(f"permutation positions are 1-indexed, got {i}")
+        return self[i - 1]
 
     def zero_indexed_descents(self) -> set[int]:
         """0-indexed descent positions: ``i`` such that ``self[i] > self[i+1]``."""
@@ -820,17 +831,24 @@ class Permutation(LazyPrintable):
     def __getitem__(self, i: int) -> int: ...
 
     @overload
-    def __getitem__(self, i: slice) -> list[int]: ...
+    def __getitem__(self, i: slice) -> tuple[int, ...]: ...
 
     def __getitem__(self, i):
+        """0-indexed values, extended by fixed points past the window (also for slices whose ``stop`` exceeds it)."""
+        if type(i) is slice:
+            n = len(self._perm)
+            if (i.stop is None or i.stop <= n) and (i.start is None or i.start < n):
+                return self._perm[i]
+            step = 1 if i.step is None else i.step
+            start = (0 if step > 0 else n - 1) if i.start is None else i.start + n if i.start < 0 else i.start
+            stop = (n if step > 0 else -1) if i.stop is None else i.stop + n if i.stop < 0 else i.stop
+            return tuple(self[j] for j in range(max(start, 0), max(stop, -1), step))
         try:
             return self._perm[i]
-        except Exception:
-            if isinstance(i, slice):
-                return [self[ii] for ii in range(i.start if i.start is not None else 0, i.stop if i.stop is not None else len(self))]
+        except IndexError:
             if i >= len(self._perm):
                 return i + 1
-            raise IndexError(i) from None
+            raise
 
     def __setitem__(self, i, v):
         raise NotImplementedError
@@ -891,23 +909,46 @@ class Permutation(LazyPrintable):
             # print(f"{other._perm= } {self._perm=} {type(self._perm)=}")
             # return other._perm == self._perm
             return other._unique_key == self._unique_key
-        if isinstance(other, list):
-            # print(f"{[*self._perm]= } {other=}")
-            return [*self._perm] == other
-        if isinstance(other, tuple):
-            # print(f"{self._perm=} {other=}")
-            return self._perm == other
+        # Never equal to a list/tuple: no single hash could match every padding of the window.
         return False
 
     def __len__(self) -> int:
         # window length, but never below 2: the identity iterates as () yet has len 2
         return max(len(self._perm), 2)
 
-    def __le__(self, other: Permutation) -> bool:
-        return self.bruhat_leq(other)
+    def _lex_window(self, other: Permutation) -> tuple[tuple[int, ...], tuple[int, ...]]:
+        # Trimmed windows of ordinary permutations already compare like their infinite extensions;
+        # signed windows can continue with negative entries, so pad those with fixed points.
+        if type(self) is Permutation and type(other) is Permutation:
+            return self._perm, other._perm
+        n = max(len(self), len(other))
+        return tuple(self[:n]), tuple(other[:n])
 
-    # def __lt__(self, other):
-    #     return self != other and self.bruhat_leq(other)
+    # Comparisons are lexicographic in one-line notation (a total order, used for sorting).
+    # Use ``bruhat_leq`` for Bruhat order.
+    def __lt__(self, other: Permutation) -> bool:
+        if not isinstance(other, Permutation):
+            return NotImplemented
+        a, b = self._lex_window(other)
+        return a < b
+
+    def __le__(self, other: Permutation) -> bool:
+        if not isinstance(other, Permutation):
+            return NotImplemented
+        a, b = self._lex_window(other)
+        return a <= b
+
+    def __gt__(self, other: Permutation) -> bool:
+        if not isinstance(other, Permutation):
+            return NotImplemented
+        a, b = self._lex_window(other)
+        return a > b
+
+    def __ge__(self, other: Permutation) -> bool:
+        if not isinstance(other, Permutation):
+            return NotImplemented
+        a, b = self._lex_window(other)
+        return a >= b
 
     def __invert__(self) -> Permutation:
         new_arr = [0] * len(self._perm)
@@ -925,9 +966,6 @@ class Permutation(LazyPrintable):
 
     def __repr__(self):
         return self.__str__()
-
-    def __lt__(self, other: Permutation) -> bool:
-        return tuple(self) < tuple(other)
 
     def pattern_at(self, *indices: int) -> Permutation:
         """The (inverse sorting) pattern induced by ``self`` on the given 1-indexed ``indices``."""
