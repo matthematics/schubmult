@@ -226,6 +226,38 @@ are non-equivariant Schubert classes, not polynomial
 representatives; `.expand()` is not implemented, while `.expand(deep=False)`
 expands coefficients. Existing classical B/C/D rings are unchanged.
 
+### Example: positive double Schubert coefficients
+
+[examples/schubert_double_rule.sage](examples/schubert_double_rule.sage) takes two
+factor permutations and a target in one-line notation. It computes the mixed and
+equivariant coefficients separately by the positive node rule and prints each as
+a sum of products of differences. Only SageMath is required.
+
+```bash
+sage examples/schubert_double_rule.sage 1432 2413 3412
+```
+
+Use commas for entries of 10 or more. Shorter permutations are padded with fixed points.
+
+### Example: positive quantum double Schubert coefficients
+
+[examples/quantum_schubert_double_rule.sage](examples/quantum_schubert_double_rule.sage)
+computes the positive mixed and equivariant quantum coefficients for three permutations.
+By default it lists all degree-eligible nonzero terms; use `--degree` to calculate one
+multidegree. It prints each coefficient separately together with its quantum monomial.
+For `--degree`, use Python in your SageMath environment because some `sage` launchers
+intercept command-line options.
+
+```bash
+sage examples/quantum_schubert_double_rule.sage 213 213 123
+python examples/quantum_schubert_double_rule.sage 132 132 123 --degree 0,1
+```
+
+Degrees are comma-separated in `q_1, ..., q_{n-1}` order, where `n` is the largest
+permutation size (after padding). As in the classical script, permutations accept
+comma-separated entries and shorter inputs are padded with fixed points. Only SageMath
+is required.
+
 ### Paper examples: equivariant quantum K-theory
 
 [examples/duan_khlaif_zou_qk.py](examples/duan_khlaif_zou_qk.py) computes all 156 distinct
