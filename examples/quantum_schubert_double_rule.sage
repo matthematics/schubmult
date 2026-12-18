@@ -6,8 +6,9 @@ flag varieties".
 
 Run from the repository root with SageMath:
     sage examples/quantum_schubert_double_rule.sage 213 213 123
-    sage examples/quantum_schubert_double_rule.sage 132 132 123 --degree 0,1
+    python examples/quantum_schubert_double_rule.sage 132 132 123 --degree 0,1
 
+Use SageMath's Python for --degree, since some Sage launchers intercept options.
 Without --degree, all degree-eligible coefficients are computed, and nonzero
 terms are printed separately for the mixed and equivariant formulas.
 """
@@ -251,5 +252,6 @@ def main():
         print("No nonzero degree-eligible coefficients.")
 
 
-if __name__ == "__main__":
+# The Sage CLI can execute .sage files in the sage.all namespace.
+if __name__ in ("__main__", "sage.all"):
     main()

@@ -245,10 +245,12 @@ Use commas for entries of 10 or more. Shorter permutations are padded with fixed
 computes the positive mixed and equivariant quantum coefficients for three permutations.
 By default it lists all degree-eligible nonzero terms; use `--degree` to calculate one
 multidegree. It prints each coefficient separately together with its quantum monomial.
+For `--degree`, use Python in your SageMath environment because some `sage` launchers
+intercept command-line options.
 
 ```bash
 sage examples/quantum_schubert_double_rule.sage 213 213 123
-sage examples/quantum_schubert_double_rule.sage 132 132 123 --degree 0,1
+python examples/quantum_schubert_double_rule.sage 132 132 123 --degree 0,1
 ```
 
 Degrees are comma-separated in `q_1, ..., q_{n-1}` order, where `n` is the largest
