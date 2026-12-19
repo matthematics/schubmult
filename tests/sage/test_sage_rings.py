@@ -496,3 +496,19 @@ def test_double_grothendieck_coefficients(GD):
     assert f[Permutation([3, 1, 2])] == (1 + b * y[0]) / (1 + b * y[1])
     assert "beta_0" not in repr(f) and "beta" in repr(f)
     assert str(b) == "beta"
+
+
+def test_latex_prefix_has_no_double_subscript():
+    """Double/quantum/Grothendieck rings must not produce X_y_{...}-style double subscripts."""
+    from sage.all import latex
+
+    checks = [
+        (DoubleSchubertPolynomialRing(QQ)([3, 1, 2]), r"\mathfrak{S}^{y}", "X_y"),
+        (DoubleGrothendieckPolynomialRing(QQ)([2, 1]), r"\mathfrak{G}^{y}", "G_y"),
+        (QuantumDoubleSchubertPolynomialRing(QQ)([2, 1]), r"\mathfrak{S}^{q,y}", "Xq_y"),
+    ]
+    for element, prefix, old_prefix in checks:
+        tex = latex(element)
+        assert prefix in tex
+        assert old_prefix not in tex
+        assert tex.count("_{") == 1

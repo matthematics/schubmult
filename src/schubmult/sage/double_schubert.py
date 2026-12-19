@@ -187,7 +187,14 @@ class DoubleSchubertPolynomialRing_xbasis(SchubmultBackedRing):
         """
         self._alphabet = alphabet
         self._probabilistic = probabilistic
-        super().__init__(R, alphabets, prefix=f"X_{alphabet}", name=f"Double Schubert polynomial ring in the alphabet {alphabet} with X_{alphabet} basis", raw=raw)
+        super().__init__(
+            R,
+            alphabets,
+            prefix=f"X_{alphabet}",
+            latex_prefix=rf"\mathfrak{{S}}^{{{alphabet}}}",
+            name=f"Double Schubert polynomial ring in the alphabet {alphabet} with X_{alphabet} basis",
+            raw=raw,
+        )
 
     def alphabet(self):
         """

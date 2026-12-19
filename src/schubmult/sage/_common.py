@@ -262,7 +262,7 @@ class SchubmultBackedRing(CombinatorialFreeModule):
     # base-ring variable name -> Sage variable name in expansions (``{'beta_0': 'beta'}``)
     _base_aliases: ClassVar[dict[str, str]] = {}
 
-    def __init__(self, R, alphabets, prefix, name, raw=False):
+    def __init__(self, R, alphabets, prefix, name, raw=False, latex_prefix=None):
         self._alphabets = tuple(alphabets)
         self._scalars = R
         self._name = name
@@ -271,7 +271,8 @@ class SchubmultBackedRing(CombinatorialFreeModule):
         base = SymEngineRing(R) if raw else self._make_base_ring(R, self._alphabets)
         # filtered, not graded: S_u S_v = sum c^w_{uv} S_w with l(w) <= l(u) + l(v), the coefficients
         # carrying the missing degree (and q terms lower the length further)
-        CombinatorialFreeModule.__init__(self, base, Permutations(), category=FilteredAlgebrasWithBasis(base), prefix=prefix)
+        latex_kwargs = {} if latex_prefix is None else {"latex_prefix": latex_prefix}
+        CombinatorialFreeModule.__init__(self, base, Permutations(), category=FilteredAlgebrasWithBasis(base), prefix=prefix, **latex_kwargs)
 
     @staticmethod
     def _make_base_ring(R, alphabets):
