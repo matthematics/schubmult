@@ -73,6 +73,12 @@
   setting (an API `mult` field is ignored). The quantum CLIs ignored the option. To multiply by a
   polynomial, use the ring API, e.g. `DSx(w) * x[1]`; the `mult_poly_*` kernels are unchanged.
 
+### Fixed
+
+- **LaTeX output for parabolic quantum rings.** `latex()` on `QPSx`/`QPDSx` elements no longer
+  raises `AttributeError: 'PQDSchubPoly' object has no attribute '_basis'`, and the Sage bridge
+  uses single-subscript LaTeX prefixes for double and quantum rings.
+
 ## 6.0.0
 
 Schubert and Grothendieck calculus for the classical types B, C and D: single and double

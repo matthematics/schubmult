@@ -587,7 +587,8 @@ class PQDSchubPoly(PrintingTerm):
 
     @property
     def args(self):
-        return (tuple(self._key), self._basis, tuple(self._index_comp))
+        # PQDSchubPoly is an Atom; return empty tuple so SymPy does not traverse it.
+        return ()
 
     @staticmethod
     @cache
