@@ -336,6 +336,8 @@ It starts with 10 cached symbols and grows geometrically on demand. Bounded slic
 such as `x[1:151]` also generate the requested variables. `len(x)`, iteration,
 negative indexing, and open-ended slices describe only the currently cached prefix;
 use explicit slice bounds when a computation needs a particular number of variables.
+The native multiplication kernels can request indices through their compiled
+`MAXN` on the first call, without preloading variables in Python.
 `CustomGeneratingSet` remains a finite sequence.
 
 ```python

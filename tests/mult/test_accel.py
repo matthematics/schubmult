@@ -5,12 +5,14 @@ import warnings
 
 import sympy
 
-from schubmult import Permutation
+from schubmult import GeneratingSet, Permutation
+from schubmult.combinatorics.permutation import s
 from schubmult.mult import _accel
 from schubmult.mult import classical_single
 from schubmult.combinatorics.signed_permutation import SignedPermutation as SP
 from schubmult.mult.double import schubmult_double, schubmult_double_alt_from_elems, schubmult_double_from_elems
 from schubmult.symbolic.common_polys import elem_sym_poly
+from schubmult.symbolic.poly.variables import CustomGeneratingSet, MaskedGeneratingSet
 from schubmult.abc import y, z
 from schubmult.symbolic.poly.schub_poly import _vars
 
@@ -138,6 +140,28 @@ def test_schubmult_q_double_fast_direct_call():
 
     u, v = Permutation([2, 1]), Permutation([2, 1])
     assert _accel.schubmult_q_double_fast({u: 1}, v, y, z, q) == schubmult_q_double_fast({u: 1}, v, y, z, q)
+
+
+def test_native_quantum_double_uses_uncached_generators():
+    # The divisor square needs y_11, z_10 and q_10 on the very first call.
+    left, right, quantum = (GeneratingSet(name) for name in ("native_y", "native_z", "native_q"))
+    u = s(10)
+    result = _accel.schubmult_q_double_fast({u: 1}, u, left, right, quantum)
+    assert result is not None
+    assert result[u] == sum(left[u[j]] - right[j + 1] for j in range(10))
+    assert result[Permutation([])] == quantum[10]
+
+
+def test_native_double_distinguishes_masked_and_finite_generators():
+    base = GeneratingSet("native_masked")
+    left = MaskedGeneratingSet(base, range(1, 10))
+    right = CustomGeneratingSet((0, 3))
+    u = s(1)
+    result = _accel.schubmult_double({u: 1}, u, left, right)
+    assert result is not None
+    assert result[u] == base[11] - 3
+    # The same index really is unavailable in the finite alphabet.
+    assert _accel.schubmult_double({u: 1}, u, right, right) is None
 
 
 def test_schubmult_double_from_elems_matches_schubmult_double():

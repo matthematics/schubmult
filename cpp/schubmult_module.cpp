@@ -149,22 +149,29 @@ Expr expr_dict_out(const PyExprDict& d) {
     return r;
 }
 
-// The first MAXN+1 variables of a generating set (index i = i-th variable); entries past its end
-// are left null and only error if the kernel needs them. Sets without a usable len() (e.g.
-// ZeroGeneratingSet) are indexed all the way.
+// For infinite generating sets len() describes the cache, not the available indices.
+// Only finite sequences should leave null entries for the kernel to check on use.
 PyVars vars_in(PyObject* genset) {
-    PyVars out;
+    Expr infinite(PyObject_GetAttrString(genset, "is_infinite"));
+    if (infinite.is_null()) {
+        if (!PyErr_ExceptionMatches(PyExc_AttributeError)) throw PyErrorSet();
+        PyErr_Clear();  // Ordinary Python sequences have no is_infinite marker.
+    }
     Py_ssize_t n = MAXN + 1;
-    Py_ssize_t len = PyObject_Length(genset);
-    if (len < 0)
-        PyErr_Clear();
-    else
-        n = std::min(n, len);
+    if (infinite.get() != Py_True) {
+        Py_ssize_t len = PyObject_Length(genset);
+        if (len < 0) {
+            if (!PyErr_ExceptionMatches(PyExc_TypeError)) throw PyErrorSet();
+            PyErr_Clear();
+        } else {
+            n = std::min(n, len);
+        }
+    }
+    PyVars out(MAXN + 1);
     for (Py_ssize_t i = 0; i < n; ++i) {
         Expr item = pyexpr_detail::checked(PySequence_GetItem(genset, i));
-        out.push_back(ex_sympify(item));
+        out[i] = ex_sympify(item);
     }
-    out.resize(MAXN + 1);
     return out;
 }
 
