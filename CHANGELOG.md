@@ -1,8 +1,23 @@
 # Changelog
 
-## Unreleased
+## 6.1.0
+
+Quantum cohomology in types B, C and D, Sage conversions for native rings, faster classical
+products that no longer need SageMath, and many correctness fixes.
+
+This release has incompatible changes, each marked **Breaking** under **Changed** and
+**Removed**. Some of them change results without raising an error, so check code that compares,
+sorts or slices permutations, and commands that pass an all-ones `--parabolic`.
 
 ### Added
+
+- **Quantum Schubert products in types B, C and D.** `QSBx`, `QSCx` and `QSDx` construct classes
+  in the finite-rank quantum cohomology of $G/B$ or, with `parabolic=`, of $G/P$, without
+  SageMath. For example, `QSCx([2, 1], 2) ** 2` is `q_2 + QSCx((2, -1), 2)`. The underlying ring
+  and kernels are `QuantumClassicalSchubertRing`, `schubmult_classical_q` and
+  `quantum_classical_structure_constants`, with `AffineSignedPermutation` for the Peterson
+  localization. Products are non-equivariant, polynomial expansion is not implemented, and the
+  algorithm is intended for small ranks. Type D needs rank at least 3.
 
 - Native rings and elements with Sage counterparts now support `R.to_sage()`, `f.to_sage()`,
   and `R.from_sage(g)`. Conversions preserve the type A permutation basis and its parameters,
@@ -17,42 +32,93 @@
   counts Bruhat chains with increasing incoming letters (`classical_theta_pieri`), and
   $e_p(x_1,\dots,x_k)=\sum_j(-1)^jQ_j\vartheta^{(k)}_{p-j}$ (`classical_elem_sym_pieri`). The
   expansion is signed, but it works in the stable group with integer arithmetic and needs no
-  truncation rank. It agrees with `schubmult_classical_double` on all pairs in $W_3$. On random
-  pairs in $W_5$ and $W_6$ it was 8–155× faster from a cold cache; for example, a product with
-  2649 terms took 1.6 s instead of 241 s.
+  truncation rank. `SBx`, `SCx`, `SDx` and `schubmult_py --type B/C/D` use this kernel, which has
+  C++ implementations with Python fallbacks. It agrees with `schubmult_classical_double` on all
+  pairs in $W_3$. On random pairs in $W_5$ and $W_6$ it was at least 8× faster from a cold cache
+  than the 6.0.0 mixed-basis algorithm; for example, a product with 2649 terms took 1.6 s instead
+  of 241 s.
   Type D uses the Billey–Haiman expansion $\mathfrak D_v=\sum c_{\lambda b}P_\lambda\mathfrak S_b(x)$
   and applies $P_\lambda=2^{-\ell(\lambda)}Q_\lambda$ by the same Pfaffian. Its
   $e_p(x_1,\dots,x_k)$ moves iterate the type D Chevalley formula. Its rows are truncated
   columns: $Q_p\mathfrak D_w$ is the part of $(-1)^pe_p(x_1,\dots,x_m)\mathfrak D_w$ of rank at most
   $m=\max(\operatorname{rank}w,1)+p$. `classical_elem_sym_pieri` now takes the type. Type D agrees
   with `schubmult_classical_double` on all pairs in $W_{D_3}$. On random pairs in $W_{D_5}$ and
-  $W_{D_6}$ it was 5–121× faster from a cold cache; for example, a product with 1757 terms took
-  1.1 s instead of 132 s.
+  $W_{D_6}$ it was at least 5× faster from a cold cache than the 6.0.0 algorithm; for example, a
+  product with 1757 terms took 1.1 s instead of 132 s.
+  In all three types cancellation happens early: the Pfaffians are regrouped by row product and
+  evaluated in Horner form, and cancelled terms are pruned after every step.
+
+- **Scalar division.** `f / c` divides a ring element by a nonzero coefficient scalar.
+
+- **More top-level exports:** `QSx`, `QDSx`, `QPSx`, `QPDSx`, `QPDSx_index`, `QSBx`, `QSCx`,
+  `QSDx`, `SchurQFunctionRing` and `SchurQFunctionElement`.
+
+- **Examples.** Sage scripts for the positive Schubert, quantum Schubert and Grothendieck rules,
+  and, in `examples/quantum_placements/`, the verification scripts for *Layered matchings for
+  quantum Schubert products and affine Grassmannian homology*.
+
+- A `web` extra (Flask) for the web calculator, a contributing guide and a code of conduct.
 
 ### Changed
 
-- **Type B/C/D expansion no longer needs SageMath.** `ClassicalSchubertElement.expand()` returns
-  an element of the new `SchurQFunctionRing`: Schur $Q$-functions in type C and $P$-functions in
-  types B/D, with expanded polynomial coefficients. Its products use the shifted
-  Littlewood–Richardson coefficients `q_product`/`p_product`, so expansion is multiplicative.
+- **Breaking: permutations never equal lists or tuples.** For `Permutation` and
+  `SignedPermutation`, `w == [2, 1]` is now `False`, `[2, 1] in [w]` no longer matches, and a
+  tuple no longer finds a permutation key in a dict. Compare with `Permutation(seq)` or
+  `SignedPermutation(seq)` instead.
+
+- **Breaking: `<=` and `>=` no longer test Bruhat order.** All four comparisons are now
+  lexicographic in one-line notation, a total order for sorting; `<` and `>` already were. For
+  example, `Permutation([1, 3, 2]) <= Permutation([2, 1])` was `False` and is now `True`. Use
+  `bruhat_leq` for Bruhat order.
+
+- **Breaking: positions past the window are fixed points.** For `w = Permutation([2, 1])`,
+  `w[:4]` is `(2, 1, 3, 4)` (was `(2, 1)`) and `w(5)` is `5` (was an `IndexError`). `w(0)` and
+  `w(-1)` raise `ValueError` instead of indexing from the end.
+
+- **Breaking: type B/C/D `expand()` returns a native element.**
+  `ClassicalSchubertElement.expand()` no longer needs SageMath. It returns an element of the new
+  `SchurQFunctionRing`: Schur $Q$-functions in type C and $P$-functions in types B/D, with
+  expanded polynomial coefficients. Code that uses the result as a Sage element should call
+  `.to_sage()`, which gives the 6.0.0 output. Products use the shifted Littlewood–Richardson
+  coefficients `q_product`/`p_product`, so expansion is multiplicative.
   `SchurQFunctionElement.specialize(values)` evaluates the $Q$/$P$ functions at finitely many
-  values. The previous Sage output is available from the new `.to_sage()` method when SageMath is
-  installed. `q_product` and `p_product` match Sage's Hall–Littlewood $t=-1$ products whenever
+  values. `q_product` and `p_product` match Sage's Hall–Littlewood $t=-1$ products whenever
   $|\lambda|+|\mu|\le 8$.
+
+- **Breaking: free algebra elements in different bases do not mix.** `==` now compares the basis.
+  Sums and differences across bases raise `ValueError` and products raise `TypeError`; convert
+  with `change_basis` first. This also applies to mixing them with `ADSx`, which has no
+  `change_basis`. 6.0.0 converted some combinations correctly (such as `ASx` with `AGx`) and
+  returned wrong or corrupt results for others (such as with the word basis `FA`).
+
+- **Breaking: ambiguous names are no longer top-level exports.** `from schubmult import name` now
+  fails for names defined in more than one module: `BoundedRCFactorAlgebraElement`,
+  `BoundedRCFactorPrintingTerm`, `ElemSym`, `FactorialElemSym`, `GrothendieckPoly`, `GroveDual`,
+  `Monomial`, `call_zvars`, `complete_sym_positional_perms_down`, `df`, `elem_sym_perms_groth`,
+  `grothmult_double`, `is_fact_elem_sym`, `logger`, `q_var`, `q_vector`, `single_variable`,
+  `single_variable_groth`, `splugSx` and `zero`. Import them from their modules, for example
+  `ElemSym` and `FactorialElemSym` from `schubmult.symbolic.symmetric_polynomials` and
+  `grothmult_double` from `schubmult.mult` (the old top-level name was the separated-descents
+  function in `schubmult.mult.separated_descents`). Use `schubmult.abc.q` for `q_var`.
+
+- **Breaking: `--parabolic` always sets the ambient rank.** The quantum CLIs take positive block
+  sizes whose sum is $n$, so all ones now means the full flag variety $\mathrm{Fl}_n$. 6.0.0
+  ignored an all-ones value and returned the unrestricted product: `schubmult_q 2 1 - 2 1
+  --parabolic 1 1` printed two terms and now prints only `q_1`. Omit the option for the
+  unrestricted product. For inputs outside $S_n$, `schubmult_q` and `schubmult_q_double` print
+  nothing, and the Grothendieck scripts print an explanation.
+
+- **Breaking: unsupported double CLI flags are errors** instead of being ignored.
+  `--down` and `--no-check` need a two-factor `schubmult_double` product with
+  `--display-positive --mixed-var`. `--optimizer-message` needs the same two options and works in
+  `schubmult_double`, `schubmult_q_double` and `grothmult_double`. `--probabilistic` works in
+  `schubmult_double` (without `--display-positive` or `--coprod`) and `schubmult_q_double`
+  (without `--basic-pieri` or the nil-Hecke options). `--expand` works in `schubmult_double` and
+  `grothmult_double`, where type A now honors it.
 
 - `schubmult_classical_double` and the `schubmult_double` CLI now use factorial Pieri
   multiplication for double and mixed-alphabet B/C/D products. The type A v-paths select
   the right-hand shifts; factorial Q/P rows act directly on the left Schubert basis.
-
-- **Earlier cancellation in single type B/C/D products** (`schubmult_classical_py`). Zero
-  coefficients were already dropped, but most of the work went into nonzero intermediate terms that
-  cancelled later. Since the rows $Q_p$ commute, the Pfaffians for all $\lambda$ are now regrouped
-  by row product and evaluated in Horner form, so states are merged before each row is applied.
-  Each row acts on a whole state: type C chains are merged by permutation and last letter, and
-  type D columns are merged by rank bound. The native and Python kernels prune cancelled terms after
-  every step. Results are unchanged on 119 B/C/D pairs. Two type C products of rank 4–5 with 1721
-  and 7612 terms now take 0.35 s and 0.75 s instead of 10.7 s and 64 s; two type D products take
-  about 0.2 s instead of 3 s. The pure-Python fallback is also faster than the previous native path.
 
 - **Dead-prefix pruning in the v-path search** (`kdown_perms`, Python and C++). The backward label
   search behind `compute_vpathdicts` expanded every chain of Bruhat descents through the pivot.
@@ -66,15 +132,46 @@
   products run 1.6x faster. Typical double products, dominated by the forward accumulation, are
   unchanged.
 
+- **Other speedups.** Quantum Pieri cover checks stop early (the forward enumerator is 1.20x
+  faster in Python and 2.71x in C++), vexillarity is tested in linear time, and `RCGraph.perm`
+  is cached.
+
+- The documentation is built with Zensical, which the `docs` extra now installs.
+
 ### Removed
 
-- **`--mult` CLI option.** The `schubmult_*` and `grothmult_*` scripts now reject `--mult` with an error,
+- **Breaking: runtime dependencies `joblib`, `latex2sympy2_extended` and `setuptools`** are no
+  longer installed with schubmult. `latex2sympy2_extended` moved to the `test` extra.
+
+- **Breaking: `--mult` CLI option.** The `schubmult_*` and `grothmult_*` scripts now reject `--mult` with an error,
   and the web calculator no longer has the extra-polynomial field or the `SCHUBMULT_ENABLE_MULT`
   setting (an API `mult` field is ignored). The quantum CLIs ignored the option. To multiply by a
   polynomial, use the ring API, e.g. `DSx(w) * x[1]`; the `mult_poly_*` kernels are unchanged.
 
 ### Fixed
 
+- **Products with the default alphabets stay in C++.** The extension measured a generating set by
+  the variables already created, so a product needing a later variable ran on the pure-Python
+  kernel, for example a large double product early in a process. The quantum double product for
+  codes $(6,0,1)$ and $(0,6,1)$ now takes 21 ms instead of 1.07 s, and for $(8,0,1)$ and
+  $(0,8,1)$ 0.14 s instead of 6.1 s. Nonzero coefficients are unchanged; the zero-valued entries
+  in the returned dict can differ.
+- **Sums of double Schubert elements over different alphabets.** The right operand is now
+  converted to the left basis. Before, coefficients were merged by permutation, so
+  `DSx(w) - DSx(w, "z")` was `0`. Operands over different primary alphabets raise `TypeError`.
+- `!=` on ring elements is now the negation of `==`.
+- Non-integral exponents raise `TypeError`; `Sx(w) ** 1.5` used to return `Sx(w)`.
+- `element * scalar` works for double Grothendieck, tensor and direct-product elements, and
+  `simplify()` returns an element of the same ring.
+- `Permutation.has_pattern` gave wrong answers in many cases; for example, it reported that
+  `[1, 3, 2]` contains `[1, 2, 3]`.
+- `schubmult_q_double --nil-hecke` and `--nil-hecke-apply` no longer crash, and too small a rank
+  raises `ValueError`.
+- `schubmult_q_double --display-positive --mixed-var` with three or more factors.
+- `apply_peterson_woodward` honors a custom `q_var`.
+- The native pipe dream count checks for integer overflow and falls back to Python.
+- The pure-Python `schubmult_py` and quantum kernels no longer return zero-coefficient entries.
+- `parse_coeff` leaves symbol names it cannot parse unchanged instead of raising.
 - **LaTeX output for parabolic quantum rings.** `latex()` on `QPSx`/`QPDSx` elements no longer
   raises `AttributeError: 'PQDSchubPoly' object has no attribute '_basis'`, and the Sage bridge
   uses single-subscript LaTeX prefixes for double and quantum rings.
