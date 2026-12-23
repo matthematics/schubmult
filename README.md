@@ -578,22 +578,23 @@ commit and `<VERSION_OR_COMMIT>` with the version number or commit hash you used
 
 ### Preprint
 
-**arXiv link:** <https://arxiv.org/abs/2611.14743>
+[Complexity bounds for classical and quantum Schubert multiplication](https://arxiv.org/abs/2611.14743v2)
+(arXiv:2611.14743v2) is the preferred citation in [CITATION.cff](CITATION.cff).
 
-The preprint describes the algorithms, their input-sensitive complexity bounds,
-and the implementation. It is the preferred citation in
-[CITATION.cff](CITATION.cff).
+The paper bounds the cost of computing all coefficients of a Schubert product,
+including products of double and quantum double Schubert polynomials with
+independent sets of coefficient variables.
 
 ```bibtex
 @misc{schubmult_paper,
   author        = {Samuel, Matthew J.},
-  title         = {{schubmult}: Symbolic algorithms and input-sensitive bounds for {Schubert} multiplication},
+  title         = {Complexity bounds for classical and quantum {Schubert} multiplication},
   year          = {2026},
-  eprint        = {2611.14743},
+  eprint        = {2611.14743v2},
   archivePrefix = {arXiv},
   primaryClass  = {math.CO},
   doi           = {10.48550/arXiv.2611.14743},
-  url           = {https://arxiv.org/abs/2611.14743}
+  url           = {https://arxiv.org/abs/2611.14743v2}
 }
 ```
 
