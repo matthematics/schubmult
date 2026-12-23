@@ -282,6 +282,33 @@ document using `\widetilde{\mathfrak{G}}_w(x;y)`. Add `--non-equivariant` to spe
 selected products at `y_i=1`. The underlying equivariant quantum K-Pieri multiplication
 rule is proved for type A.
 
+### Paper examples: layered matchings for quantum Schubert products
+
+[examples/quantum_placements/](examples/quantum_placements/) holds the four verification
+scripts for the paper *Layered matchings for quantum Schubert products and affine
+Grassmannian homology* (M. J. Samuel). Keep them in one directory; the second imports the first.
+
+- `quantum_layers.py` builds the two-colour matching graph and counts odd source words.
+  It needs only the standard library; `--verify 3 4` compares every term in those ranks
+  with `schubmult`.
+- `check_layered_trace.py` checks the boundary orders and the exact interpolation identity
+  of the worked example (SageMath).
+- `check_cech_monk.py` is an independent implementation by Laurent elimination, compared
+  with quantum Monk tables; `--intervals` tests the closed interval formulas. Standard library only.
+- `check_many_marks.py` evaluates the rank-six determinants for two and fifteen factors
+  over a field of sixteen elements (SageMath).
+
+```bash
+python examples/quantum_placements/quantum_layers.py
+PYTHONPATH=src python examples/quantum_placements/quantum_layers.py --verify 3 4
+python examples/quantum_placements/check_cech_monk.py
+python examples/quantum_placements/check_cech_monk.py --intervals
+python examples/quantum_placements/check_layered_trace.py
+python examples/quantum_placements/check_many_marks.py
+```
+
+Use the Python of your SageMath environment for the last two.
+
 ### Example: maximal principal specialization
 
 [examples/max_principal_specialization.c](examples/max_principal_specialization.c) is a
