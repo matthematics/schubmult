@@ -13,7 +13,6 @@
     ],
     "pr": true,
     "ascode": true,
-    "mult": null,
     "display_positive": false,
     "msg": false,
     "down": false,
@@ -25,7 +24,6 @@
     "nilhecke": null,
     "nilhecke_apply": null,
     "disp_mode": "basic",
-    "mulstring": "",
     "cmd_line": [
         "script",
         "--code",

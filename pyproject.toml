@@ -10,14 +10,11 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 dependencies = [
         "numpy",
-        "joblib",
-        "latex2sympy2_extended",
         "PuLP[cbc]>=3.3.2, <4",  # [cbc] ships the CBC binary used by COIN_CMD
         "symengine>=0.14.1",
         "sympy>=1.14.0",
         "psutil",
-        "cachetools",
-        "setuptools"
+        "cachetools"
 ]
 requires-python = ">=3.10"
 authors = [
@@ -167,8 +164,10 @@ exclude_also = [
 
 [project.optional-dependencies]
 visualization = ["matplotlib>=3.0"]
-docs = ["pydoc-markdown>=4.8", "mkdocs>=1.6", "mkdocs-material>=9.5"]
-test = ["pytest", "pytest-xdist", "mypy"]
+docs = ["pydoc-markdown>=4.8", "zensical>=0.1.5,<0.2"]
+test = ["pytest", "pytest-xdist", "mypy", "latex2sympy2_extended"]
+# Flask, for the web/app.py front end and its tests in tests/web
+web = ["flask"]
 
 
 [project.urls]

@@ -10,7 +10,8 @@ reductions (`reduce_coeff`, `reduce_descents`, ``try_reduce_*``) that shrink a t
 before computing an LR coefficient, and the parabolic ``q``-vector checks.
 """
 
-from functools import cache
+from collections.abc import Sequence
+from functools import cache, lru_cache
 
 from schubmult.combinatorics.permutation import (
     Permutation,
@@ -18,8 +19,8 @@ from schubmult.combinatorics.permutation import (
 )
 from schubmult.symbolic import S, prod
 from schubmult.symbolic.poly.variables import GeneratingSet
+from schubmult.utils.perm_utils import count_bruhat as count_bruhat
 from schubmult.utils.perm_utils import (
-    count_bruhat,
     get_cycles,
     has_bruhat_ascent,
     has_bruhat_descent,
@@ -368,10 +369,45 @@ def divdiffable(v, u):
 #     return full_perm_list
 
 
+@lru_cache(maxsize=1 << 12)
+def _freeze_bounds(monoperm: Permutation, n: int) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
+    """``mu = monoperm^{-1}`` on positions ``0..n-1``, with ``lo[b] = #{q < b : mu[q] < mu[b]}`` and
+    ``hi[b] = b + mu[b] - lo[b]`` (see `_can_freeze`).
+    """
+    mu_perm = ~monoperm
+    mu = tuple(mu_perm[q] for q in range(n))
+    lo = tuple(sum(1 for q in range(b) if mu[q] < mu[b]) for b in range(n))
+    return mu, lo, tuple(b + mu[b] - lo[b] for b in range(n))
+
+
+def _can_freeze(b: int, c: int, frozen: tuple[tuple[int, int], ...], mu: tuple[int, ...], lo: tuple[int, ...], hi: tuple[int, ...]) -> bool:
+    """Necessary condition for some ``y`` with ``Inv(y) ⊆ Inv(mu)`` (position inversions) to have
+    ``y[b] = c`` and ``y[q] = x`` for the pairs ``(q, x)`` in ``frozen``, given that it holds without ``b``.
+
+    ``c - 1`` counts the ``q`` with ``y[q] < c``. Such ``q < b`` include every ``q < b`` with
+    ``mu[q] < mu[b]`` (``lo[b]`` of them), and such ``q > b`` must have ``mu[q] < mu[b]``
+    (``mu[b] - 1 - lo[b]`` of them), so ``lo[b] < c <= hi[b]``. An inversion of ``y`` between ``b``
+    and a frozen position must also be an inversion of ``mu``.
+    """
+    if not lo[b] < c <= hi[b]:
+        return False
+    mb = mu[b]
+    for q, x in frozen:
+        y_inv = x > c
+        if y_inv != (mu[q] > mb) and y_inv == (q < b):
+            return False
+    return True
+
+
 def kdown_perms(perm: Permutation, monoperm: Permutation, p: int, k: int) -> list[tuple[Permutation, int, int]]:
     """One level of the v-path recursion: all ``(new_perm, pp, sign)`` obtained from ``perm`` by up to ``p``
     Bruhat descents through position ``k`` (swapping position ``k-1`` with an untouched position on
     either side) such that ``new_perm * monoperm`` has the expected length.
+
+    The length condition says ``Inv(new_perm) ⊆ Inv(monoperm^{-1})``. A swapped non-pivot position never
+    moves again, so a swap is skipped when no such permutation can agree with the result on the swapped
+    positions (`_can_freeze`). Only nodes that could never be recorded are dropped, so the result is
+    unchanged.
     """
     perm = Permutation(perm)
     monoperm = Permutation(monoperm)
@@ -381,30 +417,33 @@ def kdown_perms(perm: Permutation, monoperm: Permutation, p: int, k: int) -> lis
     if (perm * monoperm).inv == inv_m - inv_p:
         full_perm_list += [(perm, 0, 1)]
 
-    down_perm_list = [(perm, S.One)]
+    # entries (perm2, sign, frozen): frozen holds (position, value) for each swapped non-pivot position
+    down_perm_list = [(perm, S.One, ())]
     if len(perm) < k:
         return full_perm_list
     a2 = k - 1
+    mu, lo, hi = _freeze_bounds(monoperm, len(perm))
     for pp in range(1, p + 1):
         down_perm_list2 = []
         g_inv = inv_m - inv_p + pp
-        for perm2, s in down_perm_list:
+        for perm2, s, frozen in down_perm_list:
             L = len(perm2)
             if k > L:
                 continue
             s2 = -s
+            c = perm2[a2]
             rg = [i for i in range(k - 1) if perm2[i] == perm[i]]
             for b in rg:
-                if has_bruhat_descent(perm2, b, a2):
+                if _can_freeze(b, c, frozen, mu, lo, hi) and has_bruhat_descent(perm2, b, a2):
                     new_perm = perm2.swap(b, a2)
-                    down_perm_list2 += [(new_perm, s2)]
+                    down_perm_list2 += [(new_perm, s2, (*frozen, (b, c)))]
                     if (new_perm * monoperm).inv == g_inv:
                         full_perm_list += [(new_perm, pp, s2)]
             rg = [i for i in range(k, L) if perm2[i] == perm[i]]
             for b in rg:
-                if has_bruhat_descent(perm2, a2, b):
+                if _can_freeze(b, c, frozen, mu, lo, hi) and has_bruhat_descent(perm2, a2, b):
                     new_perm = perm2.swap(a2, b)
-                    down_perm_list2 += [(new_perm, s)]
+                    down_perm_list2 += [(new_perm, s, (*frozen, (b, c)))]
                     if (new_perm * monoperm).inv == g_inv:
                         full_perm_list += [(new_perm, pp, s)]
         down_perm_list = down_perm_list2
@@ -541,6 +580,26 @@ def reduce_q_coeff_u_only(u, v, w, qv):
     return u, v, w, qv, False
 
 
+def _quantum_bruhat_step(perm: Permutation | Sequence[int], i: int, j: int, *, reverse: bool = False) -> int:
+    """Classify a swap at i < j: 1 for an ordinary edge, -1 for a q-weighted edge, 0 for neither.
+
+    An ordinary edge skips no value between its endpoints; a quantum edge skips only such
+    values. For the reverse graph, read the endpoints as they would be after the swap.
+    """
+    a, b = perm[i], perm[j]
+    if reverse:
+        a, b = b, a
+    if a < b:
+        for k in range(i + 1, j):
+            if a < perm[k] < b:
+                return 0
+        return 1
+    for k in range(i + 1, j):
+        if not b < perm[k] < a:
+            return 0
+    return -1
+
+
 def elem_sym_perms_q(orig_perm, p, k, q_var=q_var):
     """Quantum Pieri moves for ``E_p^q(x_1..x_k)``: all ``(perm, degree, q_monomial)`` reachable from
     ``orig_perm`` by up to ``p`` transpositions ``(i, j)`` with ``i < k <= j`` on still-untouched positions
@@ -554,12 +613,12 @@ def elem_sym_perms_q(orig_perm, p, k, q_var=q_var):
             pos_list = [i for i in range(k) if up_perm[i] == orig_perm[i]]
             for j in range(min(max(k + 1, len(up_perm)), last_j), k - 1, -1):
                 for i in pos_list:
-                    ct = count_bruhat(up_perm, i, j)
-                    if ct == 1 or ct == 2 * (i - j) + 1:
+                    step = _quantum_bruhat_step(up_perm, i, j)
+                    if step:
                         new_perm_add = up_perm.swap(i, j)
                         # print(f"{new_perm_add=}")
                         new_val = val
-                        if ct < 0:
+                        if step < 0:
                             new_val *= prod([q_var[index] for index in range(i + 1, j + 1)])
                         perm_list += [(new_perm_add, new_val, j)]
                         total_list += [(new_perm_add, pp + 1, new_val)]
@@ -569,25 +628,26 @@ def elem_sym_perms_q(orig_perm, p, k, q_var=q_var):
 
 def elem_sym_perms_q_op(orig_perm, p, k, n, q_var=q_var):
     """Adjoint (downward) version of `elem_sym_perms_q` on permutations padded to length ``n``."""
+    if n < max(k, len(orig_perm)):
+        raise ValueError(f"Nil-Hecke rank N={n} must be at least {max(k, len(orig_perm))}")
     total_list = [(orig_perm, 0, 1)]
     up_perm_list = [(orig_perm, 1, k)]
     for pp in range(p):
         perm_list = []
         for up_perm, val, last_j in up_perm_list:
             up_perm2 = [*up_perm]
-            if len(up_perm) < n:
+            if len(up_perm2) < n:
                 up_perm2 += [i + 1 for i in range(len(up_perm2), n)]
             pos_list = [i for i in range(k) if (i >= len(orig_perm) and up_perm2[i] == i + 1) or (i < len(orig_perm) and up_perm2[i] == orig_perm[i])]
             for j in range(last_j, n):
                 for i in pos_list:
-                    ct = count_bruhat(up_perm2, i, j)
-                    # print(f"{up_perm2=} {ct=} {i=} {j=} {k=} {pp=}")
-                    if ct == -1 or ct == 2 * (j - i) - 1:
+                    step = _quantum_bruhat_step(up_perm2, i, j, reverse=True)
+                    if step:
                         new_perm = [*up_perm2]
                         new_perm[i], new_perm[j] = new_perm[j], new_perm[i]
                         new_perm_add = Permutation(new_perm)
                         new_val = val
-                        if ct > 0:
+                        if step < 0:
                             new_val *= prod([q_var[index] for index in range(i + 1, j + 1)])
                         perm_list += [(new_perm_add, new_val, j)]
                         total_list += [(new_perm_add, pp + 1, new_val)]
@@ -795,14 +855,13 @@ def elem_sym_positional_perms_q(orig_perm, p, *k, q_var=q_var):
             for i in pos_list:
                 for j in rg:
                     a, b = (i, j) if i < j else (j, i)
-                    ct = count_bruhat(up_perm, a, b)
-                    # print(f"{up_perm=} {a=} {b=} {ct=}")
-                    if ct == 1 or ct == 2 * (a - b) + 1:
+                    step = _quantum_bruhat_step(up_perm, a, b)
+                    if step:
                         new_perm_add = up_perm.swap(i, j)
                         # print(f"{new_perm_add=} {i=} {j=} {p=} {pos_list=}")
                         new_sign = sign if i < j else -sign
                         new_val = val
-                        if ct < 0:
+                        if step < 0:
                             new_val *= prod([q_var[index] for index in range(a + 1, b + 1)])
                         # print(f"{val=} {new_val=}")
                         perm_list.add((new_perm_add, new_sign, new_val, j))

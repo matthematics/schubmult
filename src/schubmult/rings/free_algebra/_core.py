@@ -518,6 +518,8 @@ class FreeAlgebra(BaseRing):
         domain: Coefficient domain (default ``EXRAW``).
     """
 
+    strict_parent_arithmetic = True
+
     def __str__(self):
         return self.__class__.__name__
 
@@ -592,7 +594,7 @@ class FreeAlgebra(BaseRing):
         return hash((self.domain, "whatabong", self._basis))
 
     def __eq__(self, other):
-        return type(self) is type(other) and self.domain == other.domain
+        return type(self) is type(other) and self.domain == other.domain and self._basis == other._basis
 
     def __init__(self, basis=WordBasis, domain=None):
         """Initialize a FreeAlgebra with the given basis and coefficient domain."""

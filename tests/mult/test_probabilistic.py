@@ -5,6 +5,7 @@ coefficients, and the CLI flag."""
 
 import itertools
 
+import pytest
 import sympy
 
 from schubmult import Permutation
@@ -159,8 +160,8 @@ def test_schubmult_q_double_fast_probabilistic_reduces_to_double_at_q0():
 # ---- _accel wrappers and CLI -------------------------------------------------------------------
 
 
+@pytest.mark.skipif(not _accel.available, reason="compiled extension")
 def test_accel_wrappers_accept_probabilistic():
-    assert _accel.available
     u, v = Permutation([3, 1, 2]), Permutation([2, 3, 1])
     exact = _nonzero_expanded(_accel.schubmult_double({u: S.One}, v, y, z))
     assert _nonzero_expanded(_accel.schubmult_double({u: S.One}, v, y, z, probabilistic=True)) == exact

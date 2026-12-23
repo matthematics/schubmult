@@ -15,7 +15,6 @@
  ],
  "pr": true,
  "ascode": false,
- "mult": null,
  "coprod": true,
  "display_positive": true,
  "msg": false,
@@ -24,7 +23,6 @@
  "same": false,
  "expa": false,
  "disp_mode": "basic",
- "mulstring": "",
  "cmd_line": [
   "script",
   "--coprod",

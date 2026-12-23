@@ -156,8 +156,6 @@ class SignedPermutation(Permutation):
     def __eq__(self, other: object) -> bool:
         if isinstance(other, SignedPermutation):
             return self._perm == other._perm
-        if isinstance(other, list | tuple):
-            return self._signed == tuple(other)
         return False
 
     def __hash__(self) -> int:
@@ -217,6 +215,13 @@ class SignedPermutation(Permutation):
             raise ValueError(f"{strict_partition} is not a strict partition")
         n = lam[0] if lam else 0
         return cls([-p for p in lam] + [i for i in range(1, n + 1) if i not in lam])
+
+    @classmethod
+    def type_d_grassmannian(cls, strict_partition: Sequence[int]) -> SignedPermutation:
+        """Type D Grassmannian permutation for a strict partition in Billey--Haiman coordinates."""
+        parts = [int(p) + 1 for p in strict_partition if p]
+        parts.extend([1] * (len(parts) % 2))
+        return cls.grassmannian(parts)
 
     def grassmannian_decomposition(self) -> tuple[tuple[int, ...], Permutation]:
         """``(lambda, b)`` with ``self = w_lambda * b`` length-additively and ``b`` in ``S_infinity``."""

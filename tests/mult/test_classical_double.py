@@ -2,17 +2,47 @@ import random
 
 import pytest
 
+from schubmult.combinatorics.permutation import Permutation as P
 from schubmult.combinatorics.signed_permutation import SignedPermutation as SP
-from schubmult.mult.classical_double import classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
+from schubmult.mult._classical_double_pieri import _evaluate_at_point, _nonzero_coefficients
+from schubmult.mult.classical_double import _classical_product, _single_product, classical_localization, classical_mixed_expansion, schubmult_classical_double, stanley_q_expansion
+from schubmult.mult.classical_single import classical_elem_sym_pieri, classical_theta_pieri, schubmult_classical_py
 from schubmult.mult.schur_q import p_monomial_coefficient, q_product
-from schubmult.symbolic import S, expand
-from schubmult.symbolic.poly.variables import GeneratingSet
+from schubmult.symbolic import S, Symbol, expand
+from schubmult.symbolic.poly.schub_poly import complete_sym_poly
+from schubmult.symbolic.poly.variables import GeneratingSet, ZeroGeneratingSet
 
 t = GeneratingSet("t")
 
 
 def _t(i):
     return t[i] if i > 0 else -t[-i]
+
+
+def test_complete_sym_poly_uses_bounded_memoized_recursion():
+    x = GeneratingSet("x")
+    expected = (x[1] - t[1]) * (x[1] - t[2])
+    assert complete_sym_poly(2, 1, [x[1]], [t[1], t[2]]) == expected
+    assert complete_sym_poly(2, 1, (x[1],), (t[1], t[2])) == expected
+
+
+def test_exact_support_evaluation_matches_symbolic_substitution():
+    z = GeneratingSet("z")
+    expr = (t[1] + z[1]) ** 2 + t[2] * z[1] / 2
+    point = {t[1]: 1, t[2]: 2, z[1]: -1}
+    memo = {}
+
+    assert _evaluate_at_point(expr, point, memo) == -1
+    assert expr.xreplace(point) == -1
+
+
+def test_exact_support_evaluation_keeps_unassigned_symbol_coefficients():
+    y = GeneratingSet("y")
+    z = GeneratingSet("z")
+    external = Symbol("external")
+    coefficient = external * (y[1] - 1)
+
+    assert _nonzero_coefficients({SP([-1]): coefficient}, y, z) == {SP([-1]): coefficient}
 
 
 def _billey_localizations(v, typ):
@@ -43,8 +73,8 @@ def test_stanley_functions():
 
 
 def test_low_degree_polynomials():
-    assert classical_mixed_expansion(SP([2, 1]), t) == {((1,), ()): 1, ((), (2, 1)): 1, ((), ()): -t[1]}
-    assert classical_mixed_expansion(SP([-2, 1]), t) == {((2,), ()): 1, ((1,), ()): -t[1]}
+    assert classical_mixed_expansion(SP([2, 1]), t) == {((1,), P([])): 1, ((), P([2, 1])): 1, ((), P([])): -t[1]}
+    assert classical_mixed_expansion(SP([-2, 1]), t) == {((2,), P([])): 1, ((1,), P([])): -t[1]}
 
 
 @pytest.mark.parametrize("typ", ["B", "C"])
@@ -66,6 +96,30 @@ def test_localization_and_structure_constants_match_gkm(typ):
             assert expand(lhs - rhs) == 0, (u, u2, v)
 
 
+def test_pieri_vehicles():
+    assert classical_theta_pieri(SP.grassmannian((1,)), 0, 1) == {SP.grassmannian((2,)): 2}
+    # x_1 = C_{s_1} - C_{s_0} = B_{s_1} - 2 B_{s_0}, and x_1 = D_{s_1} - D_{s_1'} with s_1' the fork reflection
+    assert classical_elem_sym_pieri(SP([]), 1, 1) == {SP([2, 1]): 1, SP([-1]): -1}
+    assert classical_elem_sym_pieri(SP([]), 1, 1, "B") == {SP([2, 1]): 1, SP([-1]): -2}
+    assert classical_elem_sym_pieri(SP([]), 1, 1, "D") == {SP([2, 1]): 1, SP([-2, -1]): -1}
+    assert classical_elem_sym_pieri(SP([3, 1, 2]), 1, 2) == {}
+
+
+@pytest.mark.parametrize("typ", ["B", "C", "D"])
+def test_pieri_kernel_matches_mixed_basis_kernel(typ):
+    W3 = [w for w in SP.all_permutations(3) if typ != "D" or w.sign_changes % 2 == 0]
+    random.seed(1)
+    W4 = [w for w in SP.all_permutations(4) if typ != "D" or w.sign_changes % 2 == 0]
+    pairs = [(u, v) for u in W3 for v in W3] + [tuple(random.sample(W4, 2)) for _ in range(4)]
+    for u, v in pairs:
+        assert schubmult_classical_py({u: 1}, v, typ) == _single_product(u, v, typ), (u, v)
+    if typ == "D":
+        perm_dict, v = {SP([-2, -1, 3]): 3, SP([1, -3, -2]): -2}, SP([-1, 3, -2])
+    else:
+        perm_dict, v = {SP([2, -1]): 3, SP([-1, 3, 2]): -2}, SP([1, -2])
+    assert schubmult_classical_py(perm_dict, v, typ) == schubmult_classical_double(perm_dict, v, None, typ)
+
+
 def test_single_constants_are_the_equivariant_ones_at_zero():
     u, v = SP([2, -1]), SP([-2, 1])
     single = schubmult_classical_double({u: 1}, v, None, "B")
@@ -80,6 +134,34 @@ def test_type_b_mixed_product_has_integral_coefficients_without_expanding():
     factor = (t[3] - z[3]) ** 2
     product = schubmult_classical_double({u: factor}, v, t, "B", coeff_genset2=z)
     assert product[w] == factor * (t[1] + t[2] - (z[1] + z[2]))
+
+
+@pytest.mark.parametrize("typ", ["B", "C", "D"])
+def test_factorial_pieri_matches_mixed_basis(typ):
+    # A two-part P/Q Pfaffian together with a nontrivial type A v-path.
+    u = SP([1, -3, -2])
+    v = SP([-3, -2, 4, 1]) if typ == "D" else SP([-2, -1, 4, 3])
+    z = GeneratingSet("z")
+    for left, right in ((t, z), (t, t), (None, z), (t, None)):
+        reference = _classical_product(u, v, left, right, typ)
+        expected = {w: e for w, c in reference.items() if (e := expand(c)) != 0}
+        # A caller's scalar can vanish at the support test point without being zero.
+        scalar = t[1] - 1
+        got = schubmult_classical_double({u: scalar}, v, left, typ, coeff_genset2=right if right is not None else ZeroGeneratingSet())
+        assert got.keys() == expected.keys()
+        assert all(expand(got[w] - scalar * c) == 0 for w, c in expected.items())
+
+
+def test_spinor_factorial_row():
+    z = GeneratingSet("z")
+    u, w, row = SP([-1, 2, -3, 4]), SP([-2, 1, -4, 3]), SP.type_d_grassmannian((3,))
+    # A double deletion with ordinary multiplicity two, one degree below the top.
+    got = schubmult_classical_double({u: 1}, row, t, "D", coeff_genset2=z)
+    assert expand(got[w] - 2 * (sum(t[1:5]) - sum(z[1:4]))) == 0
+    # This endpoint disappears when z=y although its deletion weights need not vanish separately.
+    u, w = SP([-1, -2]), SP([-3, -2, 1])
+    assert w in schubmult_classical_double({u: 1}, row, t, "D", coeff_genset2=z)
+    assert w not in schubmult_classical_double({u: 1}, row, t, "D")
 
 
 def test_type_d4_products_against_billey():

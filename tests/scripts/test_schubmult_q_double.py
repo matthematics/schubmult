@@ -152,8 +152,6 @@ def test_with_same_args_exec(capsys, json_file):
     # print(f"{json_file=} {args=} input_data")
     from schubmult._scripts.schubmult_q_double import main
 
-    mult = args["mult"]  # noqa: F841
-    mulstring = args["mulstring"]  # noqa: F841
 
     perms = args["perms"]
 
@@ -189,6 +187,7 @@ def test_with_same_args_exec(capsys, json_file):
 @pytest.mark.parametrize(
     ("u", "v", "blocks"),
     [
+        ((2, 1), (2, 1), (1, 1)),
         # The trailing size-1 block is part of S_4.
         ((1, 3, 4, 2), (1, 3, 4, 2), (1, 2, 1)),
         # Posifying after projection uses the wrong index and fails at w = ().
@@ -213,6 +212,96 @@ def test_parabolic_display_positive_mixed_var(u, v, blocks):
         assert expand(val - raw[w]) == 0
         assert expand(val - ring[w]) == 0
         assert re.search(r"-(?!\s*(\d+\*)?z_)", str(val)) is None, val
+
+
+@pytest.mark.parametrize(
+    ("perms", "blocks"),
+    [
+        (((1, 3, 2),) * 3, None),
+        (((2, 1),) * 3, (1, 2)),
+    ],
+)
+@pytest.mark.parametrize("slow", [False, True])
+def test_multifactor_display_positive_mixed_var(perms, blocks, slow):
+    from schubmult._scripts.schubmult_q_double import main
+    from schubmult.symbolic import expand
+
+    argv = ["schubmult_q_double", "--mixed-var", "--display-mode", "raw"]
+    if slow:
+        argv.append("--basic-pieri")
+    for i, perm in enumerate(perms):
+        if i:
+            argv.append("-")
+        argv.extend(map(str, perm))
+    if blocks:
+        argv.extend(["--parabolic", *map(str, blocks)])
+
+    raw = main(argv)
+    positive = main([*argv, "--display-positive"])
+    assert raw
+    assert raw.keys() == positive.keys()
+    for w, value in raw.items():
+        assert expand(value - positive[w]) == 0
+
+
+def test_nil_hecke_cli():
+    from schubmult import Permutation
+    from schubmult._scripts.schubmult_q_double import main
+    from schubmult.symbolic.poly.variables import GeneratingSet
+
+    q = GeneratingSet("q")
+    result = main(["schubmult_q_double", "2", "1", "--nil-hecke", "2", "--display-mode", "raw"])
+    assert result == {Permutation([2, 1]): q[1]}
+
+
+def test_nil_hecke_cli_passes_coefficient_alphabets():
+    from schubmult import Permutation
+    from schubmult._scripts.schubmult_q_double import main
+    from schubmult.symbolic.poly.variables import GeneratingSet
+
+    q = GeneratingSet("q")
+    result = main(["schubmult_q_double", "1", "3", "2", "--nil-hecke", "3", "--display-mode", "raw"])
+    assert result == {Permutation([1, 3, 2]): q[2], Permutation([3, 2, 1]): q[1] * q[2]}
+
+
+def test_nil_hecke_apply_cli():
+    from schubmult._scripts.schubmult_q_double import main
+    from schubmult.combinatorics.permutation import Permutation
+    from schubmult.symbolic.poly.variables import GeneratingSet
+
+    q = GeneratingSet("q")
+    result = main(
+        ["schubmult_q_double", "2", "1", "-", "2", "1", "--nil-hecke-apply", "2", "--display-mode", "raw"]
+    )
+    assert result == {Permutation([]): q[1]}
+
+
+def test_nil_hecke_apply_cli_uses_permutation_divided_difference_action():
+    from schubmult import Permutation
+    from schubmult._scripts.schubmult_q_double import main
+    from schubmult.symbolic.poly.variables import GeneratingSet
+
+    q = GeneratingSet("q")
+    result = main(
+        ["schubmult_q_double", "1", "3", "2", "-", "3", "2", "1", "--nil-hecke-apply", "3", "--display-mode", "raw"]
+    )
+    assert result == {Permutation([]): q[1] * q[2], Permutation([3, 1, 2]): q[2]}
+
+
+def test_nil_hecke_apply_cli_can_return_zero():
+    from schubmult._scripts.schubmult_q_double import main
+
+    result = main(
+        ["schubmult_q_double", "1", "3", "2", "-", "2", "1", "3", "--nil-hecke-apply", "3", "--display-mode", "raw"]
+    )
+    assert result == {}
+
+
+def test_nil_hecke_requires_sufficient_rank():
+    from schubmult._scripts.schubmult_q_double import main
+
+    with pytest.raises(ValueError, match="Nil-Hecke rank N=2 must be at least 3"):
+        main(["schubmult_q_double", "1", "3", "2", "--nil-hecke", "2", "--display-mode", "raw"])
 
 
 if __name__ == "__main__":

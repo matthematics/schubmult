@@ -42,7 +42,6 @@ frame-ancestors` header on the server).
 | `simplify`         | boolean | `false` | (Type A `groth_double`/`groth_q_double` only) Print coefficients in cancelled form `numer / prod (1 + β*y_i)**e` instead of as computed. Slower. |
 | `multiplicative_variables` | boolean | `false` | (`groth_double`/`groth_q_double` only) Set `β=-1` and calculate with coefficient coordinates `1-1/y_i` (also `1-1/z_i` with `mixed_var=true`), using `ChangeOfVariables`. |
 | `probabilistic`    | boolean | `false` | (`double`/`q_double` only, not with `coprod`) Prune intermediate terms that vanish at random points of a prime field (Schwartz–Zippel). Much faster on large products and the output contains only nonzero coefficients; a product is wrong with probability below 10⁻²⁰. |
-| `mult`             | string  | `""`    | (Disabled by default on this host for security.) Polynomial factor parsed by SymPy. |
 | `download`         | boolean | `false` | Use the larger stdout limit for file output (all flavors). The response is still JSON; the widget saves `stdout` as a text file. |
 
 ### Permutation input rules (when `ascode=false`)

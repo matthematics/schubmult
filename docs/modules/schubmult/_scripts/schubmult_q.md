@@ -7,7 +7,7 @@
 **Example**:
 
   schubmult_q 3 1 2 - 2 1 3
-  schubmult_q 3 1 2 - 2 1 3 --parabolic 1
+  schubmult_q 2 1 - 2 1 --parabolic 1 1
 
 <a id="schubmult._scripts.schubmult_q.main"></a>
 

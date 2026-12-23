@@ -170,8 +170,6 @@ def test_with_same_args_exec(capsys, json_file):
     from schubmult._scripts.schubmult_double import main
     from schubmult import Permutation
 
-    mult = args["mult"]  # noqa: F841
-    mulstring = args["mulstring"]  # noqa: F841
 
     perms = args["perms"]
 
@@ -297,9 +295,10 @@ def test_classical_double_cli_expands_coefficients_only_on_request():
     from schubmult._scripts.schubmult_double import main
     from schubmult.abc import y, z
 
-    args = ["schubmult_double", "--type", "B", "--display-mode", "raw", "-1", "--mult", "(y_1-z_1)**2"]
-    assert main(args) == {SignedPermutation([-1]): (y[1] - z[1]) ** 2}
-    assert main([*args, "--expand"]) == {SignedPermutation([-1]): y[1] ** 2 - 2 * y[1] * z[1] + z[1] ** 2}
+    args = ["schubmult_double", "--type", "B", "--display-mode", "raw", "--mixed-var", "-1", "-", "-2", "1"]
+    expanded = y[1] ** 2 - y[1] * z[1]
+    assert main(args)[SignedPermutation([-1])] != expanded
+    assert main([*args, "--expand"])[SignedPermutation([-1])] == expanded
 
 
 # r_0 = y_1 (B), 2 y_1 (C), y_1 + y_2 (D) and r_i = y_{i+1} - y_i; the C case (1, -2) cancels the half in y_2 = r_0/2 + r_1.

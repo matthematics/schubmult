@@ -51,6 +51,8 @@ class QuantumDoubleSchubertElement(BaseSchubertElement):
 class QuantumDoubleSchubertRing(BaseSchubertRing):
     """The ring of quantum double Schubert polynomials; ``QDSx`` is the standard constructor."""
 
+    _sage_module = "_type_a"
+
     def __hash__(self):
         return hash((self.genset, self.coeff_genset, self.q_var, "QDBS"))
 

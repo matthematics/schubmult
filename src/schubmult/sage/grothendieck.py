@@ -223,7 +223,7 @@ class _GrothendieckMixin:
         return self._beta
 
     def _named_base_elements(self):
-        return {BETA: self._beta_scalar}  # in a ring every underlying finite ring converts from
+        return {BETA: self._beta_scalar, **getattr(self, "_extra_sage_coeffs", {})}
 
     def _schub_beta(self):
         from schubmult.symbolic import Symbol
@@ -287,7 +287,14 @@ class DoubleGrothendieckPolynomialRing_gbasis(_GrothendieckMixin, SchubmultBacke
             True
         """
         self._alphabet = alphabet
-        super().__init__(R, alphabets, prefix=f"G_{alphabet}", name=f"Double Grothendieck polynomial ring in the alphabet {alphabet} with G_{alphabet} basis", raw=raw)
+        super().__init__(
+            R,
+            alphabets,
+            prefix=f"G_{alphabet}",
+            latex_prefix=rf"\mathfrak{{G}}^{{{alphabet}}}",
+            name=f"Double Grothendieck polynomial ring in the alphabet {alphabet} with G_{alphabet} basis",
+            raw=raw,
+        )
         if raw:
             self._beta = self._beta_scalar = self.base_ring().symbol(BETA)
             return

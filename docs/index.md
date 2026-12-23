@@ -48,6 +48,9 @@ Sx.from_expr(x[1]**2 + x[1] * x[2])           # any polynomial back into the Sch
 DSx([1, 3, 2]) * DSx([2, 1, 3], z)            # double Schubert, mixed alphabets S_w(x; y) · S_v(x; z)
 # (y_1 - z_1)*DSx((1, 3, 2), y) + DSx((2, 3, 1), y) + DSx((3, 1, 2), y)
 
+Sx([2, 1]) - DSx([2, 1])                     # mixed sums and differences use the left operand's basis
+# y_1
+
 QSx([2, 1, 3]) * QSx([2, 1, 3])               # quantum Monk: S_{s_1}^2 = S_312 + q_1
 # q_1 + QSx((3, 1, 2))
 
@@ -171,7 +174,7 @@ schubmult_py 3 1 2 - 2 1 3                         # Schubert
 schubmult_py --code 2 0 - 1 0                      # the same product via Lehmer codes
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double, coefficients written Graham-positively
 schubmult_q 2 1 3 - 2 1 3                          # quantum
-schubmult_q_double 2 1 3 - 2 1 3 --parabolic 1     # parabolic quantum double
+schubmult_q_double 2 1 - 2 1 --parabolic 1 1       # full flag in rank 2; omit --parabolic for the stable product
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
 grothmult_double 2 1 3 - 2 1 3                     # double Grothendieck
 ```

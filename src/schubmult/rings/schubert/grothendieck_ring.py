@@ -61,6 +61,8 @@ class GrothendieckRing(BaseSchubertRing):
         The deformation parameter. Defaults to Symbol("β").
     """
 
+    _sage_module = "_type_a"
+
     def __init__(self, genset, beta=None):
         super().__init__(genset, coeff_genset=None)
         if beta is None:

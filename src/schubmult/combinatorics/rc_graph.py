@@ -1378,7 +1378,7 @@ class RCGraph(WCGraph, CrystalGraph):
             wt.extend([i + 1] * len(row))
         return tuple(wt)
 
-    @property
+    @cached_property
     def perm(self) -> Permutation:
         """The permutation induced by this RC graph: the reduced product of its reflections."""
         perm = Permutation([])

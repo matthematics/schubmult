@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Iterator, Sequence
 from functools import cache, cached_property
+from itertools import combinations, pairwise
 from typing import Any, TypeVar, overload
 
 import schubmult.utils.logging as lg
@@ -34,8 +35,12 @@ class Permutation(LazyPrintable):
 
     Construct from array form, e.g. ``Permutation([2, 1, 3])``, or via
     ``uncode(lehmer_code)``. Supports composition (``*``), inversion (``~``),
-    Bruhat order (``<=``/``bruhat_leq``), and iteration over the window
-    (``list(perm)``, ``perm[i]`` 0-indexed).
+    Bruhat order (``bruhat_leq``), and iteration over the window
+    (``list(perm)``, ``perm[i]`` 0-indexed, extended by fixed points).
+    ``<``/``<=``/``>``/``>=`` are lexicographic in one-line notation, a total order
+    used for sorting.
+    A permutation never equals a list or tuple; compare ``tuple(perm)`` or
+    ``Permutation(seq)`` instead.
     """
 
     _perm: tuple[int, ...]
@@ -477,22 +482,24 @@ class Permutation(LazyPrintable):
     #         return printer._print(self.trimcode)
     #     return printer._print(list(self._perm))
 
-    # pattern is a list, not a permutation
     def has_pattern(self, pattern: Sequence[int]) -> bool:
-        """Whether ``self`` contains ``pattern`` (a plain list, not necessarily reduced) as a pattern:
-        some subsequence of ``self``'s window order-isomorphic to ``pattern``.
+        """Whether a subsequence of the window has the same relative order as ``pattern``.
+
+        Pass a list or tuple, not a ``Permutation``: trailing fixed points are part of
+        the pattern and a ``Permutation`` trims them. The window of ``self`` is padded
+        with fixed points only if it is shorter than the pattern.
         """
-        if self == Permutation(pattern):
+        pat = tuple(pattern)
+        k = len(pat)
+        if k < 2:
             return True
-        if len(self._perm) <= len(Permutation(pattern)):
+        if len(set(pat)) != k:
+            # A permutation has no subsequence with tied values.
             return False
-        expanded = list(self) + list(range(len(self) + 1, len(pattern) + 1))
-        for i in range(len(expanded)):
-            rmval = expanded[i]
-            perm2 = tuple(val - 1 if val > rmval else val for val in (*expanded[:i], *expanded[i + 1 :]))
-            if Permutation(perm2).has_pattern(pattern):
-                return True
-        return False
+        order = sorted(range(k), key=pat.__getitem__)
+        neighbors = tuple(pairwise(order))
+        window = self._perm + tuple(range(len(self._perm) + 1, k + 1))
+        return any(all(sub[i] < sub[j] for i, j in neighbors) for sub in combinations(window, k))
 
     def _pretty(self, printer=None):
         return printer._print_Tuple(tuple(self))
@@ -521,12 +528,19 @@ class Permutation(LazyPrintable):
     def __call__(self, first: int, second: int, /, *rest: int) -> tuple[int, ...]: ...
 
     def __call__(self, *tup):
-        """``perm(i)`` is the 1-indexed value at position ``i``; ``perm(i, j, ...)`` or ``perm([i, j, ...])`` the tuple of values."""
+        """``perm(i)`` is the 1-indexed value at position ``i >= 1`` (fixed past the window);
+        ``perm(i, j, ...)`` or ``perm([i, j, ...])`` the tuple of values.
+        """
         if len(tup) == 1:
             if isinstance(tup[0], list | tuple):
-                return tuple(self[i - 1] for i in tup[0])
-            return self._perm[tup[0] - 1]
-        return tuple(self[i - 1] for i in tup)
+                return tuple(self._value_at(i) for i in tup[0])
+            return self._value_at(tup[0])
+        return tuple(self._value_at(i) for i in tup)
+
+    def _value_at(self, i: int) -> int:
+        if i < 1:
+            raise ValueError(f"permutation positions are 1-indexed, got {i}")
+        return self[i - 1]
 
     def zero_indexed_descents(self) -> set[int]:
         """0-indexed descent positions: ``i`` such that ``self[i] > self[i+1]``."""
@@ -759,11 +773,36 @@ class Permutation(LazyPrintable):
         return self.is_dominant and all(self.trimcode[i] > self.trimcode[i + 1] for i in range(self.max_descent - 1))
 
     @property
-    def is_vexillary(self):
-        """Whether ``self`` avoids the pattern ``2143`` (equivalently, its Schubert polynomial is a
-        single Schur polynomial in the ``trimcode``-shape).
+    def is_vexillary(self) -> bool:
+        """Whether ``self`` avoids ``2143``: no subsequence ``(a, b, c, d)`` satisfies
+        ``b < a < d < c``. Runs in linear time.
         """
-        return not self.has_pattern([2, 1, 4, 3])
+        w = self._perm
+        if len(w) < 4:
+            return True
+        # min_top[i] is the least inversion top in w[:i]. Popping a value means
+        # we have just found its first smaller neighbor to the right.
+        min_top = [len(w) + 1]
+        pending: list[int] = []
+        for value in w:
+            top = min_top[-1]
+            while pending and pending[-1] > value:
+                top = min(top, pending.pop())
+            min_top.append(top)
+            pending.append(value)
+
+        # Dually, track the greatest inversion bottom in w[i:]. At each split,
+        # min_top[i] < bottom is exactly a 21 to the left of a larger 21.
+        pending.clear()
+        bottom = 0
+        for i in range(len(w) - 1, -1, -1):
+            value = w[i]
+            while pending and pending[-1] < value:
+                bottom = max(bottom, pending.pop())
+            if min_top[i] < bottom:
+                return False
+            pending.append(value)
+        return True
 
     def __reduce__(self):
         return (self.__class__, (self._perm,))
@@ -792,17 +831,24 @@ class Permutation(LazyPrintable):
     def __getitem__(self, i: int) -> int: ...
 
     @overload
-    def __getitem__(self, i: slice) -> list[int]: ...
+    def __getitem__(self, i: slice) -> tuple[int, ...]: ...
 
     def __getitem__(self, i):
+        """0-indexed values, extended by fixed points past the window (also for slices whose ``stop`` exceeds it)."""
+        if type(i) is slice:
+            n = len(self._perm)
+            if (i.stop is None or i.stop <= n) and (i.start is None or i.start < n):
+                return self._perm[i]
+            step = 1 if i.step is None else i.step
+            start = (0 if step > 0 else n - 1) if i.start is None else i.start + n if i.start < 0 else i.start
+            stop = (n if step > 0 else -1) if i.stop is None else i.stop + n if i.stop < 0 else i.stop
+            return tuple(self[j] for j in range(max(start, 0), max(stop, -1), step))
         try:
             return self._perm[i]
-        except Exception:
-            if isinstance(i, slice):
-                return [self[ii] for ii in range(i.start if i.start is not None else 0, i.stop if i.stop is not None else len(self))]
+        except IndexError:
             if i >= len(self._perm):
                 return i + 1
-            raise IndexError(i) from None
+            raise
 
     def __setitem__(self, i, v):
         raise NotImplementedError
@@ -863,23 +909,46 @@ class Permutation(LazyPrintable):
             # print(f"{other._perm= } {self._perm=} {type(self._perm)=}")
             # return other._perm == self._perm
             return other._unique_key == self._unique_key
-        if isinstance(other, list):
-            # print(f"{[*self._perm]= } {other=}")
-            return [*self._perm] == other
-        if isinstance(other, tuple):
-            # print(f"{self._perm=} {other=}")
-            return self._perm == other
+        # Never equal to a list/tuple: no single hash could match every padding of the window.
         return False
 
     def __len__(self) -> int:
         # window length, but never below 2: the identity iterates as () yet has len 2
         return max(len(self._perm), 2)
 
-    def __le__(self, other: Permutation) -> bool:
-        return self.bruhat_leq(other)
+    def _lex_window(self, other: Permutation) -> tuple[tuple[int, ...], tuple[int, ...]]:
+        # Trimmed windows of ordinary permutations already compare like their infinite extensions;
+        # signed windows can continue with negative entries, so pad those with fixed points.
+        if type(self) is Permutation and type(other) is Permutation:
+            return self._perm, other._perm
+        n = max(len(self), len(other))
+        return tuple(self[:n]), tuple(other[:n])
 
-    # def __lt__(self, other):
-    #     return self != other and self.bruhat_leq(other)
+    # Comparisons are lexicographic in one-line notation (a total order, used for sorting).
+    # Use ``bruhat_leq`` for Bruhat order.
+    def __lt__(self, other: Permutation) -> bool:
+        if not isinstance(other, Permutation):
+            return NotImplemented
+        a, b = self._lex_window(other)
+        return a < b
+
+    def __le__(self, other: Permutation) -> bool:
+        if not isinstance(other, Permutation):
+            return NotImplemented
+        a, b = self._lex_window(other)
+        return a <= b
+
+    def __gt__(self, other: Permutation) -> bool:
+        if not isinstance(other, Permutation):
+            return NotImplemented
+        a, b = self._lex_window(other)
+        return a > b
+
+    def __ge__(self, other: Permutation) -> bool:
+        if not isinstance(other, Permutation):
+            return NotImplemented
+        a, b = self._lex_window(other)
+        return a >= b
 
     def __invert__(self) -> Permutation:
         new_arr = [0] * len(self._perm)
@@ -897,9 +966,6 @@ class Permutation(LazyPrintable):
 
     def __repr__(self):
         return self.__str__()
-
-    def __lt__(self, other: Permutation) -> bool:
-        return tuple(self) < tuple(other)
 
     def pattern_at(self, *indices: int) -> Permutation:
         """The (inverse sorting) pattern induced by ``self`` on the given 1-indexed ``indices``."""

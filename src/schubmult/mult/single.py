@@ -203,7 +203,8 @@ def _schubmult_py_python(perm_dict, v):
             vpathsums = newpathsums
         toget = vmu
         ret_dict = add_perm_dict({ep: vpathsums[ep].get(toget, 0) for ep in vpathsums}, ret_dict)
-    return ret_dict
+    # Match the C++ kernel, which omits zero coefficients. Compare with != 0: SymEngine's Zero is truthy.
+    return {w: c for w, c in ret_dict.items() if c != 0}
 
 def schubmult_py_down(perm_dict, v):
     """Divided-difference ("down") variant of ``_schubmult_py_python``.

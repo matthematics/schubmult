@@ -13,13 +13,11 @@
  ],
  "pr": true,
  "ascode": false,
- "mult": false,
  "parabolic": [],
  "slow": false,
  "disp_mode": "raw",
  "debug": false,
  "secret": false,
- "mulstring": "",
  "cmd_line": [
   "grothmult_q",
   "--display-mode",

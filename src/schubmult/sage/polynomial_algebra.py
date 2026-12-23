@@ -95,7 +95,7 @@ from sage.structure.parent import Parent
 from sage.structure.unique_representation import UniqueRepresentation
 
 from ._common import X_LETTER, genset, to_sage_perm, to_schubmult_perm
-from ._convert import parse_sage_name, symengine_to_sage
+from ._convert import coefficient_from_sage, parse_sage_name, polynomial_scalars, symengine_to_sage
 
 
 def _trim(alpha):
@@ -157,9 +157,55 @@ def _bases():
         "forest": (_CompositionBasis, "P", "forest polynomial", ForestPolyBasis, False),
         "glide": (_CompositionBasis, "Gl", "glide polynomial", GlidePolyBasis, True),
         "lascoux": (_CompositionBasis, "L", "Lascoux polynomial", LascouxPolyBasis, True),
-        "grove": (_CompositionBasis, "Gr", "grove polynomial", lambda gs: GrovePolyBasis(gs, beta=1), True),
+        "grove": (_CompositionBasis, "Gr", "grove polynomial", GrovePolyBasis, True),
         "elementary": (_ElementaryBasis, "E", "elementary symmetric", ElemSymPolyBasis, False),
     }
+
+
+def _native_basis(ring):
+    """Look up the exact native basis: e.g. composition-Schubert indices are not permutations."""
+    from schubmult.rings.schubert.grothendieck_ring import GrothendieckRing
+    from schubmult.rings.schubert.schubert_ring import SingleSchubertRing
+
+    for name, (cls, _, _, basis, _) in _bases().items():
+        if type(ring._basis) is basis:
+            if name == "schubert" and type(ring._basis.ring) is not SingleSchubertRing:
+                raise NotImplementedError("The Sage Schubert realization uses ordinary Schubert polynomials")
+            if (name == "grove" and ring._basis.beta != 1) or (name == "grothendieck" and (type(ring._basis.ring) is not GrothendieckRing or ring._basis.ring.beta != 1)):
+                raise NotImplementedError("This conversion requires the native K-theoretic basis at beta=1")
+            return name, cls
+    raise NotImplementedError(f"No Sage realization for {type(ring._basis).__name__}")
+
+
+def to_sage(ring, elem, *, n=None):
+    """Convert one native variable-count slice, retaining trailing zeros and its polynomial in x."""
+    name, cls = _native_basis(ring)
+    terms = {} if elem is None else {k: c for k, c in elem.items() if c != 0}
+    sizes = {len(k) if cls is _CompositionBasis else k[1] for k in terms}
+    if len(sizes) > 1 or (n is not None and sizes and sizes != {n}):
+        raise ValueError("Conversion requires a single variable-count slice of PolynomialAlgebra")
+    if sizes and n is None:
+        n = sizes.pop() or None  # the empty key is the scalar in the stable realization
+    R, _ = polynomial_scalars(terms.values())
+    B = PolynomialAlgebra(R, n).basis(name)
+    if elem is None:
+        return B
+    if B._k_theoretic:
+        # Native beta=1, Sage beta=-1: match the polynomial itself, not just its leading key.
+        return B._from_monomials(B._backend.to_monomials(terms))
+    return B._from_schubmult(terms)
+
+
+def from_sage(ring, elem):
+    """Retain the Sage slice's variable count (the minimum required in a stable realization)."""
+    name, _ = _native_basis(ring)
+    B = elem.parent() if hasattr(elem, "parent") else None
+    if not isinstance(B, PolynomialAlgebraBasis) or B._realization_name() != name:
+        raise TypeError(f"Expected a Sage PolynomialAlgebra element in the {name} basis")
+    n = B._variables(elem.support())
+    M = B.realization_of().monomial() if B._k_theoretic else B
+    terms = {M._schubmult_key(k, n): coefficient_from_sage(c) for k, c in M(elem)}
+    return ring.from_dict(B._backend.from_monomials(terms) if B._k_theoretic else terms)
 
 
 class PolynomialAlgebra(UniqueRepresentation, Parent):

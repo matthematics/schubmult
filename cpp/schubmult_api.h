@@ -8,6 +8,7 @@
 #define SCHUB_THROW
 #include "kernel_double.h"
 #include "kernel_double_alt.h"
+#include "kernel_classical.h"
 #include "kernel_q.h"
 #include "kernel_q_double.h"
 #include "kernel_single.h"

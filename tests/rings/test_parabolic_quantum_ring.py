@@ -99,3 +99,17 @@ def test_trailing_singleton_block_keeps_full_ambient():
         prod = u * v
         assert expand(prod.as_polynomial() - u.as_polynomial() * v.as_polynomial()) == S.Zero, blocks
         assert {k: expand(c) for k, c in prod.items()} == {k: expand(c) for k, c in (reference(uncode([2, 3])) * reference(uncode([0, 1]))).items()}, blocks
+
+
+def test_latex_renders_parabolic_quantum_elements():
+    """LaTeX output works for QPSx/QPDSx (regression: AttributeError on _basis)."""
+    from schubmult import QPSx, QPDSx
+    from schubmult.symbolic import latex
+
+    for expr in (QPSx(1, 2)([2, 1, 3]), QPDSx(1, 2)([2, 1, 3])):
+        tex = latex(expr)
+        assert r"\widetilde{\mathfrak{S}}" in tex
+    qpds_tex = latex(QPDSx(1, 2)([2, 1, 3]))
+    assert r"\left(x; y \right)" in qpds_tex
+    qps_tex = latex(QPSx(1, 2)([2, 1, 3]))
+    assert r"\left(x \right)" in qps_tex

@@ -78,8 +78,7 @@ needed to run the widget. The bundled WordPress plugin includes this permission.
   "coprod": false,
   "display_positive": false,
   "multiplicative_variables": false,
-  "download": false,
-  "mult": ""
+  "download": false
 }
 ```
 
@@ -93,6 +92,4 @@ Returns `{"ok": true, "argv": [...], "stdout": "...", "stderr": "..."}`.
   If the server does not reply, the widget stops waiting two seconds past the
   configured limit. Transferring a completed download is not computation time.
 - For production, wrap in a real WSGI server (gunicorn / waitress) and put a
-  rate limiter in front; permutation arguments are validated but the
-  `--mult` polynomial expression is passed to `sympify` and should be treated
-  as untrusted input on a public deployment.
+  rate limiter in front.

@@ -11,9 +11,10 @@ import pytest
 
 sage_all = pytest.importorskip("sage.all")
 
-from sage.all import QQ, ZZ, Permutation, Permutations, PolynomialRing, SchubertPolynomialRing, SymmetricFunctions  # noqa: E402
+from sage.all import QQ, ZZ, Permutation, Permutations, PolynomialRing, QuasiSymmetricFunctions, SchubertPolynomialRing, SymmetricFunctions  # noqa: E402
 from sage.misc.sage_unittest import TestSuite as SageTestSuite  # noqa: E402  (aliased so pytest does not try to collect it)
 
+from schubmult import DGx, DSx, Gx, QDSx, QPDSx, QPSx, QSx, QSym, Sx  # noqa: E402
 from schubmult.sage import (  # noqa: E402
     DoubleGrothendieckPolynomialRing,
     DoubleSchubertPolynomialRing,
@@ -97,6 +98,131 @@ def test_sage_testsuite(make):
 def test_unique_representation():
     assert DoubleSchubertPolynomialRing(QQ) is DoubleSchubertPolynomialRing(QQ, "y", ("z", "y"))
     assert QuantumSchubertPolynomialRing(QQ, parabolic=[2, 3]) is QuantumSchubertPolynomialRing(QQ, parabolic=(2, 3))
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        DoubleSchubertPolynomialRing,
+        QuantumSchubertPolynomialRing,
+        QuantumDoubleSchubertPolynomialRing,
+        GrothendieckPolynomialRing,
+        DoubleGrothendieckPolynomialRing,
+    ],
+)
+@pytest.mark.parametrize("raw", [False, True])
+def test_scalar_division(make, raw):
+    ring = make(QQ, raw_coefficients=raw)
+    element = ring([2, 1]) + 3 * ring([1, 3, 2])
+    original = dict(element)
+
+    for divisor in (2, QQ(3) / 2):
+        result = element / divisor
+        assert result == (QQ.one() / divisor) * element
+        assert result.parent() is ring
+    assert ring.zero() / 2 == ring.zero()
+    assert dict(element) == original
+
+    for numerator in (element, ring.zero()):
+        for divisor in (0, ring.base_ring().zero()):
+            with pytest.raises(ZeroDivisionError):
+                numerator / divisor
+
+
+@pytest.mark.parametrize("make", [DoubleSchubertPolynomialRing, QuantumSchubertPolynomialRing, QuantumDoubleSchubertPolynomialRing])
+def test_scalar_division_over_integers_requires_exact_quotients(make):
+    ring = make(ZZ)
+    element = ring([2, 1])
+    assert (2 * element) / 2 == element
+    with pytest.raises(ValueError, match="not divisible"):
+        element / 2
+
+
+def test_scalar_division_preserves_polynomial_divisors(X):
+    element = X([2, 1])
+    divisor = X.base_ring().gen()[1] + 1
+    assert (divisor * element) / divisor == element
+    with pytest.raises(ValueError, match="not divisible"):
+        element / divisor
+
+
+@pytest.mark.parametrize(
+    "native,sage_parent",
+    [
+        (Sx, SchubertPolynomialRing(QQ)),
+        (DSx, DoubleSchubertPolynomialRing(QQ)),
+        (QSx, QuantumSchubertPolynomialRing(QQ)),
+        (QDSx, QuantumDoubleSchubertPolynomialRing(QQ)),
+        (QPSx(1, 2), QuantumSchubertPolynomialRing(QQ, parabolic=(1, 2))),
+        (QPDSx(1, 2), QuantumDoubleSchubertPolynomialRing(QQ, parabolic=(1, 2))),
+        (Gx, GrothendieckPolynomialRing(QQ)),
+        (DGx, DoubleGrothendieckPolynomialRing(QQ)),
+    ],
+)
+def test_native_schubert_conversions(native, sage_parent):
+    a = native([2, 1])
+    R = a.ring
+    assert R.to_sage() is sage_parent
+    assert R.to_sage(R.zero) == sage_parent.zero()
+    assert R.from_sage(sage_parent.one()) == R.one
+    product = a * a
+    expected = sage_parent([2, 1]) ** 2
+    assert product.to_sage() == expected
+    assert R.from_sage(expected).almosteq(product)
+
+
+def test_native_coefficients_and_parents():
+    from schubmult.abc import y
+
+    X = DoubleSchubertPolynomialRing(ZZ, "z", raw_coefficients=True)
+    R = DSx([], "z").ring
+    assert R.from_sage(X([2, 1]) ** 2).almosteq(R([2, 1]) ** 2)
+    mixed = DSx([2, 1]) * DSx([2, 1], "t")
+    assert mixed.ring.from_sage(mixed.to_sage()).almosteq(mixed)
+    ordinary = (y[2] / 3) * Sx([2, 1])
+    image = ordinary.to_sage()
+    assert str(image.parent().base_ring().gen()) == "y_1"
+    assert Sx.from_sage(image) == ordinary
+    with pytest.raises(TypeError):
+        DSx([]).ring.from_sage(X.one())  # different second alphabet
+    with pytest.raises(TypeError):
+        QPSx(1, 2).from_sage(QPSx(2, 1).to_sage().one())
+    with pytest.raises(TypeError):
+        Sx.to_sage(QSx([2, 1]))
+
+
+def test_single_quantum_and_grothendieck_extra_coefficients():
+    from schubmult.abc import y
+
+    quantum = y[1] * (QSx([2, 1]) ** 2)
+    sage_quantum = quantum.to_sage()
+    quantum_parent = sage_quantum.parent()
+    quantum_scalars = quantum_parent.base_ring().base_ring()
+    assert "y_0" in quantum_scalars.variable_names()
+    assert sage_quantum == quantum_scalars.gen() * quantum_parent(QSx([2, 1]).to_sage() ** 2)
+    assert QSx.from_sage(sage_quantum).almosteq(quantum)
+
+    grothendieck = (y[1] + Gx.beta) * (Gx([2, 1]) ** 2)
+    sage_grothendieck = grothendieck.to_sage()
+    grothendieck_parent = sage_grothendieck.parent()
+    grothendieck_scalars = grothendieck_parent.base_ring().base_ring()
+    assert "y_0" in grothendieck_scalars.variable_names()
+    assert sage_grothendieck == (grothendieck_scalars.gen() + grothendieck_parent.beta()) * grothendieck_parent(Gx([2, 1]).to_sage() ** 2)
+    assert Gx.from_sage(sage_grothendieck).almosteq(grothendieck)
+
+
+def test_native_qsym_conversions():
+    from schubmult.symbolic import Symbol
+
+    R = QSym()
+    M = QuasiSymmetricFunctions(QQ).M()
+    assert R.to_sage() is M
+    a = R(2, 1) * R(1)
+    assert a.to_sage() == M[2, 1] * M[1]
+    assert R.from_sage(a.to_sage()) == a
+    assert R.from_sage(M.realization_of().F()[2]) == R(2) + R(1, 1)
+    b = Symbol("t") * a
+    assert R.from_sage(b.to_sage()) == b
 
 
 # --- double Schubert -------------------------------------------------------------------------------
@@ -370,3 +496,19 @@ def test_double_grothendieck_coefficients(GD):
     assert f[Permutation([3, 1, 2])] == (1 + b * y[0]) / (1 + b * y[1])
     assert "beta_0" not in repr(f) and "beta" in repr(f)
     assert str(b) == "beta"
+
+
+def test_latex_prefix_has_no_double_subscript():
+    """Double/quantum/Grothendieck rings must not produce X_y_{...}-style double subscripts."""
+    from sage.all import latex
+
+    checks = [
+        (DoubleSchubertPolynomialRing(QQ)([3, 1, 2]), r"\mathfrak{S}^{y}", "X_y"),
+        (DoubleGrothendieckPolynomialRing(QQ)([2, 1]), r"\mathfrak{G}^{y}", "G_y"),
+        (QuantumDoubleSchubertPolynomialRing(QQ)([2, 1]), r"\mathfrak{S}^{q,y}", "Xq_y"),
+    ]
+    for element, prefix, old_prefix in checks:
+        tex = latex(element)
+        assert prefix in tex
+        assert old_prefix not in tex
+        assert tex.count("_{") == 1

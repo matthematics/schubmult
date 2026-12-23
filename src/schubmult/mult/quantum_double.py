@@ -143,6 +143,8 @@ def nil_hecke(perm_dict, v, n, var2=None, var3=None):
     ``elem_sym_perms_q_op`` moves (bounded by ``n``) with ``up`` and ``up2`` swapped in the
     coefficient function.
     """
+    if n < len(v):
+        raise ValueError(f"Nil-Hecke rank N={n} must be at least {len(v)} for permutation {v}")
     if v == Permutation([1, 2]):
         return perm_dict
     th = (~v).strict_theta()
@@ -365,7 +367,7 @@ def apply_peterson_woodward(coeff_dict, parabolic_index, q_var=_vars.q_var, n=No
     Args:
         coeff_dict: Full-flag quantum coefficient dict ``{Permutation: coeff}``.
         parabolic_index: Sorted list of 1-indexed positions generating the parabolic subgroup.
-        q_var: Quantum parameter generating set.
+        q_var: Quantum parameter generating set for both the input and the projected output.
         n: Ambient flag size ``S_n``; results indexed by longer permutations are dropped. Defaults to
             ``parabolic_index[-1] + 1``, which undercounts when the last block has size 1 (it
             contributes no reflection), so callers that know the block sizes should pass their sum.
@@ -382,9 +384,11 @@ def apply_peterson_woodward(coeff_dict, parabolic_index, q_var=_vars.q_var, n=No
     coeff_dict_update = {}
     for w_1 in coeff_dict.keys():
         val = coeff_dict[w_1]
-        q_dict = factor_out_q(val)
+        q_dict = factor_out_q(val, q_var)
         for q_part in q_dict:
-            qv = q_vector(q_part)
+            qv = q_vector(q_part, q_var)
+            if not parabolic_index and len(qv) >= max_len:
+                continue  # Fl_n has only q_1, ..., q_{n-1}.
             w = w_1
             good = True
             parabolic_index2 = []
@@ -403,7 +407,7 @@ def apply_peterson_woodward(coeff_dict, parabolic_index, q_var=_vars.q_var, n=No
             if not is_parabolic(w, parabolic_index):
                 continue
 
-            if len(w) > max_len:
+            if len(w) > max_len and w != Permutation([]):
                 continue
             new_q_part = np.prod(
                 [q_var[index + 1 - count_less_than(parabolic_index, index + 1)] ** qv[index] for index in range(len(qv)) if index + 1 not in parabolic_index],

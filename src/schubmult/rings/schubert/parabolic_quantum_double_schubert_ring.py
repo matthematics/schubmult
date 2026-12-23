@@ -51,6 +51,8 @@ class ParabolicQuantumDoubleSchubertRing(BaseSchubertRing):
     Construct via ``QPDSx(*index_comp)([perm])`` or ``make_parabolic_quantum_basis``.
     """
 
+    _sage_module = "_type_a"
+
     def __hash__(self):
         return hash((self.genset, self.coeff_genset, self.index_comp, "PBGBG"))
 

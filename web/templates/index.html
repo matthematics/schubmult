@@ -111,15 +111,6 @@
     <div class="hint">Space-separated block sizes of the parabolic subgroup, e.g. <code>2 2</code> for Gr(2,4). Permutations must be increasing on each block. Leave blank for the full flag variety.</div>
   </div>
 
-  {% if enable_mult %}
-  <div class="row">
-    <label for="sm-mult">Extra polynomial factor (optional):</label>
-    <input type="text" id="sm-mult" placeholder="e.g. x1 + x2">
-  </div>
-  {% else %}
-  <input type="hidden" id="sm-mult" value="">
-  {% endif %}
-
   <div class="row">
     <label><input type="checkbox" id="sm-download"> Download output as a text file instead of displaying it</label>
   </div>
@@ -249,7 +240,6 @@
       simplify: $('sm-simplify').checked,
       multiplicative_variables: $('sm-multiplicative').checked,
       probabilistic: $('sm-probabilistic').checked,
-      mult: $('sm-mult').value.trim(),
       download: download,
     };
 

@@ -20,9 +20,6 @@ Configuration via environment variables:
                                 Default: 30.
     SCHUBMULT_MAX_PERM_LENGTH   Max integers across all permutations in a
                                 single request. Default: 64.
-    SCHUBMULT_ENABLE_MULT       Set to "1" to enable the --mult polynomial
-                                factor (passes through sympify; treat as
-                                untrusted). Default: disabled.
     SCHUBMULT_MP_START_METHOD  multiprocessing start method for the compute
                                 workers: "fork" or "spawn". Default: "fork"
                                 on Linux, "spawn" elsewhere.
@@ -132,7 +129,6 @@ ALLOWED_ORIGINS = [
 ]
 COMPUTE_TIMEOUT = float(os.environ.get("SCHUBMULT_COMPUTE_TIMEOUT", "30"))
 MAX_PERM_LENGTH = int(os.environ.get("SCHUBMULT_MAX_PERM_LENGTH", "64"))  # the compute timeout is the real guard
-ENABLE_MULT = os.environ.get("SCHUBMULT_ENABLE_MULT", "0") == "1"
 MAX_INT_VALUE = 64  # reject permutation entries above this
 # Some inputs blow up combinatorially and can print gigabytes; cap captured
 # stdout/stderr so a runaway script can't exhaust memory or the response body.
@@ -201,7 +197,7 @@ def _tokenize(s: str) -> list[str]:
 
 def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
                 display_positive: bool, mixed_var: bool, parabolic: str | None,
-                mult: str | None, simplify: bool = False, probabilistic: bool = False,
+                simplify: bool = False, probabilistic: bool = False,
                 multiplicative_variables: bool = False, schubert_type: str = "A") -> list[str]:
     """Build sys.argv-like list to pass to the script's main(). Validates input."""
     argv: list[str] = [prog]
@@ -302,18 +298,10 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
                 raise ValueError(f"Invalid parabolic block size {t!r}: expected positive integers.")
             if int(t) < 1 or int(t) > MAX_INT_VALUE:
                 raise ValueError(f"Parabolic block size {t} out of range [1, {MAX_INT_VALUE}].")
-    mult_tail: list[str] = []
-    if mult:
-        if not ENABLE_MULT:
-            raise ValueError("The --mult option is disabled on this server.")
-        if len(mult) > 200:
-            raise ValueError("--mult expression too long (max 200 chars).")
-        mult_tail = ["--mult", mult]
     argv.extend(tokens)
     if ptoks:
         argv.append("--parabolic")
         argv.extend(ptoks)
-    argv.extend(mult_tail)
     return argv
 
 
@@ -515,12 +503,12 @@ def _add_security_headers(resp):
 
 @app.route("/")
 def index():
-    return render_template("index.html", embed=False, enable_mult=ENABLE_MULT)
+    return render_template("index.html", embed=False)
 
 
 @app.route("/embed")
 def embed():
-    return render_template("index.html", embed=True, enable_mult=ENABLE_MULT)
+    return render_template("index.html", embed=True)
 
 
 @app.route("/api/compute", methods=["POST"])
@@ -533,7 +521,6 @@ def compute():
     display_positive = bool(data.get("display_positive", False))
     mixed_var = bool(data.get("mixed_var", False))
     parabolic = (data.get("parabolic") or "").strip() or None
-    mult = (data.get("mult") or "").strip() or None
     simplify = bool(data.get("simplify", False))
     probabilistic = bool(data.get("probabilistic", False))
     multiplicative_variables = data.get("multiplicative_variables", False)
@@ -580,20 +567,18 @@ def compute():
         display_positive = False
         mixed_var = False
         coprod = False
-        mult = None
     elif flavor == "q_double":
         coprod = False
     elif flavor == "groth_q_double":
         coprod = False
         display_positive = False  # not supported by grothmult_q_double yet
-        mult = None
     if coprod:
         probabilistic = False  # the coproduct path does not go through the pruning kernel
 
     try:
         argv = _build_argv(prog, perms_raw, ascode=ascode, coprod=coprod,
                            display_positive=display_positive,
-                           mixed_var=mixed_var, parabolic=parabolic, mult=mult,
+                           mixed_var=mixed_var, parabolic=parabolic,
                            simplify=simplify, probabilistic=probabilistic,
                            multiplicative_variables=multiplicative_variables,
                            schubert_type=data.get("type", "A"))

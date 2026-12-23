@@ -147,9 +147,7 @@ def _stanley_coefficient(v: tuple[int, ...], mu: tuple[int, ...], typ: str) -> i
 
 
 def _grassmannian(lam: tuple[int, ...], typ: str) -> SignedPermutation:
-    # D Grassmannian parts are p + 1, with a final -1 enforcing even parity (see `classical_double._peel_single`)
-    parts = [p + 1 for p in lam] + [1] * (len(lam) % 2) if typ == "D" else lam
-    return SignedPermutation.grassmannian(parts)
+    return SignedPermutation.type_d_grassmannian(lam) if typ == "D" else SignedPermutation.grassmannian(lam)
 
 
 @cache

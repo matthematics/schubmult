@@ -97,8 +97,7 @@ returns ``None``.
 ``grothmult_q`` console script: products of quantum Grothendieck polynomials.
 
 Proved type A quantum K-theory Pieri rule (Naito--Sagaki), the single-variable specialization
-of ``grothmult_q_double``. ``--parabolic`` projects to ``QK(G/P)`` via Kato's homomorphism;
-``--mult`` is not yet supported.
+of ``grothmult_q_double``. ``--parabolic`` projects to ``QK(G/P)`` via Kato's homomorphism.
 
 **Example**:
 
@@ -123,8 +122,7 @@ parameter ``beta``). With ``--parabolic g1 g2 ...`` (block sizes of a parabolic 
 ``S_{g1} x S_{g2} x ...``), the result is projected to ``QK(G/P)`` by the ``beta``-homogeneous
 form of Kato's ring homomorphism (`schubmult.mult.groth_quantum_double.apply_kato`); the input
 permutations must then be minimal coset representatives (increasing on each block), since only
-those index Schubert classes of ``G/P``. ``--mult`` is not yet supported and causes an early
-exit. Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
+those index Schubert classes of ``G/P``. Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
 tests); otherwise prints and returns ``None``.
 
 <a id="schubmult._scripts.grothmult_q_double"></a>
@@ -134,7 +132,7 @@ tests); otherwise prints and returns ``None``.
 ``grothmult_q_double`` console script: products of quantum double Grothendieck polynomials.
 
 Proved type A equivariant quantum K-theory Pieri rule. ``--parabolic`` projects to
-``QK_T(G/P)`` via Kato's homomorphism; ``--display-positive``, ``--mult``, and
+``QK_T(G/P)`` via Kato's homomorphism; ``--display-positive`` and
 ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported.
 
 **Example**:
@@ -161,7 +159,7 @@ cancelled form ``numer / prod (1 + beta*y_i)**e``. With ``--parabolic g1 g2 ...`
 sizes of a parabolic subgroup) the result is projected to ``QK_T(G/P)`` by the
 ``beta``-homogeneous form of Kato's ring homomorphism
 (`schubmult.mult.groth_quantum_double.apply_kato`); inputs must be minimal coset
-representatives. ``--display-positive``, ``--nil-hecke``/``--nil-hecke-apply``, and ``--mult`` are not yet supported
+representatives. ``--display-positive`` and ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported
 and cause an early exit.
 Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
 tests); otherwise prints and returns ``None``.
@@ -236,7 +234,7 @@ prints and returns ``None``.
 **Example**:
 
   schubmult_q 3 1 2 - 2 1 3
-  schubmult_q 3 1 2 - 2 1 3 --parabolic 1
+  schubmult_q 2 1 - 2 1 --parabolic 1 1
 
 <a id="schubmult._scripts.schubmult_q.main"></a>
 
@@ -270,7 +268,7 @@ Proved type A multiplication rule; see `schubmult.mult.quantum_double`.
 **Example**:
 
   schubmult_q_double 3 1 2 - 2 1 3 --display-positive
-  schubmult_q_double 3 1 2 - 2 1 3 --parabolic 1
+  schubmult_q_double 2 1 - 2 1 --parabolic 1 1
 
 <a id="schubmult._scripts.schubmult_q_double.main"></a>
 
@@ -5652,8 +5650,12 @@ A finite permutation, stored as a 1-indexed array and extended by the identity.
 
 Construct from array form, e.g. ``Permutation([2, 1, 3])``, or via
 ``uncode(lehmer_code)``. Supports composition (``*``), inversion (``~``),
-Bruhat order (``<=``/``bruhat_leq``), and iteration over the window
-(``list(perm)``, ``perm[i]`` 0-indexed).
+Bruhat order (``bruhat_leq``), and iteration over the window
+(``list(perm)``, ``perm[i]`` 0-indexed, extended by fixed points).
+``<``/``<=``/``>``/``>=`` are lexicographic in one-line notation, a total order
+used for sorting.
+A permutation never equals a list or tuple; compare ``tuple(perm)`` or
+``Permutation(seq)`` instead.
 
 <a id="schubmult.combinatorics.permutation.Permutation.apply"></a>
 
@@ -6100,8 +6102,11 @@ Alias for ``uncode(cd)``: the permutation with Lehmer code ``cd``.
 def has_pattern(pattern: Sequence[int]) -> bool
 ```
 
-Whether ``self`` contains ``pattern`` (a plain list, not necessarily reduced) as a pattern:
-some subsequence of ``self``'s window order-isomorphic to ``pattern``.
+Whether a subsequence of the window has the same relative order as ``pattern``.
+
+Pass a list or tuple, not a ``Permutation``: trailing fixed points are part of
+the pattern and a ``Permutation`` trims them. The window of ``self`` is padded
+with fixed points only if it is shorter than the pattern.
 
 <a id="schubmult.combinatorics.permutation.Permutation.__call__"></a>
 
@@ -6111,7 +6116,8 @@ some subsequence of ``self``'s window order-isomorphic to ``pattern``.
 def __call__(*tup)
 ```
 
-``perm(i)`` is the 1-indexed value at position ``i``; ``perm(i, j, ...)`` or ``perm([i, j, ...])`` the tuple of values.
+``perm(i)`` is the 1-indexed value at position ``i >= 1`` (fixed past the window);
+``perm(i, j, ...)`` or ``perm([i, j, ...])`` the tuple of values.
 
 <a id="schubmult.combinatorics.permutation.Permutation.zero_indexed_descents"></a>
 
@@ -6406,11 +6412,11 @@ Whether ``self`` is dominant with a strictly decreasing ``trimcode``.
 
 ```python
 @property
-def is_vexillary()
+def is_vexillary() -> bool
 ```
 
-Whether ``self`` avoids the pattern ``2143`` (equivalently, its Schubert polynomial is a
-single Schur polynomial in the ``trimcode``-shape).
+Whether ``self`` avoids ``2143``: no subsequence ``(a, b, c, d)`` satisfies
+``b < a < d < c``. Runs in linear time.
 
 <a id="schubmult.combinatorics.permutation.Permutation.swap"></a>
 
@@ -12417,7 +12423,7 @@ only the ``parabolic``-minimal results, and reindexes the surviving ``q`` variab
 
 - `coeff_dict` - Full-flag quantum coefficient dict ``{Permutation: coeff}``.
 - `parabolic_index` - Sorted list of 1-indexed positions generating the parabolic subgroup.
-- `q_var` - Quantum parameter generating set.
+- `q_var` - Quantum parameter generating set for both the input and the projected output.
 - `n` - Ambient flag size ``S_n``; results indexed by longer permutations are dropped. Defaults to
   ``parabolic_index[-1] + 1``, which undercounts when the last block has size 1 (it
   contributes no reflection), so callers that know the block sizes should pass their sum.

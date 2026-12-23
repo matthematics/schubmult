@@ -1,7 +1,7 @@
 """``grothmult_q_double`` console script: products of quantum double Grothendieck polynomials.
 
 Proved type A equivariant quantum K-theory Pieri rule. ``--parabolic`` projects to
-``QK_T(G/P)`` via Kato's homomorphism; ``--display-positive``, ``--mult``, and
+``QK_T(G/P)`` via Kato's homomorphism; ``--display-positive`` and
 ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported.
 
 Example:
@@ -12,11 +12,11 @@ Example:
 import sys
 
 from schubmult import Gx, Permutation, uncode
-from schubmult._scripts.grothmult_q import _check_parabolic_inputs, _parabolic_blocks
+from schubmult._scripts.grothmult_q import _check_parabolic_inputs
 from schubmult.mult.groth_double import normalize_coeff
 from schubmult.mult.groth_quantum_double import apply_kato, grothmult_q_double
 from schubmult.symbolic import S, expand, sympify, sympify_sympy
-from schubmult.utils.argparse import grothendieck_cli_variables, schub_argparse
+from schubmult.utils.argparse import grothendieck_cli_variables, parabolic_blocks, schub_argparse
 
 
 def main(argv=None):
@@ -34,7 +34,7 @@ def main(argv=None):
     sizes of a parabolic subgroup) the result is projected to ``QK_T(G/P)`` by the
     ``beta``-homogeneous form of Kato's ring homomorphism
     (`schubmult.mult.groth_quantum_double.apply_kato`); inputs must be minimal coset
-    representatives. ``--display-positive``, ``--nil-hecke``/``--nil-hecke-apply``, and ``--mult`` are not yet supported
+    representatives. ``--display-positive`` and ``--nil-hecke``/``--nil-hecke-apply`` are not yet supported
     and cause an early exit.
     Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
     tests); otherwise prints and returns ``None``.
@@ -58,7 +58,6 @@ def main(argv=None):
             ("--display-positive", args.display_positive),
             ("--nil-hecke", args.nilhecke is not None),
             ("--nil-hecke-apply", args.nilhecke_apply is not None),
-            ("--mult", args.mult),
         ):
             if given:
                 print(f"{flag} is not supported for grothmult_q_double yet.")
@@ -80,8 +79,8 @@ def main(argv=None):
                     perms[i] = Permutation([])
                 perms[i] = Permutation(perms[i])
 
-        parabolic_index, n = _parabolic_blocks(args.parabolic)
-        if parabolic_index and not _check_parabolic_inputs(perms, parabolic_index, n):
+        parabolic_index, n = parabolic_blocks(args.parabolic)
+        if args.parabolic and not _check_parabolic_inputs(perms, parabolic_index, n):
             return 1
 
         # Kato's inverse beta powers must cancel before specializing beta to zero.
@@ -90,9 +89,9 @@ def main(argv=None):
         for perm in perms[1:]:
             coeff_dict = grothmult_q_double(coeff_dict, perm, var2, var3, beta=mult_beta)
 
-        if parabolic_index:
+        if args.parabolic:
             coeff_dict = apply_kato(coeff_dict, parabolic_index, n=n, beta=mult_beta)
-            if beta == 0:
+            if parabolic_index and beta == 0:
                 coeff_dict = {perm: normalize_coeff(val, var2).subs(Gx._beta, beta) for perm, val in coeff_dict.items()}
 
         if args.simplify:

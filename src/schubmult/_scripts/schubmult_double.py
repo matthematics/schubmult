@@ -11,7 +11,7 @@ import sys
 from functools import cached_property
 
 from schubmult.combinatorics.permutation import Permutation, split_perms, uncode
-from schubmult.mult.double import mult_poly_double, schub_coprod_double, schubmult_double, schubmult_double_alt_from_elems
+from schubmult.mult.double import schub_coprod_double, schubmult_double, schubmult_double_alt_from_elems
 from schubmult.mult.positivity import compute_positive_rep, posify
 from schubmult.symbolic import Add, Mul, S, expand, expand_func, sympify
 from schubmult.symbolic.functions import efficient_subs
@@ -153,15 +153,13 @@ def flip_symbol_signs(val):
 
 
 def _classical_product(args, var2, var3):
-    from schubmult.rings.schubert.classical_schubert_ring import DSBx, DSCx, DSDx
+    from schubmult.combinatorics.signed_permutation import SignedPermutation
+    from schubmult.mult.classical_double import schubmult_classical_double
 
-    basis = {"B": DSBx, "C": DSCx, "D": DSDx}[args.schubert_type]
-    product = basis(args.perms[0], var2)
+    product = {SignedPermutation(args.perms[0]): S.One}
     for perm in args.perms[1:]:
-        product *= basis(perm, var3)
-    if args.mult:
-        product *= sympify(args.mulstring)
-    return product.expand(deep=False) if args.expa else product
+        product = schubmult_classical_double(product, SignedPermutation(perm), var2, args.schubert_type, coeff_genset2=var3)
+    return {w: expand(c) for w, c in product.items()} if args.expa else product
 
 
 def _format_positive_terms(terms, formatter):
@@ -241,6 +239,8 @@ def _display_full(
     var3,
     check=True,
 ):
+    if args.expa:
+        coeff_dict = {w: expand(c) for w, c in coeff_dict.items()}
     raw_result_dict = {}
     perms = args.perms
     ascode = args.ascode
@@ -319,8 +319,8 @@ def _display_full(
 def main(argv=None):
     """Entry point for the ``schubmult_double`` console script.
 
-    Type A (default) accepts permutations or ``--code``; types B/C/D accept signed
-    permutations. All factors use coefficient variables ``y`` unless ``--mixed-var``
+    Type A (default) accepts permutations or ``--code``; types B/C/D use the
+    factorial Pieri kernel on signed permutations. All factors use ``y`` unless ``--mixed-var``
     selects ``z`` for every factor after the first. The output basis always uses ``y``.
     With ``--display-positive``, same-variable coefficients are written as polynomials in the
     negative simple roots ``r_i = y_{i+1} - y_i`` and, in types B/C/D, ``r_0 = y_1`` (B), ``2 y_1`` (C)
@@ -343,9 +343,6 @@ def main(argv=None):
             argv=argv[1:],
             yz=True,
         )
-
-        mult = args.mult
-        mulstring = args.mulstring
 
         perms = args.perms
 
@@ -415,20 +412,9 @@ def main(argv=None):
             coeff_dict = {perms[0]: 1}
             check_coeff_dict = {perms[0]: 1}
 
-            # if mult:
-            #     for v in var2:
-            #         ()[str(v)] = v
-            #     for v in var3:
-            #         globals()[str(v)] = v
-            #     for v in _vars.var1:
-            #         globals()[str(v)] = v
-
             # if down:
             #     for perm in orig_perms[1:]:
             #         check_coeff_dict = schubmult_down(check_coeff_dict, perm, var2, var3)
-            #     if mult:
-            #         mul_exp = eval(mulstring)
-            #         check_coeff_dict = mult_poly_down(check_coeff_dict, mul_exp)
             # else:
             use_alt = display_positive
             elem_dict = None
@@ -450,11 +436,8 @@ def main(argv=None):
                 for perm in orig_perms[1:]:
                     check_coeff_dict = schubmult_double(check_coeff_dict, perm, var2, var3, probabilistic=args.probabilistic)
             # coeff_dict = check_coeff_dict
-            if mult:
-                mul_exp = eval(mulstring)
-                check_coeff_dict = mult_poly_double(check_coeff_dict, mul_exp)
             # preprocess positivity
-            if display_positive and len(perms) == 2 and will_formula_work(perms[0], perms[1]) and not mult and not down and not same:
+            if display_positive and len(perms) == 2 and will_formula_work(perms[0], perms[1]) and not down and not same:
                 coeff_dict = {}
                 th = perms[1].theta()
                 muv = uncode(th)
@@ -467,7 +450,7 @@ def main(argv=None):
                         coeff_dict[Permutation(w)] = val
                 posified = True
 
-            if display_positive and len(perms) > 2 and not mult and not same:
+            if display_positive and len(perms) > 2 and not same:
                 coeff_dict2 = dict(coeff_dict)
                 for perm in perms[1:]:
                     coeff_dict3 = {}

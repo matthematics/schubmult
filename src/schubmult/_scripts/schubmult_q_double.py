@@ -4,14 +4,14 @@ Proved type A multiplication rule; see `schubmult.mult.quantum_double`.
 
 Example:
     schubmult_q_double 3 1 2 - 2 1 3 --display-positive
-    schubmult_q_double 3 1 2 - 2 1 3 --parabolic 1
+    schubmult_q_double 2 1 - 2 1 --parabolic 1 1
 """
 
 import sys
 from functools import cached_property
 
 from schubmult.symbolic import expand, simplify, sympify
-from schubmult.utils.argparse import schub_argparse
+from schubmult.utils.argparse import parabolic_blocks, schub_argparse
 
 from schubmult.combinatorics.permutation import Permutation, permtrim, uncode
 from schubmult.mult.quantum_double import (
@@ -23,8 +23,8 @@ from schubmult.mult.quantum_double import (
     schubmult_q_double_fast,
 )
 from schubmult.symbolic.functions import efficient_subs
-from schubmult.symbolic.poly.schub_poly import div_diff
 from schubmult.symbolic.poly.variables import GeneratingSet
+from schubmult.utils.perm_utils import add_perm_dict
 
 
 class _gvars:
@@ -121,8 +121,10 @@ def main(argv=None):
     ``--parabolic``, the result is projected via the Peterson-Woodward theorem
     (`apply_peterson_woodward`) into ``S_n`` for ``n`` the sum of the block sizes. With
     ``--display-positive``, coefficients are rewritten positively via
-    `schubmult.mult.quantum_double.q_posify`; with ``--parabolic``, each full-flag piece is
-    posified before projection (`schubmult.mult.quantum_double.q_posify_monomial`). ``--nil-hecke N`` substitutes
+    `schubmult.mult.quantum_double.q_posify`; multi-factor products are posified at each
+    multiplication step. With ``--parabolic``, two-factor pieces are posified as full-flag
+    coefficients before projection (`schubmult.mult.quantum_double.q_posify_monomial`).
+    ``--nil-hecke N`` substitutes
     up to ``N`` Fomin-Gelfand-Postnikov commuting difference operators
     (`schubmult.mult.quantum_double.nil_hecke`) instead of multiplying permutations.
     Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
@@ -149,8 +151,6 @@ def main(argv=None):
                 sm += _vars.var_r[j]
             subs_dict2[var2[i]] = sm
 
-        mult = args.mult  # noqa: F841
-        mulstring = args.mulstring  # noqa: F841
 
         perms = args.perms
 
@@ -158,12 +158,6 @@ def main(argv=None):
         msg = args.msg
         display_positive = args.display_positive
         pr = args.pr
-        parabolic_index = []
-        parabolic_n = 0
-        for size in args.parabolic:
-            parabolic_index += list(range(parabolic_n + 1, parabolic_n + int(size)))
-            parabolic_n += int(size)
-        parabolic = len(parabolic_index) != 0
         slow = args.slow
         nil_N = 0
         nilhecke = False
@@ -188,26 +182,47 @@ def main(argv=None):
                     perms[i] = Permutation([1, 2])
                 perms[i] = permtrim(perms[i])
 
+        # q_posify reconstructs two-factor coefficients, so longer products need stepwise posification.
+        q_display_positive = display_positive and not same and not nilhecke and not nilhecke_apply
+        iterative_q_posified = q_display_positive and len(perms) > 2
+
         if nilhecke:
-            coeff_dict = nil_hecke({Permutation([1, 2]): 1}, perms[0], nil_N)
+            coeff_dict = nil_hecke({Permutation([1, 2]): 1}, perms[0], nil_N, var2, var3)
         elif nilhecke_apply:
             coeff_dict0 = nil_hecke({Permutation([1, 2]): 1}, perms[0], nil_N, var2, var2)
-            coeff_dict = {Permutation([]): 0}
-            for v in coeff_dict0:
-                coeff_dict[Permutation([])] += coeff_dict0[v] * div_diff(v, perms[1], var2, var3)
+            from schubmult.rings.schubert.double_schubert_ring import DSx
+            from schubmult.rings.schubert.nil_hecke import NilHeckeRing
+
+            operator = NilHeckeRing(var2).from_dict(coeff_dict0)
+            coeff_dict = dict(operator.apply(DSx(perms[1], genset=var3)))
         else:
             coeff_dict = {perms[0]: 1}
             for perm in perms[1:]:
-                if not slow:
+                if iterative_q_posified:
+                    next_coeff_dict = {}
+                    for u, coeff in coeff_dict.items():
+                        pair_product = {u: 1}
+                        if not slow:
+                            pair_product = schubmult_q_double_fast(
+                                pair_product, perm, var2, var3, probabilistic=args.probabilistic
+                            )
+                        else:
+                            pair_product = schubmult_q_double(pair_product, perm, var2, var3)
+                        for w, pair_coeff in pair_product.items():
+                            positive_coeff = q_posify(
+                                u, perm, w, pair_coeff, var2, var3, _vars.q_var, msg
+                            )
+                            next_coeff_dict = add_perm_dict(next_coeff_dict, {w: coeff * positive_coeff})
+                    coeff_dict = next_coeff_dict
+                elif not slow:
                     coeff_dict = schubmult_q_double_fast(coeff_dict, perm, var2, var3, probabilistic=args.probabilistic)
                 else:
                     coeff_dict = schubmult_q_double(coeff_dict, perm, var2, var3)
 
-        q_display_positive = display_positive and not same and not nilhecke and not nilhecke_apply
-
-        if parabolic:
+        if args.parabolic:
+            parabolic_index, parabolic_n = parabolic_blocks(args.parabolic)
             coeff_map = None
-            if q_display_positive:
+            if q_display_positive and not iterative_q_posified:
                 # Projection moves each piece [q^d] c^{w_1}_{u,v} to a new index, so posify it first.
                 def coeff_map(w, monomial, coeff):
                     return q_posify_monomial(perms[0], perms[1], w, monomial, coeff, var2, var3, _vars.q_var, msg)
@@ -219,7 +234,7 @@ def main(argv=None):
         if display_positive and not nilhecke and not nilhecke_apply:
             if same:
                 coeff_dict = {perm: sv_posify(val) for perm, val in coeff_dict.items()}
-            elif not parabolic:
+            elif not args.parabolic and not iterative_q_posified:
                 coeff_dict = {perm: q_posify(perms[0], perms[1], perm, val, var2, var3, _vars.q_var, msg) for perm, val in coeff_dict.items()}
 
         raw_result_dict = {}

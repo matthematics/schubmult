@@ -9,6 +9,9 @@ concrete rings must implement (``new``, ``printing_term``, ``mul_expr``, ...).
 A ring's element type is created dynamically as ``self.dtype`` with ``ring`` bound.
 """
 
+from importlib import import_module
+from importlib.util import find_spec
+
 from schubmult.symbolic import EXRAW, CoercionFailed, CompositeDomain, DefaultPrinting, DomainElement, Ring, S, expand, sympify, sympify_sympy, sympy_Add, sympy_Mul
 from schubmult.utils.perm_utils import add_perm_dict
 
@@ -16,6 +19,7 @@ from schubmult.utils.perm_utils import add_perm_dict
 class BaseRingElement(DomainElement, DefaultPrinting, dict):
     """A ring element: ``{basis_key: coefficient}`` with sympy-compatible arithmetic and printing."""
 
+    ring: "BaseRing"
     _op_priority = 1e200
     precedence = 40
 
@@ -32,6 +36,12 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
     def parent(self):
         """The ring this element belongs to (sympy domain protocol)."""
         return self.ring
+
+    def to_sage(self, **options):
+        """Convert to the corresponding Sage element, if this ring implements the conversion."""
+        if not hasattr(self, "ring"):
+            raise NotImplementedError("No Sage conversion is defined for an element without a parent")
+        return self.ring.to_sage(self, **options)
 
     def has_free(self, *args):
         """Whether any of the given symbols appears in ``free_symbols``."""
@@ -51,14 +61,8 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
         pass
 
     def simplify(self):
-        """Simplify the coefficients of the elements of this ring."""
-        new_elem = self.__class__(self)
-        for key in self:
-            try:
-                new_elem[key] = new_elem[key].simplify()
-            except AttributeError:
-                pass
-        return new_elem
+        """Return a copy in the same ring, simplifying coefficients that support ``simplify()``."""
+        return self.ring.from_dict({key: value.simplify() if hasattr(value, "simplify") else value for key, value in self.items()})
 
 
     def _sympystr(self, printer):
@@ -100,6 +104,7 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
 
     def __add__(self, other):
         if isinstance(other, BaseRingElement):
+            _check_strict_parent(self.ring, other.ring, "Addition and subtraction", ValueError)
             return self.ring.add(self, other)
         try:
             other = self.ring.domain_new(other)
@@ -128,6 +133,7 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
 
     def __sub__(self, other):
         if isinstance(other, BaseRingElement):
+            _check_strict_parent(self.ring, other.ring, "Addition and subtraction", ValueError)
             return self.ring.sub(self, other)
         try:
             other = self.ring.domain_new(other)
@@ -154,18 +160,22 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
 
     def __pow__(self, val):
         try:
-            val = int(val)
-        except Exception:
+            exponent = int(val)
+        except (TypeError, ValueError, OverflowError):
             return NotImplemented
-        if val == 0:
+        if val != exponent:
+            return NotImplemented
+        if exponent == 0:
             return self.ring.one
-        if val < 0:
+        if exponent < 0:
             return NotImplemented
-        if val == 1:
+        if exponent == 1:
             return self
-        return (self ** (val - 1)) * self
+        return (self ** (exponent - 1)) * self
 
     def __mul__(self, other):
+        if isinstance(other, BaseRingElement):
+            _check_strict_parent(self.ring, other.ring, "Multiplication", TypeError)
         return self.ring.mul(self, other)
 
     def __rmul__(self, other):
@@ -173,6 +183,22 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
             return self.ring.rmul(self, other)
         except CoercionFailed:
             return NotImplemented
+
+    def __truediv__(self, other):
+        """Divide by a nonzero coefficient scalar, retaining this ring and basis.
+
+        Integer and rational divisors preserve exact arithmetic. Ring elements and
+        expressions outside the coefficient domain are not supported as divisors.
+        """
+        try:
+            scalar = self.ring.domain_new(other)
+        except CoercionFailed:
+            raise TypeError("Division requires a scalar coefficient") from None
+        # SymEngine's is_zero is only defined for numbers, including floating zero.
+        if scalar == 0 or (getattr(scalar, "is_Number", False) and scalar.is_zero):
+            raise ZeroDivisionError("division by zero")
+        reciprocal = S.One / scalar
+        return self.ring.from_dict({key: value * reciprocal for key, value in self.items()})
 
     def coproduct(self):
         """Coproduct into the tensor square ring, via ``ring.coproduct_on_basis``."""
@@ -227,6 +253,9 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
     def __eq__(self, other):
         return type(self) is type(other) and self.ring == other.ring and dict.__eq__(self, other)
 
+    def __ne__(self, other):
+        return not self == other
+
     def almosteq(self, other):
         """Equality up to coefficient expansion."""
         if isinstance(other, BaseRingElement):
@@ -243,8 +272,37 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
         return (self.ring @ other.ring).ext_multiply(self, other)
 
 
+def _check_strict_parent(left, right, operation, error_type):
+    if (getattr(left, "strict_parent_arithmetic", False) or getattr(right, "strict_parent_arithmetic", False)) and left != right:
+        raise error_type(f"{operation} requires identical rings")
+
+
 class BaseRing(Ring, CompositeDomain):
     """Abstract base ring over a sympy coefficient domain (default ``EXRAW``); see the module docstring."""
+
+    _sage_module: str | None = None
+
+    def _sage_bridge(self):
+        if self._sage_module is None:
+            raise NotImplementedError(f"No Sage conversion is implemented for {type(self).__name__}")
+        if find_spec("sage") is None:
+            raise ImportError("Sage conversion requires SageMath")
+        return import_module(f"schubmult.sage.{self._sage_module}")
+
+    def to_sage(self, elem=None, **options):
+        """Return the corresponding Sage parent, or convert ``elem`` of this ring to Sage.
+
+        Rings without a Sage counterpart raise ``NotImplementedError``. Supported rings load
+        Sage only on request; the Sage parent may extend its scalars to represent coefficients.
+        """
+        bridge = self._sage_bridge()
+        if elem is not None and (not isinstance(elem, BaseRingElement) or elem.ring != self):
+            raise TypeError(f"Expected an element of {self}")
+        return bridge.to_sage(self, elem, **options)
+
+    def from_sage(self, elem, **options):
+        """Read a Sage element in a compatible basis into this ring, if implemented."""
+        return self._sage_bridge().from_sage(self, elem, **options)
 
     def __str__(self):
         return self.__class__.__name__

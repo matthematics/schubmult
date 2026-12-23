@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List
 
 if TYPE_CHECKING:
+    from schubmult.combinatorics.affine_signed_permutation import (
+        AffineSignedPermutation,
+    )
     from schubmult.combinatorics.anti_rc_graph import (
         AntiRCGraph,
     )
@@ -163,10 +166,30 @@ if TYPE_CHECKING:
     from schubmult.rings.schubert.nil_hecke import (
         NilHeckeRing,
     )
+    from schubmult.rings.schubert.parabolic_quantum_double_schubert_ring import (
+        QPDSx,
+        QPDSx_index,
+    )
+    from schubmult.rings.schubert.parabolic_quantum_schubert_ring import (
+        QPSx,
+    )
+    from schubmult.rings.schubert.quantum_classical_schubert_ring import (
+        QSBx,
+        QSCx,
+        QSDx,
+        QuantumClassicalSchubertElement,
+        QuantumClassicalSchubertRing,
+    )
     from schubmult.rings.schubert.quantum_double_grothendieck_ring import (
         QDGx,
         QuantumDoubleGrothendieckElement,
         QuantumDoubleGrothendieckRing,
+    )
+    from schubmult.rings.schubert.quantum_double_schubert_ring import (
+        QDSx,
+    )
+    from schubmult.rings.schubert.quantum_schubert_ring import (
+        QSx,
     )
     from schubmult.rings.schubert.schubert_ring import (
         DoubleSchubertElement,
@@ -174,6 +197,10 @@ if TYPE_CHECKING:
         DSx,
         SingleSchubertRing,
         Sx,
+    )
+    from schubmult.rings.schur_q_functions import (
+        SchurQFunctionElement,
+        SchurQFunctionRing,
     )
     from schubmult.rings.tensor_ring import (
         TensorRing,
@@ -209,6 +236,7 @@ _lazy_exports = {
     "Permutation": "schubmult.combinatorics.permutation",
     "uncode": "schubmult.combinatorics.permutation",
     "SignedPermutation": "schubmult.combinatorics.signed_permutation",
+    "AffineSignedPermutation": "schubmult.combinatorics.affine_signed_permutation",
     "RCGraph": "schubmult.combinatorics.rc_graph",
     "WCGraph": "schubmult.combinatorics.wc_graph",
     "AntiRCGraph": "schubmult.combinatorics.anti_rc_graph",
@@ -231,6 +259,11 @@ _lazy_exports = {
     "GrothendieckElement": "schubmult.rings.schubert.grothendieck_ring",
     "Sx": "schubmult.rings.schubert.schubert_ring",
     "DSx": "schubmult.rings.schubert.schubert_ring",
+    "QSx": "schubmult.rings.schubert.quantum_schubert_ring",
+    "QDSx": "schubmult.rings.schubert.quantum_double_schubert_ring",
+    "QPSx": "schubmult.rings.schubert.parabolic_quantum_schubert_ring",
+    "QPDSx": "schubmult.rings.schubert.parabolic_quantum_double_schubert_ring",
+    "QPDSx_index": "schubmult.rings.schubert.parabolic_quantum_double_schubert_ring",
     "ASx": "schubmult.rings.free_algebra",
     "AGx": "schubmult.rings.free_algebra",
     "ADSx": "schubmult.rings.free_algebra",
@@ -252,6 +285,11 @@ _lazy_exports = {
     "SDx": "schubmult.rings.schubert.classical_schubert_ring",
     "ClassicalSchubertRing": "schubmult.rings.schubert.classical_schubert_ring",
     "ClassicalSchubertElement": "schubmult.rings.schubert.classical_schubert_ring",
+    "QuantumClassicalSchubertRing": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QuantumClassicalSchubertElement": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QSBx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QSCx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
+    "QSDx": "schubmult.rings.schubert.quantum_classical_schubert_ring",
     "DGBx": "schubmult.rings.schubert.classical_grothendieck_ring",
     "DGCx": "schubmult.rings.schubert.classical_grothendieck_ring",
     "DGDx": "schubmult.rings.schubert.classical_grothendieck_ring",
@@ -262,6 +300,8 @@ _lazy_exports = {
     "ClassicalGrothendieckElement": "schubmult.rings.schubert.classical_grothendieck_ring",
     "QSym": "schubmult.rings.quasisymmetric_functions",
     "QSymElement": "schubmult.rings.quasisymmetric_functions",
+    "SchurQFunctionRing": "schubmult.rings.schur_q_functions",
+    "SchurQFunctionElement": "schubmult.rings.schur_q_functions",
     "RCGraphRing": "schubmult.rings.combinatorial.rc_graph_ring",
     "GrassRCGraphRing": "schubmult.rings.combinatorial.rc_graph_ring",
     "GrassTensorAlgebra": "schubmult.rings.combinatorial.grass_tensor_algebra",
@@ -318,17 +358,18 @@ _package_root = Path(__file__).resolve().parent
 
 _package_root = Path(__file__).resolve().parent
 
+
 def _scan_modules():
-    """Deferred AST scan - only called when needed"""
+    """Discover public names defined in exactly one module."""
     global _scanned  # noqa: PLW0603
     if _scanned:
         return
-    _scanned = True
 
     _skipped_dirs = {"__pycache__", "tests", "docs", "scripts", "build", "_scripts"}
     experimental_root = _package_root / "combinatorics" / "experimental"
+    candidates: dict[str, set[str]] = {}
 
-    for py in _package_root.rglob("*.py"):
+    for py in sorted(_package_root.rglob("*.py")):
         if py.samefile(Path(__file__)):
             continue
         if experimental_root in py.parents:
@@ -351,15 +392,20 @@ def _scan_modules():
 
         for node in tree.body:
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-                name = node.name
-                if not name.startswith("_") and name not in _module_map:
-                    _module_map[name] = modname
+                names = [node.name]
             elif isinstance(node, ast.Assign):
-                for target in node.targets:
-                    if isinstance(target, ast.Name):
-                        name = target.id
-                        if not name.startswith("_") and name not in _module_map:
-                            _module_map[name] = modname
+                names = [target.id for target in node.targets if isinstance(target, ast.Name)]
+            else:
+                continue
+            for name in names:
+                if not name.startswith("_") and name != "logger":
+                    candidates.setdefault(name, set()).add(modname)
+
+    for name, modules in candidates.items():
+        if len(modules) == 1:
+            _module_map[name] = next(iter(modules))
+    _scanned = True
+
 
 def __getattr__(name: str) -> Any:
     """
@@ -399,6 +445,7 @@ def __getattr__(name: str) -> Any:
             # error when used. This lets `import schubmult` succeed while still
             # giving a helpful message if the script is actually executed.
             if modname.startswith(__name__ + "._scripts"):
+
                 def _broken_callable(*_, _name=name, _mod=modname, _err=e, **__):
                     raise RuntimeError(
                         f"attempted to use {_name!r} from {_mod!r} but importing the module failed: {_err!r}",
@@ -415,6 +462,7 @@ def __getattr__(name: str) -> Any:
             raise AttributeError(f"cannot import {name!r} from {_module_map[name]!r}: {e}") from e
 
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 def __dir__():
     """Include lazily-exported names in dir()"""

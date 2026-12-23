@@ -84,6 +84,15 @@ w.code, w.inv, w.descents()                  # ([2, 0, 1], 3, {0, 2})
 
 Ring objects: `Sx` (single), `DSx` (double), `QSx`/`QDSx` (quantum, quantum double), `QPSx`/`QPDSx` (parabolic quantum), `Gx`/`DGx` (single/double Grothendieck). Elements are dictionaries `{Permutation: coefficient}` with `*`, `+`, `.expand()`, `.coproduct()`, and change of basis between them. The underlying multiplication kernels live in `schubmult.mult` (`single`, `double`, `quantum`, `quantum_double`, `groth`, `groth_double`).
 
+Scalar division preserves the ring and basis: `Sx([2, 1]) / 2` has the exact coefficient
+`1/2`. Nonzero coefficient expressions, such as `y[1] + 1`, are also valid divisors;
+ring elements and polynomials in the primary `x` variables are not. Division by zero
+raises `ZeroDivisionError`.
+
+For names outside `schubmult.__all__`, top-level discovery skips names defined in multiple modules.
+Import the intended object directly, for example `from schubmult.mult import grothmult_double`
+or `from schubmult.rings.polynomial_algebra import Monomial`.
+
 `QDGx` constructs stable quantum double Grothendieck elements, with symbolic beta by default.
 It supports linear combinations, kernel multiplication, coefficient simplification, and explicit
 polynomial expansion; `QDGx(w, "0")` uses the zero coefficient alphabet. The ring class is
@@ -96,10 +105,8 @@ non-equivariant, classical (`q = 0`), and cohomological (`beta = 0`) specializat
 
 ### Types B, C and D
 
-**Optional SageMath support:** the full type B/C/D Schubert and double Schubert polynomial API
-currently requires SageMath for `.expand()` and arithmetic with the resulting Schur P/Q-functions.
-SageMath is **not a general dependency of schubmult**; those operations are available only in an
-environment with SageMath installed. The multiplication kernel and `as_mixed()` remain Sage-free.
+Products, expansion, localization and mixed-basis conversion are all Sage-free. With SageMath
+installed, `.to_sage()` also converts expansions to Sage's symmetric functions.
 
 `DSBx`, `DSCx` and `DSDx` are the type B, C and D double Schubert polynomials of Ikeda--Mihalcea--Naruse
 ([arXiv:0810.1348](https://arxiv.org/abs/0810.1348)). Their non-equivariant (Billey--Haiman)
@@ -123,30 +130,133 @@ DSDx([-2, -1]).localize([-2, -1])  # y_1 + y_2
 DSCx([2, -1]) * x[1]               # multiply by the z-variables x_i
 DSCx([-2, 1]).as_mixed()            # {((2,), ()): 1, ((1,), ()): -y_1}, i.e. Q_2(x) - y_1 Q_1(x)
 DSCx([-2, 1]).localize([-2, -1])   # 2*y_2*y_1 + 2*y_2**2, restriction to a torus-fixed point
-DSCx([2, 1]).expand()              # (x_1-y_1)*HLQ[] + HLQ[1]   (requires SageMath)
+DSCx([2, 1]).expand()              # x_1 - y_1 + Q[1]
+(SCx([-1]) ** 2).expand()          # 2*Q[2], i.e. Q[1]**2
 ```
 
 The polynomials live in Z[y] ⊗ Γ ⊗ Z[x], where Γ is spanned by Schur Q-functions in an auxiliary
-alphabet (Schur P-functions in types B and D). Products are computed in a mixed Schur Q/P and
-type A Schubert basis from IMN's explicit formula, by combining shifted Littlewood--Richardson products, type A products, and
-triangularity. As in type A, products may include signed permutations outside W_n; drop these to
+alphabet (Schur P-functions in types B and D). Double products split the right IMN polynomial
+into type A double Schubert polynomials and factorial Q/P rows. The kernel applies the former
+using factorial elementary v-paths and the latter using triple Pieri in the output basis.
+As in type A, products may include signed permutations outside W_n; drop these to
 compute in Sp(2n)/B (type C), SO(2n+1)/B (type B), or SO(2n)/B (type D).
 
 Multiplication allows different `coeff_genset` alphabets (including single/double mixtures), with
 the result expressed in the left operand's basis. Both factors must have the same classical type and
-primary generating set; their auxiliary Schur Q/P variables are shared. Coefficients are not
-automatically expanded or tested for polynomial cancellation; use `.expand(deep=False)` to
-explicitly expand just the coefficients.
+primary generating set; their auxiliary Schur Q/P variables are shared. Coefficients remain
+factored where possible; use `.expand(deep=False)` to expand just the coefficients. The
+`schubmult_double --type B|C|D` CLI uses the same kernel; `--mixed-var` selects `z` for
+every factor after the first.
 
-`as_mixed()` gives the expansion as a dict and needs nothing beyond schubmult. `.expand()` needs
-SageMath and raises `ImportError` without it. It returns an element of Sage's Schur Q-functions
-(type C) or P-functions (types B/D), i.e. the Hall--Littlewood Q/P basis at t = -1 (printed `HLQ`/`HLP`),
-with coefficients in QQ[x, y] (and any additional coefficient alphabets in mixed products).
-Indices are not shifted: schubmult's x_1 is Sage's x_1. Because Sage
-multiplies the Q_λ, `.expand()` respects products: `(SCx(w)**2).expand() == SCx(w).expand()**2`.
-Mixed products include the extra coefficient alphabets in the Sage parent. To multiply separately
-expanded elements with different alphabets, coerce them into a common parent, for example
-`F = (a*b).expand().parent()` followed by `F(a.expand()) * F(b.expand())`.
+`as_mixed()` gives the expansion as a dict `{(λ, b): f}`, where `λ` is a tuple and `b` is a `Permutation`. `.expand()` returns
+`sum c_λ F_λ` as an element of `SchurQFunctionRing("Q")` in type C or `SchurQFunctionRing("P")` in
+types B and D. Here the `c_λ` are expanded polynomials in x, y and any other coefficient alphabets.
+Q/P functions are basis elements, not variables. Products use shifted Littlewood–Richardson
+coefficients, so `.expand()` respects products:
+`(SCx(w)**2).expand() == (SCx(w).expand()**2).expand()`. The parent is `DSCx([]).ring.schur_ring`;
+if `F` is that ring, `F[2, 1]` is `F_(2,1)`. `.specialize(values)` substitutes finitely many values
+for the auxiliary alphabet and returns an ordinary polynomial. For example,
+`DSCx([2, 1]).expand().specialize([a, b])` is `2*a + 2*b + x_1 - y_1`.
+
+With SageMath installed, `.to_sage()` returns the same expansion in Sage's Hall--Littlewood Q/P
+basis at t = -1 (printed `HLQ`/`HLP`) over QQ[x, y] and any extra coefficient alphabets.
+Indices are not shifted: schubmult's x_1 is Sage's x_1. To multiply Sage elements with different
+alphabets, coerce them into a common parent, for example
+`F = (a*b).to_sage().parent()` followed by `F(a.to_sage()) * F(b.to_sage())`.
+
+#### Quantum flags (Sage-free)
+
+`QSBx(w, rank)`, `QSCx(w, rank)` and `QSDx(w, rank)` are the type B/C/D
+quantum Schubert classes of a signed permutation `w` in the rank-`rank` flag
+variety; elements print as e.g. `QSCx((-2, 1), 2)`. Their ring is
+`QuantumClassicalSchubertRing(rank, typ)`. They compute non-equivariant quantum products
+in **fixed rank**, without SageMath. For complete flags, a divisor factor uses the
+quantum Chevalley formula. Other nontrivial products use Peterson's isomorphism
+and affine Grassmannian localization with exact rational arithmetic
+([Lam--Shimozono](https://arxiv.org/abs/0705.1386)).
+
+```python
+from schubmult import QSCx, SignedPermutation
+
+w = SignedPermutation([-1])
+q = QSCx(w, 2).ring.q_var
+QSCx(w, 2) ** 2                    # q_1 + 2*QSCx((-2, 1), 2)
+assert QSCx(SignedPermutation([-2, 1]), 2) * QSCx(SignedPermutation([2, -1]), 2) == QSCx(SignedPermutation([-1, -2]), 2) + q[1] * q[2]
+```
+
+As for `SCx`/`SBx`/`SDx`, indices are signed one-line permutations; type D requires
+even sign parity. Indices outside the specified rank are rejected, not projected.
+The quantum variables `q[1], ..., q[rank]` correspond to finite nodes
+`0, ..., rank-1`: the first node negates entry 1 in B/C, or is the `[-2, -1]`
+fork in D; node 1 is `[2, 1]`. In particular, this is the reverse of Sage's
+usual finite B/C/D node numbering. A custom quantum alphabet can be supplied
+with `q_var="z"` or a `GeneratingSet`; elements then print as `QSCx((-2, 1), 2, z)`.
+
+`schubmult.mult.quantum_classical_structure_constants(u, v, rank, typ)` returns
+the raw integer data `{(SignedPermutation, exponent_tuple): coefficient}`, where
+tuple entry `i` is the exponent of `q[i+1]`. `schubmult_classical_q` provides the
+usual coefficient-dictionary multiplication interface. Affine computations use
+the Sage-free `AffineSignedPermutation`, with the extra affine node numbered
+`rank`.
+
+For a **partial flag** `G/P`, pass `parabolic=J` to either constructor or kernel.
+`J` lists the simple nodes **in the Levi subgroup**, not the omitted nodes or block
+sizes. Basis indices must have no right descent in `J`. The surviving nodes, in
+increasing order, receive consecutive variables starting at `q[1]`.
+
+```python
+from schubmult import QuantumClassicalSchubertRing, SignedPermutation
+
+LG = QuantumClassicalSchubertRing(2, "C", parabolic=(1,))  # LG(2,4): omit node 0
+pt = LG(SignedPermutation([-2, -1]))
+assert pt * pt == LG.q_var[1] ** 2 * LG.one
+```
+
+For Lagrangian and maximal orthogonal Grassmannians (omit node 0 in B/C or
+either fork node in D), the [Buch–Kresch–Tamvakis kernel theorem](https://arxiv.org/abs/math/0306388)
+reduces each contributing degree to a classical intersection. The existing classical
+B/C/D multiplication kernel computes it in the ambient flag basis: pullback from
+the classical Grassmannian preserves the Schubert index, and stable terms outside
+the rank vanish. Other partial flags use [Peterson–Woodward comparison](https://arxiv.org/abs/math/0206073)
+on full-flag quantum coefficients, **not** ordinary restriction.
+
+Localization uses bounded caches shared across products and computes rows only
+for affine Grassmannian indices; it is still best suited to small ranks. These
+are non-equivariant Schubert classes, not polynomial
+representatives; `.expand()` is not implemented, while `.expand(deep=False)`
+expands coefficients. Existing classical B/C/D rings are unchanged.
+
+### Example: positive double Schubert coefficients
+
+[examples/schubert_double_rule.sage](examples/schubert_double_rule.sage) takes two
+factor permutations and a target in one-line notation. It computes the mixed and
+equivariant coefficients separately by the positive node rule and prints each as
+a sum of products of differences. Only SageMath is required.
+
+```bash
+sage examples/schubert_double_rule.sage 1432 2413 3412
+```
+
+Use commas for entries of 10 or more. Shorter permutations are padded with fixed points.
+
+### Example: positive quantum double Schubert coefficients
+
+[examples/quantum_schubert_double_rule.sage](examples/quantum_schubert_double_rule.sage)
+computes the positive mixed and equivariant quantum coefficients for three permutations.
+By default it lists all degree-eligible nonzero terms; use `--degree` to calculate one
+multidegree. It prints each coefficient separately together with its quantum monomial.
+For `--degree`, use Python in your SageMath environment because some `sage` launchers
+intercept command-line options.
+
+```bash
+sage examples/quantum_schubert_double_rule.sage 213 213 123
+python examples/quantum_schubert_double_rule.sage 132 132 123 --degree 0,1
+```
+
+Degrees are comma-separated in `q_1, ..., q_{n-1}` order, where `n` is the largest
+permutation size (after padding). As in the classical script, permutations accept
+comma-separated entries and shorter inputs are padded with fixed points. Only SageMath
+is required.
 
 ### Paper examples: equivariant quantum K-theory
 
@@ -171,6 +281,33 @@ Kato projection, with consecutive quantum-parameter indices. TeX output is a sta
 document using `\widetilde{\mathfrak{G}}_w(x;y)`. Add `--non-equivariant` to specialize the
 selected products at `y_i=1`. The underlying equivariant quantum K-Pieri multiplication
 rule is proved for type A.
+
+### Paper examples: layered matchings for quantum Schubert products
+
+[examples/quantum_placements/](examples/quantum_placements/) holds the four verification
+scripts for the paper *Layered matchings for quantum Schubert products and affine
+Grassmannian homology* (M. J. Samuel). Keep them in one directory; the second imports the first.
+
+- `quantum_layers.py` builds the two-colour matching graph and counts odd source words.
+  It needs only the standard library; `--verify 3 4` compares every term in those ranks
+  with `schubmult`.
+- `check_layered_trace.py` checks the boundary orders and the exact interpolation identity
+  of the worked example (SageMath).
+- `check_cech_monk.py` is an independent implementation by Laurent elimination, compared
+  with quantum Monk tables; `--intervals` tests the closed interval formulas. Standard library only.
+- `check_many_marks.py` evaluates the rank-six determinants for two and fifteen factors
+  over a field of sixteen elements (SageMath).
+
+```bash
+python examples/quantum_placements/quantum_layers.py
+PYTHONPATH=src python examples/quantum_placements/quantum_layers.py --verify 3 4
+python examples/quantum_placements/check_cech_monk.py
+python examples/quantum_placements/check_cech_monk.py --intervals
+python examples/quantum_placements/check_layered_trace.py
+python examples/quantum_placements/check_many_marks.py
+```
+
+Use the Python of your SageMath environment for the last two.
 
 ### Example: maximal principal specialization
 
@@ -199,6 +336,8 @@ It starts with 10 cached symbols and grows geometrically on demand. Bounded slic
 such as `x[1:151]` also generate the requested variables. `len(x)`, iteration,
 negative indexing, and open-ended slices describe only the currently cached prefix;
 use explicit slice bounds when a computation needs a particular number of variables.
+The native multiplication kernels can request indices through their compiled
+`MAXN` on the first call, without preloading variables in Python.
 `CustomGeneratingSet` remains a finite sequence.
 
 ```python
@@ -222,7 +361,7 @@ schubmult_py --type D -1 -2 - 2 1                 # type D: each factor must hav
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double Schubert, coefficients displayed positively
 schubmult_double --type C -1 - 2 1 --mixed-var      # first factor in y, second in z; result in the y basis
 schubmult_q 2 1 3 - 2 1 3                          # quantum
-schubmult_q_double 2 1 3 - 2 1 3 --parabolic 1     # parabolic quantum double
+schubmult_q_double 2 1 - 2 1 --parabolic 1 1       # full flag in rank 2; omit --parabolic for the stable product
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
 grothmult_py --type B -1 - -1 --beta=-1             # single type B Grothendieck
 grothmult_double 2 1 3 - 2 1 3                     # double Grothendieck (coefficients in y and β)
@@ -243,8 +382,8 @@ For double products, all factors use the `y` coefficient variables by default.
 With `--mixed-var`, the first factor and the output basis use `y`, and every
 later factor uses `z`. In B/C/D, the auxiliary Schur P/Q variables are shared;
 `--expand` expands only coefficients, not basis elements.
-For B/C/D Grothendieck products, `--mult` accepts scalar coefficients only;
-`--display-positive` and `--simplify` are not available.
+For B/C/D Grothendieck products, `--display-positive` and `--simplify` are
+not available.
 
 Both `grothmult_double` and `grothmult_q_double` support
 `--multiplicative-variables`: this uses `ChangeOfVariables` to calculate with
@@ -335,7 +474,36 @@ FA(1, 0) * FA(2)                  # word basis: concatenation, [102]
 
 ## Using with SageMath
 
-Sage is **not** a dependency: everything above works in plain Python. If you do have Sage, install schubmult into that environment (`sage -pip install schubmult`, or `pip install schubmult` inside a conda `sage` env) and `schubmult.sage` provides Sage parents whose arithmetic is delegated to the kernels, alongside Sage's own `SchubertPolynomialRing`:
+Sage is **not** a dependency. To use the optional conversions, install schubmult into a Sage
+environment (`sage -pip install schubmult`, or `pip install schubmult` inside a conda `sage` env).
+
+From a native ring `R`, `R.to_sage()` returns its Sage parent over `QQ`; `f.to_sage()` (or
+`R.to_sage(f)`) converts an element, and `R.from_sage(g)` reads a Sage element in a compatible
+basis back into `R`. For example:
+
+```python
+sage: from schubmult import QSx
+sage: f = QSx([2, 1])**2
+sage: f.to_sage()
+q_0*Xq[1] + Xq[3, 1, 2]
+sage: QSx.from_sage(f.to_sage()) == f
+True
+```
+
+The conversions cover ordinary, double, quantum and parabolic quantum type A Schubert rings,
+single and double Grothendieck rings with formal `beta`, type B/C/D Schubert rings and their
+Schur Q/P expansions, and monomial `QSym`. Type A translates `y_1, q_1` to Sage's `y_0, q_0`
+(the quantum alphabet is `q`); Schur Q/P coefficients keep their native indices, with alphabet
+`x` first if present and the other alphabets sorted by name. An element
+with extra coefficient variables can have a larger Sage parent than `R.to_sage()`.
+
+The polynomial-algebra bases listed below convert **one variable-count slice at a time**.
+`f.to_sage()` infers the count from the native keys, including trailing zeros; `R.to_sage(n=3)`
+selects the three-variable Sage parent. A sum mixing different counts is rejected, since
+distinct slices multiply to zero on the native side. For the K-theoretic bases the conversion
+preserves the polynomial despite the different signs of `beta`.
+
+You can also construct the Sage parents directly:
 
 ```python
 sage: from schubmult.sage import DoubleSchubertPolynomialRing, QuantumSchubertPolynomialRing
@@ -344,6 +512,8 @@ sage: X([3, 1, 2]) * X([2, 1])
 (y_2-y_0)*X_y[3, 1, 2] + X_y[4, 1, 2, 3]
 sage: X([3, 1, 2]).expand()
 x0^2 - x0*y0 - x0*y1 + y0*y1
+sage: X([2, 1]) / 2
+1/2*X_y[2, 1]
 sage: G = QuantumSchubertPolynomialRing(QQ, parabolic=(2, 3))   # QH^*(Gr(2, 5))
 sage: G([3, 5, 1, 2, 4]) * G([1, 3, 2])
 q_0*Xq[1, 3, 2] + Xq[3, 6, 1, 2, 4, 5] + Xq[4, 5, 1, 2, 3]
@@ -368,7 +538,7 @@ Full API documentation, generated from the source docstrings, is at **<https://m
 ```bash
 pip install -e ".[docs]"
 python docs/generate_docs.py
-mkdocs serve
+zensical serve
 ```
 
 ## Development
@@ -376,7 +546,7 @@ mkdocs serve
 ```bash
 git clone https://github.com/matthematics/schubmult.git
 cd schubmult
-pip install -e .
+pip install -e ".[test]"
 pytest
 ```
 
@@ -384,8 +554,8 @@ Tests live in `tests/`; the script tests compare CLI output against stored JSON 
 
 ## How to cite
 
-If you use `schubmult` in your research, please cite the software and, once available,
-the accompanying preprint. Include the version number (or Git commit hash for a
+If you use `schubmult` in your research, please cite the software and the
+accompanying preprint. Include the version number (or Git commit hash for a
 development checkout) used for your computations.
 
 On GitHub, the **Cite this repository** button in the repository sidebar gives
@@ -398,7 +568,7 @@ commit and `<VERSION_OR_COMMIT>` with the version number or commit hash you used
 
 ```bibtex
 @misc{schubmult,
-  author = {Samuel, Matt},
+  author = {Samuel, Matthew J.},
   title  = {{schubmult}},
   year   = {<YEAR>},
   url    = {https://github.com/matthematics/schubmult},
@@ -406,24 +576,24 @@ commit and `<VERSION_OR_COMMIT>` with the version number or commit hash you used
 }
 ```
 
-### Preprint (template)
+### Preprint
 
-**arXiv link:** `<ARXIV_URL>`
+**arXiv link:** <https://arxiv.org/abs/2611.14743>
 
-The preprint citation is not yet filled in. Replace the placeholders below with
-the paper's authors, title, year, arXiv identifier, and URL before citing it, or
-paste the BibTeX entry exported by arXiv. Also fill in and uncomment the
-`preferred-citation` block in [CITATION.cff](CITATION.cff). The software citation
-above can be used in the meantime.
+The preprint describes the algorithms, their input-sensitive complexity bounds,
+and the implementation. It is the preferred citation in
+[CITATION.cff](CITATION.cff).
 
 ```bibtex
 @misc{schubmult_paper,
-  author        = {<AUTHORS>},
-  title         = {<PAPER_TITLE>},
-  year          = {<YEAR>},
-  eprint        = {<ARXIV_ID>},
+  author        = {Samuel, Matthew J.},
+  title         = {{schubmult}: Symbolic algorithms and input-sensitive bounds for {Schubert} multiplication},
+  year          = {2026},
+  eprint        = {2611.14743},
   archivePrefix = {arXiv},
-  url           = {<ARXIV_URL>}
+  primaryClass  = {math.CO},
+  doi           = {10.48550/arXiv.2611.14743},
+  url           = {https://arxiv.org/abs/2611.14743}
 }
 ```
 

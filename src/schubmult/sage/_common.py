@@ -93,6 +93,24 @@ def _coefficient_variables(c):
 
 
 class SchubmultBackedElement(CombinatorialFreeModule.Element):
+    def __truediv__(self, other):
+        r"""Divide by a coefficient, preserving the parent and its coefficient-division rules.
+
+        EXAMPLES::
+
+            sage: from schubmult.sage import DoubleSchubertPolynomialRing
+            sage: X = DoubleSchubertPolynomialRing(QQ)
+            sage: X([2, 1]) / 2
+            1/2*X_y[2, 1]
+        """
+        divisor = self.base_ring()(other)
+        if not divisor:
+            raise ZeroDivisionError("division by zero")
+        if self.parent()._raw:
+            # Raw coefficients support division, but not Sage's quo_rem-based hook.
+            return self * ~divisor
+        return super().__truediv__(divisor)
+
     def _repr_(self):
         P = self.parent()
         if not P._raw:
@@ -244,7 +262,7 @@ class SchubmultBackedRing(CombinatorialFreeModule):
     # base-ring variable name -> Sage variable name in expansions (``{'beta_0': 'beta'}``)
     _base_aliases: ClassVar[dict[str, str]] = {}
 
-    def __init__(self, R, alphabets, prefix, name, raw=False):
+    def __init__(self, R, alphabets, prefix, name, raw=False, latex_prefix=None):
         self._alphabets = tuple(alphabets)
         self._scalars = R
         self._name = name
@@ -253,7 +271,8 @@ class SchubmultBackedRing(CombinatorialFreeModule):
         base = SymEngineRing(R) if raw else self._make_base_ring(R, self._alphabets)
         # filtered, not graded: S_u S_v = sum c^w_{uv} S_w with l(w) <= l(u) + l(v), the coefficients
         # carrying the missing degree (and q terms lower the length further)
-        CombinatorialFreeModule.__init__(self, base, Permutations(), category=FilteredAlgebrasWithBasis(base), prefix=prefix)
+        latex_kwargs = {} if latex_prefix is None else {"latex_prefix": latex_prefix}
+        CombinatorialFreeModule.__init__(self, base, Permutations(), category=FilteredAlgebrasWithBasis(base), prefix=prefix, **latex_kwargs)
 
     @staticmethod
     def _make_base_ring(R, alphabets):
@@ -325,7 +344,7 @@ class SchubmultBackedRing(CombinatorialFreeModule):
 
     def _named_base_elements(self):
         """``{schubmult symbol name: element of the base ring}`` for the unindexed scalars (e.g. beta)."""
-        return {}
+        return getattr(self, "_extra_sage_coeffs", {})
 
     def _from_polynomial(self, p, all_x=False):
         from schubmult.symbolic import Symbol

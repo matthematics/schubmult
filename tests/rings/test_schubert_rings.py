@@ -1,3 +1,8 @@
+from fractions import Fraction
+
+import pytest
+
+
 def test_schubert_schub_expand():
     from schubmult import Sx
     from schubmult.symbolic import symbols, expand
@@ -6,6 +11,82 @@ def test_schubert_schub_expand():
     assert Sx([3, 1, 2]).expand() == x_1 ** 2
     assert expand((Sx([5, 3, 4, 1, 2]).expand() * Sx([4, 1, 5, 2, 3]).expand() - (Sx([5, 3, 4, 1, 2]) * Sx([4, 1, 5, 2, 3])).expand()).expand()) == 0
     assert (x_1 * Sx([3, 4, 1, 2])).expand() == x_1 ** 3 * x_2 ** 2
+
+
+def test_ring_element_inequality_matches_equality():
+    from schubmult import DSx, Sx
+
+    single = Sx([2, 1])
+    double = DSx([2, 1])
+    for left, right in (
+        (single, double),
+        (double, single),
+        (single, Sx([2, 1])),
+        (single, Sx([3, 1, 2])),
+    ):
+        assert (left != right) is (not left == right)
+
+
+@pytest.mark.parametrize("exponent", [pytest.param(0.5, id="positive-float"), pytest.param(-0.5, id="negative-float"), pytest.param(Fraction(1, 2), id="positive-fraction"), pytest.param(Fraction(-1, 2), id="negative-fraction")])
+def test_schubert_element_rejects_fractional_powers(exponent):
+    from schubmult import Sx
+
+    with pytest.raises(TypeError):
+        Sx([2, 1]) ** exponent
+
+
+def test_schubert_element_accepts_integer_powers():
+    from schubmult import Sx
+    from schubmult.symbolic import sympify
+
+    element = Sx([2, 1])
+    assert element**0 == Sx.one
+    assert element**1 == element
+    assert element**2 == element * element
+    assert element**sympify(2) == element * element
+
+
+@pytest.mark.parametrize("family", ["Sx", "DSx", "QSx", "QDSx", "Gx", "DGx", "QDGx"])
+def test_scalar_division_is_exact_and_preserves_parent(family):
+    import schubmult
+    from schubmult.symbolic import S
+
+    make = getattr(schubmult, family)
+    element = make([2, 1]) + 3 * make([1, 3, 2])
+    original = dict(element)
+
+    assert element / 2 == S.Half * element
+    assert element / Fraction(2, 3) == (3 * S.Half) * element
+    assert (element / 2).ring is element.ring
+    assert element.ring.zero / 2 == element.ring.zero
+    assert dict(element) == original
+
+
+def test_scalar_division_accepts_coefficient_expressions():
+    from schubmult import DSx
+    from schubmult.abc import y
+
+    element = DSx([2, 1]) + 3 * DSx([1, 3, 2])
+    divisor = (1 + y[1]) * (1 + y[2])
+    result = element / divisor
+
+    assert result * divisor == element
+    assert result.ring is element.ring
+
+
+def test_scalar_division_rejects_zero_and_non_scalar_divisors():
+    from schubmult import DSx
+    from schubmult.abc import x
+    from schubmult.symbolic import S
+
+    basis_element = DSx([2, 1])
+    for element in (basis_element, basis_element.ring.zero):
+        for divisor in (0, 0.0, S.Zero):
+            with pytest.raises(ZeroDivisionError):
+                element / divisor
+        for divisor in (basis_element, x[1], x[1] + 1, [1, 2]):
+            with pytest.raises(TypeError):
+                element / divisor
 
 
 def test_strip_zeros_exact_finds_hidden_zeros():
@@ -118,6 +199,46 @@ def test_double_schubert_expand():
     assert expand((x_1 * DSx([3, 4, 1, 2])).expand()) == expand(y_3 * DSx([3, 4, 1, 2]).expand() + DSx([4, 3, 1, 2]).expand())
 
 
+def test_single_double_schubert_add_sub():
+    from schubmult import DSx, Sx
+    from schubmult.abc import x, y
+
+    single, double = Sx([2, 1]), DSx([2, 1])
+    for left, right, difference in ((single, double, y[1]), (double, single, -y[1])):
+        total, delta = left + right, left - right
+        assert total.ring is left.ring and delta.ring is left.ring
+        assert total.expand() == 2 * x[1] - y[1]
+        assert delta.expand() == difference
+
+
+def test_double_schubert_add_sub_mixed_alphabets():
+    from schubmult import DSx
+    from schubmult.abc import y, z
+    from schubmult.symbolic import expand
+
+    a = DSx([3, 1, 2])
+    b = (y[1] - z[2]) * DSx([2, 1], z) + DSx([3, 1, 2], z)
+    for left, right in ((a, b), (b, a)):
+        assert expand((left + right).expand() - (left.expand() + right.expand())) == 0
+        assert expand((left - right).expand() - (left.expand() - right.expand())) == 0
+
+
+def test_schubert_add_sub_reject_incompatible_bases():
+    import pytest
+
+    from schubmult import DSx, Sx
+    from schubmult.abc import y, z
+    from schubmult.rings.schubert.double_schubert_ring import DoubleSchubertRing
+
+    a = Sx([2, 1])
+    for b in (DoubleSchubertRing(z, y)([2, 1]), DSx([2, 1], down=True)):
+        for left, right in ((a, b), (b, a)):
+            with pytest.raises(TypeError):
+                _ = left + right
+            with pytest.raises(TypeError):
+                _ = left - right
+
+
 def test_double_schubert_associative():
     from schubmult import DSx
     from schubmult.symbolic import S
@@ -192,6 +313,19 @@ def test_double_grothendieck_product_polynomial():
         assert cancel(sympify_sympy(resid)) == 0
 
 
+def test_double_grothendieck_right_scalar_multiplication():
+    from schubmult import DGx
+    from schubmult.abc import y
+
+    elem = DGx([2, 1]) + 3 * DGx([1, 3, 2])
+    original = dict(elem)
+    for scalar in (0, 2, -1, Fraction(1, 2), (y[1] + 1) * (y[2] - 1)):
+        result = elem * scalar
+        assert result == scalar * elem
+        assert result.ring is elem.ring
+    assert dict(elem) == original
+
+
 def test_double_grothendieck_mult_poly():
     from sympy import cancel
     from schubmult import DGx
@@ -199,7 +333,9 @@ def test_double_grothendieck_mult_poly():
     from schubmult.symbolic import expand, sympify_sympy
 
     elem = DGx([1, 3, 2])
-    resid = expand((x[1] * elem).expand() - expand(x[1] * elem.expand()))
+    result = elem * x[1]
+    assert result == x[1] * elem
+    resid = expand(result.expand() - expand(x[1] * elem.expand()))
     assert cancel(sympify_sympy(resid)) == 0
 
 

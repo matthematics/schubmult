@@ -1,4 +1,4 @@
-from itertools import permutations
+from itertools import combinations, permutations
 
 import pytest
 
@@ -7,6 +7,71 @@ from schubmult import Permutation
 
 def all_perms(n):
     return [Permutation(p) for p in permutations(range(1, n + 1))]
+
+
+def test_pattern_length_is_explicit():
+    w = Permutation([3, 2, 1])
+    assert w.has_pattern([])
+    assert w.has_pattern([1])
+    assert w.has_pattern([2, 1])
+    assert not w.has_pattern([2, 1, 3])
+    assert Permutation([2, 1]).has_pattern((2, 1, 3))
+    assert Permutation([]).has_pattern([1, 2, 3])
+    assert not w.has_pattern((1, 1))
+
+
+def test_has_pattern_matches_standardized_subsequences():
+    for w in all_perms(5):
+        for k in (3, 4):
+            window = [w[i] for i in range(max(len(tuple(w)), k))]
+            present = set()
+            for sub in combinations(window, k):
+                ordered = sorted(sub)
+                present.add(tuple(ordered.index(x) + 1 for x in sub))
+            for pattern in permutations(range(1, k + 1)):
+                assert w.has_pattern(pattern) == (pattern in present), (w, pattern)
+
+
+def test_is_vexillary_matches_2143_avoidance():
+    for w in all_perms(6):
+        assert w.is_vexillary == (not any(b < a < d < c for a, b, c, d in combinations(w, 4))), w
+
+
+def test_indexing_extends_past_window():
+    p = Permutation([2, 1, 3])
+    assert (p(1), p(3), p(4)) == (2, 3, 4)
+    assert p(1, 4) == p([1, 4]) == (2, 4)
+    with pytest.raises(ValueError, match="1-indexed"):
+        p(0)
+    assert p[0:5] == (2, 1, 3, 4, 5)
+    assert p[3:1:-1] == (4, 3)
+    assert p[:] == p[0:2] == (2, 1)
+
+
+def test_comparisons_are_lexicographic_total_order():
+    perms = all_perms(4)
+    for u in perms:
+        for w in perms:
+            key_u, key_w = [u[i] for i in range(4)], [w[i] for i in range(4)]
+            assert (u < w, u <= w, u > w, u >= w) == (key_u < key_w, key_u <= key_w, key_u > key_w, key_u >= key_w)
+    assert Permutation([1, 3, 2]) <= Permutation([2, 1, 3])
+    assert not Permutation([1, 3, 2]).bruhat_leq(Permutation([2, 1, 3]))
+
+
+def test_signed_comparison_pads_with_fixed_points():
+    from schubmult.combinatorics.signed_permutation import SignedPermutation
+
+    assert SignedPermutation([-1]) < SignedPermutation([])
+
+
+def test_never_equal_to_sequences():
+    from schubmult.combinatorics.signed_permutation import SignedPermutation
+
+    p = Permutation([2, 1, 3])
+    for seq in ([2, 1, 3], (2, 1, 3), (2, 1), [2, 1]):
+        assert p != seq and seq != p
+    assert SignedPermutation([-1, 2]) != (-1,) and SignedPermutation([-1, 2]) != [-1, 2]
+    assert len({p, (2, 1), Permutation([2, 1])}) == 2
 
 
 def bruhat_closure(n):

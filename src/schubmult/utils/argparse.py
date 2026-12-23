@@ -1,12 +1,17 @@
 """Shared command-line parsing for the ``schubmult_*`` scripts (`schub_argparse`)."""
 
 import sys  # noqa: F401
-from argparse import SUPPRESS, ArgumentParser, ArgumentTypeError, RawDescriptionHelpFormatter
+from argparse import SUPPRESS, Action, ArgumentParser, ArgumentTypeError, RawDescriptionHelpFormatter
 
 # from sympy import init_printing
 from schubmult.utils.logging import init_logging
 
 # Indexed.sympify_sympystr = lambda x, p: f"{p.doprint(x.args[0])}_{x.args[1]}"
+
+
+class _RemovedMultAction(Action):
+    def __call__(self, parser, namespace, values, option_string=None):  # noqa: ARG002
+        parser.error("--mult has been removed; multiply by polynomials with the ring API, e.g. DSx(w) * x[1]")
 
 
 def _positive_int(text):
@@ -19,9 +24,57 @@ def _positive_int(text):
     return value
 
 
+def parabolic_blocks(blocks):
+    """Return the simple reflections and ambient rank specified by CLI block sizes."""
+    generators = []
+    n = 0
+    for size in blocks:
+        generators.extend(range(n + 1, n + size))
+        n += size
+    return generators, n
+
+
 def supported_schubert_types(prog_name: str) -> tuple[str, ...]:
     """Types available for a CLI program, also used by the web calculator."""
     return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double", "grothmult_py", "grothmult_double") else ("A",)
+
+
+def _validate_double_options(parser, prog_name, args):
+    """Reject shared double-variable flags that a CLI cannot honor."""
+    supported = {
+        "schubmult_double": {"--down", "--no-check", "--expand", "--optimizer-message", "--probabilistic"},
+        "schubmult_q_double": {"--optimizer-message", "--probabilistic"},
+        "grothmult_double": {"--expand", "--optimizer-message"},
+        "grothmult_q_double": set(),
+    }.get(prog_name, set())
+    enabled = (
+        ("--down", args.down),
+        ("--no-check", not args.check),
+        ("--expand", args.expa),
+        ("--optimizer-message", args.msg),
+        ("--probabilistic", args.probabilistic),
+    )
+    for flag, is_enabled in enabled:
+        if is_enabled and flag not in supported:
+            parser.error(f"{flag} is not supported for {prog_name}")
+
+    positivity_options = (args.down, not args.check, args.msg)
+    if any(positivity_options) and not (args.display_positive and not args.same):
+        parser.error("--down, --no-check, and --optimizer-message require --display-positive --mixed-var")
+    if (args.down or not args.check) and (
+        prog_name != "schubmult_double" or len(args.perms) != 2 or getattr(args, "coprod", False)
+    ):
+        parser.error("--down and --no-check are supported only for two-factor schubmult_double products")
+    if args.probabilistic and (
+        (prog_name == "schubmult_double" and (args.display_positive or getattr(args, "coprod", False)))
+        or (
+            prog_name == "schubmult_q_double"
+            and (args.slow or args.nilhecke is not None or args.nilhecke_apply is not None)
+        )
+    ):
+        parser.error(f"--probabilistic is not supported in this {prog_name} mode")
+    if args.msg and prog_name == "schubmult_q_double" and (args.nilhecke is not None or args.nilhecke_apply is not None):
+        parser.error("--optimizer-message is not supported with --nil-hecke or --nil-hecke-apply")
 
 
 def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod=True):
@@ -99,13 +152,8 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             help="Schubert type (default: A); types B/C/D use signed one-line notation",
         )
 
-    parser.add_argument(
-        "--mult",
-        nargs="+",
-        required=False,
-        default=None,
-        help="Some additional terms in the ring to multiply by",
-    )
+    # Hidden so the exact "--mult" is rejected rather than abbreviated to --multiplicative-variables.
+    parser.add_argument("--mult", nargs="*", action=_RemovedMultAction, help=SUPPRESS)
 
     if not quantum and coprod:
         parser.add_argument(
@@ -148,7 +196,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             "--down",
             action="store_true",
             default=False,
-            help="Reverse multiplication",
+            help="Use the reversed input order when finding a positive form (schubmult_double with --display-positive --mixed-var)",
         )
 
         parser.add_argument(
@@ -195,9 +243,10 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         parser.add_argument(
             "--parabolic",
             nargs="+",
+            type=_positive_int,
             required=False,
             default=[],
-            help="Generators of the parabolic subgroup to compute quantum coeffs for",
+            help="Parabolic block sizes; their sum is the ambient rank. Use all ones for a finite full flag; omit for the unrestricted product.",
         )
 
         parser.add_argument(
@@ -215,7 +264,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
                 default=None,
                 dest="nilhecke",
                 metavar="N",
-                help="Substitute up to N of Fomin-Gelfand-Postnikov commuting difference operators",
+                help="Use rank N for the Fomin-Gelfand-Postnikov commuting difference-operator expansion",
             )
 
             parser.add_argument(
@@ -225,7 +274,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
                 default=None,
                 dest="nilhecke_apply",
                 metavar="N",
-                help="Substitute commuting difference operators for perm1, then apply to Schub indexed by perm2",
+                help="Use rank N to expand perm1 into commuting difference operators, then apply to Schub indexed by perm2",
             )
 
     disp_mode_list = ["basic", "sympy", "pretty", "latex", "raw"]
@@ -265,19 +314,14 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
     )
 
     args = parser.parse_args(argv)
+    if yz:
+        _validate_double_options(parser, prog_name, args)
     if getattr(args, "multiplicative_variables", False):
         if args.beta is not None and _sym().sympify(args.beta) != -1:
             parser.error("--multiplicative-variables requires --beta=-1")
         if args.display_positive:
             parser.error("--multiplicative-variables cannot be combined with --display-positive")
         args.beta = "-1"
-    args.mulstring = ""
-
-    if args.mult is not None:
-        args.mulstring = " ".join(args.mult)
-        args.mult = True
-    else:
-        args.mult = False
 
     for perm in args.perms:
         try:
@@ -292,11 +336,6 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             parser.error("--code is only supported for type A")
         if getattr(args, "coprod", False):
             parser.error("--coprod is only supported for type A")
-        if prog_name.startswith("grothmult_") and args.mult:
-            from schubmult.abc import x
-
-            if any(s in x for s in _sym().sympify(args.mulstring).free_symbols):
-                parser.error(f"--mult only supports scalar coefficients for type {args.schubert_type} Grothendieck products")
         if prog_name == "grothmult_double":
             if args.display_positive:
                 parser.error(f"--display-positive is not supported for type {args.schubert_type} Grothendieck products")

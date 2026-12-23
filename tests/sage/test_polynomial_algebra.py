@@ -73,6 +73,22 @@ def test_algebra_testsuites():
         PolynomialAlgebra(QQ, 0)
 
 
+def test_native_polynomial_slices_and_beta():
+    from schubmult import Permutation as NativePermutation
+    from schubmult.rings.polynomial_algebra import GrothendieckPoly, Key
+
+    f = Key(0, 2, 0)
+    assert f.to_sage() == PolynomialAlgebra(QQ, 3).key()[0, 2, 0]
+    assert Key.from_sage(f.to_sage()) == f  # trailing zero is part of the native key
+    with pytest.raises(ValueError, match="single variable-count slice"):
+        (f + Key(0, 2)).to_sage()
+    g = GrothendieckPoly(NativePermutation([1, 3, 2]), 2)
+    image = g.to_sage()
+    x0, x1 = image.expand().parent().gens()
+    assert image.expand() == x0 + x1 + x0 * x1  # native beta=1, not Sage's negative cross term
+    assert GrothendieckPoly.from_sage(image) == g
+
+
 def test_coefficients_in_a_polynomial_base_ring():
     """Coefficients that are not rational numbers survive the round trip through schubmult (regression:
     the conversion back assumed every coefficient was an integer or a rational)."""

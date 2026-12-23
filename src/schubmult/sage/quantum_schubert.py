@@ -331,7 +331,14 @@ class QuantumDoubleSchubertPolynomialRing_xbasis(_QuantumMixin, SchubmultBackedR
         """
         self._alphabet = alphabet
         self._parabolic = parabolic
-        super().__init__(R, alphabets, prefix=f"Xq_{alphabet}", name=self._parabolic_name(f"double Schubert polynomial ring in the alphabet {alphabet} with Xq_{alphabet} basis"), raw=raw)
+        super().__init__(
+            R,
+            alphabets,
+            prefix=f"Xq_{alphabet}",
+            latex_prefix=rf"\mathfrak{{S}}^{{q,{alphabet}}}",
+            name=self._parabolic_name(f"double Schubert polynomial ring in the alphabet {alphabet} with Xq_{alphabet} basis"),
+            raw=raw,
+        )
 
     def alphabet(self):
         """

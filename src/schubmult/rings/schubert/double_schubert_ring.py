@@ -372,6 +372,8 @@ class DoubleSchubertRing(BaseSchubertRing):
     def __hash__(self):
         return hash((self.genset, self.coeff_genset, "DBS"))
 
+    _sage_module = "_type_a"
+
     def __init__(self, genset, coeff_genset, domain=None):
         super().__init__(genset, coeff_genset, domain)
         self.dtype = type("DoubleSchubertElement", (DoubleSchubertElement,), {"ring": self})
@@ -446,8 +448,22 @@ class DoubleSchubertRing(BaseSchubertRing):
                 return other
         return None
 
-    def _coerce_add(self, other):  # noqa: ARG002
-        return None
+    def _coerce_add(self, other):
+        """Express an addend in the left Schubert basis without expanding its polynomial."""
+        if other.ring is self or other.ring == self:
+            return other
+        if not isinstance(other.ring, DoubleSchubertRing) or self.genset != other.ring.genset:
+            raise TypeError("Mixed Schubert sums and differences require Schubert bases over the same primary alphabet")
+        if isinstance(self, DoubleSchubertRingDown) or isinstance(other.ring, DoubleSchubertRingDown):
+            raise TypeError("Sums and differences involving a down basis require identical rings")
+        # The mixed product with the left unit is the change of coefficient alphabet.
+        return self.one * other
+
+    def add(self, elem, other):
+        return super().add(elem, self._coerce_add(other))
+
+    def sub(self, elem, other):
+        return super().sub(elem, self._coerce_add(other))
 
     @property
     def elem_sym(self):
@@ -787,6 +803,8 @@ class DoubleSchubertRingDown(DoubleSchubertRing):
     (``schubmult_double_down``/``schubmult_py_down``); basis symbols print with an ``op`` prefix.
     """
 
+    _sage_module = None
+
     def __hash__(self):
         return hash((self.genset, self.coeff_genset, "fatcabasi"))
 
@@ -819,6 +837,8 @@ class ElemDoubleSchubertRing(DoubleSchubertRing):
     """`DoubleSchubertRing` whose coefficients are kept as unevaluated `FactorialElemSym`
     functions instead of being expanded to polynomials; products use the ``*_from_elems`` kernels.
     """
+
+    _sage_module = None
 
     def __init__(self, genset, coeff_genset):
         super().__init__(genset, coeff_genset)
