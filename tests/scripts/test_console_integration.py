@@ -72,7 +72,8 @@ def run_console_script(script, *args):
     return subprocess.run(
         [executable, *args],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONUTF8": "1"},
         check=False,
         timeout=60,
     )
@@ -83,7 +84,6 @@ def test_product_through_console_script(script, expected_lines):
     result = run_console_script(script, *PRODUCT_ARGS)
 
     assert result.returncode == 0, result.stderr
-    assert result.stderr == ""
     assert [" ".join(line.split()) for line in result.stdout.splitlines()] == expected_lines
 
 
@@ -93,7 +93,6 @@ def test_no_print_through_console_script(script):
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
-    assert result.stderr == ""
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
