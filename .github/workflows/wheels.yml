@@ -33,7 +33,9 @@ jobs:
           CIBW_TEST_REQUIRES: pytest
           # Windows consoles default to cp1252; the ring elements print with U+1D516
           CIBW_ENVIRONMENT_WINDOWS: PYTHONUTF8=1
-          CIBW_TEST_COMMAND: python -c "from schubmult import schubmult_cpp, DSx; p = DSx([3,1,2]) * DSx([2,3,1], 'z'); print(schubmult_cpp.MAXN, len(p))"
+          CIBW_TEST_COMMAND: >-
+            python -c "from schubmult import schubmult_cpp, DSx; p = DSx([3,1,2]) * DSx([2,3,1], 'z'); print(schubmult_cpp.MAXN, len(p))" &&
+            python -m pytest {project}/tests/scripts/test_console_integration.py -q
       - uses: actions/upload-artifact@v7
         with:
           name: wheels-${{ matrix.os }}
