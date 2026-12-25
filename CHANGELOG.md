@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Quantum B/C/D products on the CLI and web calculator.** `schubmult_q --type B/C/D` now
+  dispatches to the finite-rank quantum classical kernel. Use `--rank N` for a complete flag,
+  or `--parabolic` block sizes whose sum supplies the rank for a partial flag.
+
 ## 6.1.0
 
 Quantum cohomology in types B, C and D, Sage conversions for native rings, faster classical

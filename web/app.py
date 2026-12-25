@@ -198,7 +198,8 @@ def _tokenize(s: str) -> list[str]:
 def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
                 display_positive: bool, mixed_var: bool, parabolic: str | None,
                 simplify: bool = False, probabilistic: bool = False,
-                multiplicative_variables: bool = False, schubert_type: str = "A") -> list[str]:
+                multiplicative_variables: bool = False, schubert_type: str = "A",
+                rank: str | int | None = None) -> list[str]:
     """Build sys.argv-like list to pass to the script's main(). Validates input."""
     argv: list[str] = [prog]
     allowed = supported_schubert_types(prog)
@@ -211,6 +212,15 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
             if enabled:
                 raise ValueError(f"{flag} is not available for type {schubert_type}.")
         argv.extend(("--type", schubert_type))
+
+    rank_value = None
+    if rank is not None and str(rank).strip():
+        if prog != "schubmult_q" or not signed:
+            raise ValueError("rank is only available for schubmult_q in types B, C, and D.")
+        rank_text = str(rank).strip()
+        if not rank_text.isdigit() or not 1 <= int(rank_text) <= MAX_INT_VALUE:
+            raise ValueError(f"Rank must be an integer in [1, {MAX_INT_VALUE}].")
+        rank_value = int(rank_text)
 
     tokens = _tokenize(perms_raw)
     if not tokens:
@@ -298,7 +308,21 @@ def _build_argv(prog: str, perms_raw: str, *, ascode: bool, coprod: bool,
                 raise ValueError(f"Invalid parabolic block size {t!r}: expected positive integers.")
             if int(t) < 1 or int(t) > MAX_INT_VALUE:
                 raise ValueError(f"Parabolic block size {t} out of range [1, {MAX_INT_VALUE}].")
+    if prog == "schubmult_q" and signed:
+        parabolic_rank = sum(map(int, ptoks))
+        if rank_value is None:
+            if not parabolic_rank:
+                raise ValueError("Rank is required for type B/C/D unless parabolic block sizes supply it.")
+            rank_value = parabolic_rank
+        elif parabolic_rank and rank_value != parabolic_rank:
+            raise ValueError("Rank must equal the sum of the parabolic block sizes.")
+        if schubert_type == "D" and rank_value < 3:
+            raise ValueError("Type D requires rank at least 3.")
+        if any(len(chunk) > rank_value for chunk in chunks):
+            raise ValueError("Permutation entries exceed the ambient rank.")
     argv.extend(tokens)
+    if rank_value is not None:
+        argv.extend(("--rank", str(rank_value)))
     if ptoks:
         argv.append("--parabolic")
         argv.extend(ptoks)
@@ -521,6 +545,7 @@ def compute():
     display_positive = bool(data.get("display_positive", False))
     mixed_var = bool(data.get("mixed_var", False))
     parabolic = (data.get("parabolic") or "").strip() or None
+    rank = data.get("rank")
     simplify = bool(data.get("simplify", False))
     probabilistic = bool(data.get("probabilistic", False))
     multiplicative_variables = data.get("multiplicative_variables", False)
@@ -581,7 +606,7 @@ def compute():
                            mixed_var=mixed_var, parabolic=parabolic,
                            simplify=simplify, probabilistic=probabilistic,
                            multiplicative_variables=multiplicative_variables,
-                           schubert_type=data.get("type", "A"))
+                           schubert_type=data.get("type", "A"), rank=rank)
     except ValueError as e:
         _log_access(flavor, None, status="reject", error=str(e))
         return jsonify({"ok": False, "error": str(e)}), 400
