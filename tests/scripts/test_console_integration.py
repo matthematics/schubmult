@@ -87,6 +87,13 @@ def test_product_through_console_script(script, expected_lines):
     assert [" ".join(line.split()) for line in result.stdout.splitlines()] == expected_lines
 
 
+def test_quantum_classical_through_console_script():
+    result = run_console_script("schubmult_q", "--type", "C", "--rank", "2", "-1", "-", "-1")
+
+    assert result.returncode == 0, result.stderr
+    assert [" ".join(line.split()) for line in result.stdout.splitlines()] == ["() q_1", "(-2, 1) 2"]
+
+
 @pytest.mark.parametrize("script", SCRIPTS)
 def test_no_print_through_console_script(script):
     result = run_console_script(script, *PRODUCT_ARGS, "--no-print")

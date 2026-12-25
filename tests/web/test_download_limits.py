@@ -211,6 +211,44 @@ def test_real_computation_matches_display_and_download(web_app, monkeypatch):
         web_app._idle_workers.clear()
 
 
+def test_quantum_classical_rank_reaches_real_script(web_app, monkeypatch):
+    monkeypatch.setattr(web_app, "_run_script", web_app._run_inline)
+    response = web_app.app.test_client().post("/api/compute", json={
+        "flavor": "q", "type": "C", "perms": "-1 - -1", "rank": 2,
+    })
+    assert response.status_code == 200
+    body = response.json
+    assert body["ok"] and body["stderr"] == ""
+    assert body["argv"] == ["schubmult_q", "--type", "C", "-1", "-", "-1", "--rank", "2"]
+    assert "q_1" in body["stdout"] and "(-2, 1)" in body["stdout"]
+
+
+def test_quantum_classical_parabolic_supplies_web_rank(web_app):
+    argv = web_app._build_argv(
+        "schubmult_q", "-2 -1 - -2 -1", ascode=False, coprod=False,
+        display_positive=False, mixed_var=False, parabolic="2", schubert_type="C",
+    )
+    assert argv[-4:] == ["--rank", "2", "--parabolic", "2"]
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ({"flavor": "q", "type": "C", "perms": "-1 - -1"}, "Rank is required"),
+        ({"flavor": "q", "type": "C", "perms": "-2 -1 - -2 -1", "rank": 3, "parabolic": "2"}, "sum of the parabolic"),
+        ({"flavor": "q", "perms": "2 1 - 2 1", "rank": 2}, "only available"),
+    ],
+)
+def test_quantum_classical_web_rejects_invalid_rank(web_app, monkeypatch, payload, message):
+    def run(*args, **kwargs):
+        pytest.fail("Invalid request must not compute")
+
+    monkeypatch.setattr(web_app, "_run_script", run)
+    response = web_app.app.test_client().post("/api/compute", json=payload)
+    assert response.status_code == 400
+    assert message in response.json["error"]
+
+
 @pytest.mark.parametrize("flavor", ["groth_double", "groth_q_double"])
 @pytest.mark.parametrize("download", [False, True])
 def test_multiplicative_variables_reach_real_script(web_app, monkeypatch, flavor, download):
@@ -342,7 +380,6 @@ def test_signed_double_allows_display_positive(web_app, monkeypatch, payload, ar
 
 @pytest.mark.parametrize(("payload", "message"), [
     ({"flavor": "q_double", "type": "B"}, "choose from A"),
-    ({"flavor": "q", "type": "C"}, "choose from A"),
     ({"flavor": "groth_q", "type": "B"}, "choose from A"),
     ({"flavor": "groth_q_double", "type": "D"}, "choose from A"),
     ({"type": "E"}, "Invalid type"),

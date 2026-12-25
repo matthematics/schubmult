@@ -361,6 +361,8 @@ schubmult_py --type D -1 -2 - 2 1                 # type D: each factor must hav
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double Schubert, coefficients displayed positively
 schubmult_double --type C -1 - 2 1 --mixed-var      # first factor in y, second in z; result in the y basis
 schubmult_q 2 1 3 - 2 1 3                          # quantum
+schubmult_q --type C --rank 2 -1 - -1               # type C complete flag in rank 2
+schubmult_q --type C -2 -1 - -2 -1 --parabolic 2    # Lagrangian Grassmannian LG(2,4)
 schubmult_q_double 2 1 - 2 1 --parabolic 1 1       # full flag in rank 2; omit --parabolic for the stable product
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
 grothmult_py --type B -1 - -1 --beta=-1             # single type B Grothendieck
@@ -371,12 +373,18 @@ grothmult_q_double 2 1 - 2 1 --mixed-var           # quantum double Grothendieck
 grothmult_q_double 2 1 - 2 1 --multiplicative-variables --simplify  # beta=-1, coordinates 1-1/y_i
 ```
 
-For `schubmult_py`, `schubmult_double`, `grothmult_py`, and `grothmult_double`,
-`--type` selects A (the default), B, C, or D. Types B/C/D
+For `schubmult_py`, `schubmult_double`, `schubmult_q`, `grothmult_py`, and
+`grothmult_double`, `--type` selects A (the default), B, C, or D. Types B/C/D
 take signed one-line entries; the standalone `-` separates factors and does
 not conflict with negative entries. `--code` and `--coprod` are currently
 supported only for type A. In type D, each factor must have an even number of
 negative entries.
+
+Quantum B/C/D products use finite rank. Give `schubmult_q --rank N` for a
+complete flag, or use `--parabolic` block sizes whose sum is `N` for a partial
+flag. If both are given, they must agree. Type D requires rank at least 3.
+Type A quantum behavior is unchanged: omit both options for the unrestricted
+product, or use `--parabolic` for a finite flag.
 
 For double products, all factors use the `y` coefficient variables by default.
 With `--mixed-var`, the first factor and the output basis use `y`, and every
