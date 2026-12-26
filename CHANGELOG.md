@@ -8,6 +8,11 @@
   dispatches to the finite-rank quantum classical kernel. Use `--rank N` for a complete flag,
   or `--parabolic` block sizes whose sum supplies the rank for a partial flag.
 
+### Changed
+
+- Tensor products reuse each distinct factor-basis product within a multiplication, avoiding
+  repeated factor-ring multiplications for multi-term operands (#189).
+
 ## 6.1.0
 
 Quantum cohomology in types B, C and D, Sage conversions for native rings, faster classical

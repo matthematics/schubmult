@@ -1,6 +1,6 @@
 import pytest
 
-from schubmult import DSx, Sx
+from schubmult import DSx, Permutation, Sx
 from schubmult.abc import y
 from schubmult.rings.direct_product_ring import DirectProductRing
 from schubmult.symbolic import S, Symbol, sympify_sympy
@@ -15,6 +15,31 @@ def product_element(request):
         ring = DirectProductRing(first.ring, second.ring)
         elem = ring(first, second)
     return elem + elem.ring.one
+
+
+def test_tensor_mul_reuses_factor_basis_products(monkeypatch):
+    perms = Permutation.all_permutations(3)
+    ring = Sx @ Sx
+    elem1 = ring.from_dict({(u, v): S.One for u in perms for v in perms})
+    elem2 = ring.from_dict({(u, v): S.One for u in perms for v in perms})
+    factor = Sx.from_dict({u: S.One for u in perms})
+    squared_factor = factor * factor
+    expected = ring.ext_multiply(squared_factor, squared_factor)
+
+    factor_mul = Sx.mul
+    call_count = 0
+
+    def counted_mul(left, right):
+        nonlocal call_count
+        call_count += 1
+        return factor_mul(left, right)
+
+    monkeypatch.setattr(Sx, "mul", counted_mul)
+
+    result = elem1 * elem2
+
+    assert result == expected
+    assert call_count == 2 * len(perms) ** 2
 
 
 def test_right_scalar_multiplication(product_element):
