@@ -142,13 +142,18 @@ class TensorRing(BaseRing):
         if not isinstance(elem2, BaseRingElement):
             return self.rmul(elem1, elem2)
         ret_dict = {}
+        factor_product_cache = {}
 
         for k1, v1 in elem1.items():
             for k2, v2 in elem2.items():
                 # Compute products of each factor
                 factor_products = []
                 for i in range(len(self.rings)):
-                    prod_i = self.rings[i].from_dict({k1[i]: S.One}) * self.rings[i].from_dict({k2[i]: S.One})
+                    cache_key = (i, k1[i], k2[i])
+                    prod_i = factor_product_cache.get(cache_key)
+                    if prod_i is None:
+                        prod_i = self.rings[i].from_dict({k1[i]: S.One}) * self.rings[i].from_dict({k2[i]: S.One})
+                        factor_product_cache[cache_key] = prod_i
                     factor_products.append(prod_i)
 
                 # Now take all combinations of terms from each factor product
