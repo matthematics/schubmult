@@ -144,10 +144,21 @@ def _use_labelled_programs(monkeypatch):
     monkeypatch.setattr(positivity, "_posify_steps", steps)
 
 
+def _start_solver(seen, tmpdir):
+    solver = subprocess.Popen(
+        [sys.executable, "-c", "import time; print('ready', flush=True); time.sleep(60)", tmpdir],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    seen.update(tmpdir=tmpdir, solver=solver)
+    assert solver.stdout.readline().strip() == "ready"
+    solver.stdout.close()
+
+
 def _hang_in_solver(seen, launched, stop, tmpdir):
-    seen.update(tmpdir=tmpdir, solver=subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", tmpdir]))
+    _start_solver(seen, tmpdir)
     launched.set()
-    stop.wait(30)
+    seen["solver"].wait(timeout=30)
     raise RuntimeError("integer program cancelled")
 
 
@@ -177,7 +188,7 @@ def test_groth_posify_many_interrupt_of_an_inline_solve_stops_the_solver(monkeyp
     _use_labelled_programs(monkeypatch)
 
     def solve(svecs, target, msg, tmpdir, stop):
-        seen.update(tmpdir=tmpdir, solver=subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", tmpdir]))
+        _start_solver(seen, tmpdir)
         raise KeyboardInterrupt
 
     monkeypatch.setattr(positivity, "_solve_milp", solve)
