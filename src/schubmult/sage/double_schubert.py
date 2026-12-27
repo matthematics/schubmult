@@ -57,6 +57,8 @@ Arbitrary polynomials in `x` and the alphabets are expanded in the basis::
     y_1*y_0*X_y[1] + y_0*X_y[1, 3, 2] + X_y[2, 3, 1]
 """
 
+from sage.rings.integer_ring import ZZ
+
 from ._common import SchubmultBackedElement, SchubmultBackedRing, genset, to_sage_perm, to_schubmult_perm
 
 
@@ -145,7 +147,8 @@ class DoubleSchubertPolynomial_class(SchubmultBackedElement):
     def divided_difference(self, i):
         r"""
         The divided difference `\partial_i` in the `x` variables: `\mathfrak{S}_w \mapsto \mathfrak{S}_{w s_i}`
-        when `i` is a descent of `w`, and `0` otherwise; the coefficients are untouched.
+        when `i` is a descent of `w`, and `0` otherwise; the coefficients are untouched. A permutation
+        is applied using its reduced word from left to right.
 
         EXAMPLES::
 
@@ -157,11 +160,19 @@ class DoubleSchubertPolynomial_class(SchubmultBackedElement):
             X_y[3, 1, 2]
             sage: X([3, 1, 2]).divided_difference(2)
             0
+            sage: X([4, 3, 2, 1]).divided_difference([2, 3, 1])
+            X_y[3, 2, 4, 1]
             sage: f = X([3, 1, 2]) * X([2, 1])
             sage: g = f.expand(); x0, x1 = g.parent().gens()[:2]
             sage: (g - g.subs({x0: x1, x1: x0})) // (x0 - x1) == f.divided_difference(1).expand()
             True
         """
+        if i not in ZZ:
+            return super().divided_difference(i)
+        if not self:
+            return self
+        if i <= 0:
+            raise ValueError("divided differences require a positive index")
         out = {}
         for w, c in self:
             if i in w.descents():

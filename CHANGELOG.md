@@ -8,6 +8,12 @@
   dispatches to the finite-rank quantum classical kernel. Use `--rank N` for a complete flag,
   or `--parabolic` block sizes whose sum supplies the rank for a partial flag.
 
+- **Operators and polynomial coercion in the Sage bridge** (#130). Schubert, quantum and
+  Grothendieck elements support divided differences (including permutation composition) and
+  multiplication by `x_i`; Grothendieck elements also support both isobaric variants. Compatible
+  finite and infinite polynomial rings coerce into every full-flag bridge ring, including raw
+  coefficient mode. Parabolic operators check block symmetry and reject results outside the basis.
+
 ### Changed
 
 - Tensor products reuse each distinct factor-basis product within a multiplication, avoiding

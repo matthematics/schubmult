@@ -55,6 +55,7 @@ Products agree with polynomial multiplication (in the fraction field, for the do
 
 from sage.rings.fraction_field import FractionField_generic
 from sage.rings.fraction_field_element import FractionFieldElement
+from sage.rings.integer_ring import ZZ
 from sage.rings.polynomial.infinite_polynomial_ring import InfinitePolynomialRing
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.structure.richcmp import op_EQ, op_NE
@@ -146,7 +147,41 @@ def DoubleGrothendieckPolynomialRing(R, alphabet="y", coefficient_alphabets=("y"
 
 
 class GrothendieckPolynomial_class(SchubmultBackedElement):
-    pass
+    def isobaric_divided_difference(self, i):
+        r"""
+        Apply `\pi_i = \partial_i + \beta(x_i\partial_i - 1)` in the ``x`` variables.
+
+        The reflection index ``i`` is 1-indexed, while ``x_i`` in this formula is schubmult's
+        1-indexed variable (``x{i-1}`` on the Sage side).
+
+        EXAMPLES::
+
+            sage: from schubmult.sage import GrothendieckPolynomialRing
+            sage: G = GrothendieckPolynomialRing(QQ)
+            sage: G([3, 2, 1]).isobaric_divided_difference(1)
+            G[2, 3, 1]
+        """
+        if i not in ZZ:
+            raise TypeError("i must be an integer")
+        divided = self.divided_difference(i)
+        beta = self.parent().beta()
+        return divided + beta * (divided.multiply_variable(i - 1) - self)
+
+    def isobaric_divided_difference_plus_beta(self, i):
+        r"""
+        Apply `\pi_i + \beta = \partial_i + \beta x_i\partial_i` in the ``x`` variables.
+
+        EXAMPLES::
+
+            sage: from schubmult.sage import GrothendieckPolynomialRing
+            sage: G = GrothendieckPolynomialRing(QQ)
+            sage: G([3, 2, 1]).isobaric_divided_difference_plus_beta(1)
+            G[2, 3, 1] + beta*G[3, 2, 1]
+        """
+        if i not in ZZ:
+            raise TypeError("i must be an integer")
+        divided = self.divided_difference(i)
+        return divided + self.parent().beta() * divided.multiply_variable(i - 1)
 
 
 class GrothendieckCoefficient(FractionFieldElement):
@@ -229,6 +264,17 @@ class _GrothendieckMixin:
         from schubmult.symbolic import Symbol
 
         return Symbol(BETA)
+
+    def _classical_schubmult(self, elem):
+        if hasattr(elem.ring, "_as_schub"):
+            return elem.ring._as_schub(elem)
+        return elem.ring._schubert_ring.from_expr(elem.as_polynomial())
+
+    def _from_classical_schubmult(self, elem):
+        ring = self._schub_ring()
+        if hasattr(ring, "from_double_schubert_elem"):
+            return self._convert_dict(ring.from_double_schubert_elem(elem))
+        return self._convert_dict(ring.from_expr(elem.as_polynomial()))
 
 
 class GrothendieckPolynomialRing_gbasis(_GrothendieckMixin, SchubmultBackedRing):
