@@ -11,8 +11,9 @@ import pytest
 
 sage_all = pytest.importorskip("sage.all")
 
-from sage.all import QQ, ZZ, Permutation, Permutations, PolynomialRing, QuasiSymmetricFunctions, SchubertPolynomialRing, SymmetricFunctions  # noqa: E402
+from sage.all import QQ, ZZ, InfinitePolynomialRing, Permutation, Permutations, PolynomialRing, QuasiSymmetricFunctions, SchubertPolynomialRing, SymmetricFunctions  # noqa: E402
 from sage.misc.sage_unittest import TestSuite as SageTestSuite  # noqa: E402  (aliased so pytest does not try to collect it)
+from sage.rings.fraction_field_element import FractionFieldElement  # noqa: E402
 
 from schubmult import DGx, DSx, Gx, QDSx, QPDSx, QPSx, QSx, QSym, Sx  # noqa: E402
 from schubmult.sage import (  # noqa: E402
@@ -25,6 +26,7 @@ from schubmult.sage import (  # noqa: E402
 
 S3 = list(Permutations(3))
 S4_SAMPLE = [Permutation(p) for p in ([2, 1, 4, 3], [3, 1, 4, 2], [1, 4, 2, 3], [4, 2, 3, 1], [2, 4, 1, 3])]
+OPERATOR_RING_MAKERS = [DoubleSchubertPolynomialRing, QuantumSchubertPolynomialRing, QuantumDoubleSchubertPolynomialRing, GrothendieckPolynomialRing, DoubleGrothendieckPolynomialRing]
 
 
 def common(*polys):
@@ -32,6 +34,24 @@ def common(*polys):
     names = sorted({str(g) for p in polys for g in p.parent().gens()})
     T = PolynomialRing(QQ, names)
     return [T(p) for p in polys]
+
+
+def common_rational_field(*exprs):
+    """Coerce polynomials and rational functions with possibly different parents into one field."""
+    polys = []
+    for expr in exprs:
+        polys.extend([expr.numerator(), expr.denominator()] if isinstance(expr, FractionFieldElement) else [expr])
+    names = sorted({str(g) for p in polys for g in p.parent().gens()})
+    return PolynomialRing(QQ, names or ("t",)).fraction_field()
+
+
+def polynomial_divided_difference(p, i):
+    """The independent polynomial definition of partial_i, including rational coefficients."""
+    if isinstance(p, FractionFieldElement):
+        return polynomial_divided_difference(p.numerator(), i) / p.denominator()
+    xs = {int(str(g)[1:]): g for g in p.parent().gens() if str(g).startswith("x")}
+    left, right = xs[i - 1], xs[i]
+    return (p - p.subs({left: right, right: left})) // (left - right)
 
 
 def product_matches(elem_product, *factors):
@@ -512,3 +532,115 @@ def test_latex_prefix_has_no_double_subscript():
         assert prefix in tex
         assert old_prefix not in tex
         assert tex.count("_{") == 1
+
+
+# --- divided differences, variable operators, and polynomial coercion -------------------------------
+
+
+@pytest.mark.parametrize("make", OPERATOR_RING_MAKERS)
+@pytest.mark.parametrize("raw", [False, True])
+def test_divided_difference_matches_polynomial_operator(make, raw):
+    ring = make(QQ, raw_coefficients=raw)
+    elem = ring([3, 2, 1]) + ring([2, 3, 1]) * ring([2, 1])
+    for i in (1, 2):
+        result = elem.divided_difference(i)
+        F = common_rational_field(result.expand(), elem.expand())
+        assert F(result.expand()) == polynomial_divided_difference(F(elem.expand()), i), (make, raw, i)
+    assert ring.zero().divided_difference(1) == ring.zero()
+    with pytest.raises(ValueError):
+        elem.divided_difference(0)
+
+
+@pytest.mark.parametrize("make", OPERATOR_RING_MAKERS)
+@pytest.mark.parametrize("raw", [False, True])
+def test_permutation_divided_difference_uses_sage_composition_order(make, raw):
+    ring = make(QQ, raw_coefficients=raw)
+    elem = ring([3, 2, 1] if raw or make is DoubleGrothendieckPolynomialRing else [4, 3, 2, 1])
+    perm = Permutation([2, 3, 1])
+    result = elem.divided_difference(perm)
+    F = common_rational_field(result.expand(), elem.expand())
+    expected = F(elem.expand())
+    for i in perm.reduced_word():
+        expected = polynomial_divided_difference(expected, i)
+    assert F(result.expand()) == expected
+    assert elem.divided_difference(Permutation([1, 2, 3])) == elem
+
+
+@pytest.mark.parametrize("make", OPERATOR_RING_MAKERS)
+@pytest.mark.parametrize("raw", [False, True])
+def test_multiply_variable_and_polynomial_coercion_match_kernel(make, raw):
+    ring = make(QQ, raw_coefficients=raw)
+    elem = ring([3, 2, 1]) + ring([2, 3, 1]) * ring([2, 1])
+    for i in (0, 1, 2):
+        result = elem.multiply_variable(i)
+        F = common_rational_field(result.expand(), elem.expand())
+        x = F(elem.expand().parent()(f"x{i}"))
+        assert F(result.expand()) == F(elem.expand()) * x, (make, raw, i)
+
+    source = elem.expand().parent()
+    x0 = source("x0")
+    expected = elem.multiply_variable(0)
+    assert ring.has_coerce_map_from(source)
+    assert elem * x0 == expected
+    assert x0 * elem == expected
+    assert elem * x0 == elem * ring(x0)
+    assert ring.zero().multiply_variable(0) == ring.zero()
+    with pytest.raises(ValueError):
+        elem.multiply_variable(-1)
+
+
+@pytest.mark.parametrize("make", [GrothendieckPolynomialRing, DoubleGrothendieckPolynomialRing])
+@pytest.mark.parametrize("raw", [False, True])
+def test_isobaric_divided_differences_match_definitions(make, raw):
+    ring = make(QQ, raw_coefficients=raw)
+    elem = ring([3, 2, 1]) + ring([2, 3, 1]) * ring([2, 1])
+    for i in (1, 2):
+        F = common_rational_field(elem.expand())
+        expanded = F(elem.expand())
+        divided = polynomial_divided_difference(expanded, i)
+        beta = F(elem.expand().parent()("beta"))
+        x = F(elem.expand().parent()(f"x{i - 1}"))
+        isobaric = elem.isobaric_divided_difference(i)
+        plus_beta = elem.isobaric_divided_difference_plus_beta(i)
+        assert F(isobaric.expand()) == divided + beta * (x * divided - expanded), (make, raw, i)
+        assert F(plus_beta.expand()) == divided + beta * x * divided, (make, raw, i)
+
+
+@pytest.mark.parametrize("raw", [False, True])
+def test_infinite_and_univariate_polynomial_coercion(raw):
+    ring = QuantumSchubertPolynomialRing(QQ, raw_coefficients=raw)
+    elem = ring([3, 2, 1])
+    infinite = InfinitePolynomialRing(QQ, "x")
+    univariate = PolynomialRing(QQ, "x0")
+    for source in (infinite, univariate):
+        x0 = source.gen()[0] if source is infinite else source.gen()
+        assert ring.has_coerce_map_from(source)
+        assert elem * x0 == elem.multiply_variable(0)
+        assert x0 * elem == elem.multiply_variable(0)
+
+
+@pytest.mark.parametrize("make", OPERATOR_RING_MAKERS)
+def test_polynomial_coercion_rejects_unsupported_variables(make):
+    ring = make(QQ)
+    assert not ring.has_coerce_map_from(PolynomialRing(QQ, ("t0", "t1")))
+    assert not ring.has_coerce_map_from(PolynomialRing(QQ, "t"))
+
+
+@pytest.mark.parametrize("make", [QuantumSchubertPolynomialRing, QuantumDoubleSchubertPolynomialRing])
+def test_parabolic_operator_results_require_block_symmetry(make):
+    ring = make(QQ, parabolic=(1, 2))
+    elem = ring([2, 1, 3])
+    assert elem.divided_difference(1) == ring.one()
+    assert elem.divided_difference(2) == ring.zero()
+    product = elem.multiply_variable(0)
+    F = common_rational_field(product.expand(), elem.expand())
+    assert F(product.expand()) == F(elem.expand()) * F(elem.expand().parent()("x0"))
+    with pytest.raises(ValueError, match="parabolic symmetry"):
+        elem.multiply_variable(1)
+    assert not ring.has_coerce_map_from(PolynomialRing(QQ, ("x0", "x1")))
+
+    grassmannian = QuantumSchubertPolynomialRing(QQ, parabolic=(2, 3))
+    schur21 = grassmannian([2, 4, 1, 3])
+    assert schur21.divided_difference(1) == grassmannian.zero()
+    with pytest.raises(ValueError, match="parabolic symmetry"):
+        schur21.divided_difference(2)

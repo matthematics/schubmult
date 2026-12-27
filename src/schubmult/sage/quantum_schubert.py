@@ -258,6 +258,20 @@ class _QuantumMixin:
     def _check_basis_perm(self, w):
         _check_parabolic(w, self._parabolic)
 
+    def _check_operator_polynomial(self, poly):
+        if self._parabolic is None:
+            return
+        from schubmult.symbolic import S, expand, sympify
+
+        ring = self._schub_ring()
+        poly = sympify(poly)
+        max_index = max((ring.genset.index(s) for s in poly.free_symbols if ring.genset.index(s) > 0), default=0)
+        tail_indices = range(sum(self._parabolic) + 1, max_index + 1)
+        for i in [*ring.parabolic_index, *tail_indices]:
+            swapped = poly.xreplace({ring.genset[i]: ring.genset[i + 1], ring.genset[i + 1]: ring.genset[i]})
+            if expand(poly - swapped) != S.Zero:
+                raise ValueError("the operator result does not have the required parabolic symmetry")
+
     def _parabolic_name(self, kind):
         if self._parabolic is None:
             return f"Quantum {kind}"
