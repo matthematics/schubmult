@@ -308,6 +308,25 @@ def test_double_schubert_coproduct():
     assert expand(DSx(perm).coproduct(*indices).expand() - DSx(perm).expand()) == 0
 
 
+def test_schubert_product_coefficient_substitution():
+    from schubmult import Sx
+    from schubmult.abc import y
+
+    s = Sx([2, 1])
+    product = (s + y[1]) * s
+    assert product.subs(y[1], 0) == Sx([3, 1, 2])
+    assert product.subs(y[1], -2) == Sx([3, 1, 2]) - 2 * s
+
+
+def test_schubert_subs_preserves_python_integer_coefficients():
+    from schubmult import Permutation, Sx
+    from schubmult.abc import y
+
+    # Exercise the native coefficient type even when the extension is disabled.
+    element = Sx.from_dict_unchecked({Permutation([2, 1]): -3})
+    assert element.subs(y[1], 0) == -3 * Sx([2, 1])
+
+
 def test_double_schubert_subs():
     from schubmult.symbolic import expand, S
     from schubmult import DSx, GeneratingSet

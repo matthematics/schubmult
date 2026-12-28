@@ -206,7 +206,7 @@ class DoubleSchubertElement(BaseSchubertElement):
 
         for k, v in self.items():
             if self.ring.coeff_genset.label is None:
-                add_dict = {k: v.subs(old, new)}
+                add_dict = {k: sympify(v).subs(old, new)}
             else:
                 coeff_genset = self.ring.coeff_genset
                 if coeff_genset.index(old) != -1:
