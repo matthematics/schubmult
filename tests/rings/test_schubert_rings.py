@@ -333,6 +333,28 @@ def test_double_grothendieck_expand():
     assert expand(DGx([3, 1, 2]).expand() - expand((x_1 + y_1 + beta * x_1 * y_1) * (x_1 + y_2 + beta * x_1 * y_2))) == S.Zero
 
 
+@pytest.mark.parametrize("beta", [0, 0.0])
+def test_double_grothendieck_simplify_zero_beta_scalar(beta):
+    from schubmult import DoubleGrothendieckRing
+    from schubmult.abc import x, y
+
+    ring = DoubleGrothendieckRing(x, y, beta=beta)
+    assert ring(y[1]).simplify() == ring(y[1])
+
+
+@pytest.mark.parametrize("factor", [True, False])
+def test_double_grothendieck_simplify_zero_beta_product(factor):
+    from schubmult import DoubleGrothendieckRing, Permutation
+    from schubmult.abc import x, y
+
+    ring = DoubleGrothendieckRing(x, y, beta=0)
+    w = Permutation([2, 1])
+    # At beta=0, G_21 = x_1 + y_1 and G_312 = (x_1 + y_1)(x_1 + y_2).
+    product = (ring(w) ** 2).simplify(factor=factor)
+    assert product[w] == y[1] - y[2]
+    assert product[Permutation([3, 1, 2])] == 1
+
+
 def test_double_grothendieck_product_polynomial():
     from sympy import cancel
     from schubmult import DGx

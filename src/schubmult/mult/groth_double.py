@@ -720,7 +720,8 @@ def normalize_coeff(expr: Coeff, var2: GeneratingSet_base, beta: Expr | None = N
     e = sympify(expr)
     b = sympify(beta)
     ysyms = [s for s in e.free_symbols if var2.index(s) != -1]
-    if not ysyms:
+    # At beta = 0 the atoms are all 1 and the inverse substitution divides by zero.
+    if b.is_zero or not ysyms:
         return expand(e)
     atoms = {s: Symbol(f"_groth_atom_{var2.index(s)}") for s in ysyms}
     laurent = expand(e.xreplace({s: (t - S.One) / b for s, t in atoms.items()}))
