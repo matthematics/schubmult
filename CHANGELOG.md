@@ -19,6 +19,11 @@
 - Tensor products reuse each distinct factor-basis product within a multiplication, avoiding
   repeated factor-ring multiplications for multi-term operands (#189).
 
+### Fixed
+
+- Ring element powers use iterative exponentiation by squaring, avoiding recursion errors and
+  requiring logarithmically many multiplications (#188).
+
 ## 6.1.0
 
 Quantum cohomology in types B, C and D, Sage conversions for native rings, faster classical
