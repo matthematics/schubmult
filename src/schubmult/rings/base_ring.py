@@ -171,7 +171,15 @@ class BaseRingElement(DomainElement, DefaultPrinting, dict):
             return NotImplemented
         if exponent == 1:
             return self
-        return (self ** (exponent - 1)) * self
+        result = None
+        base = self
+        while exponent:
+            if exponent & 1:
+                result = base if result is None else result * base
+            exponent >>= 1
+            if exponent:
+                base = base * base
+        return result
 
     def __mul__(self, other):
         if isinstance(other, BaseRingElement):

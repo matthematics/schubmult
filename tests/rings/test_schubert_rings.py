@@ -46,6 +46,36 @@ def test_schubert_element_accepts_integer_powers():
     assert element**sympify(2) == element * element
 
 
+def test_schubert_element_integer_powers_match_repeated_multiplication():
+    from schubmult import Sx
+
+    element = Sx([2, 1])
+    expected = Sx.one
+    for exponent in range(9):
+        assert element**exponent == expected
+        expected = expected * element
+
+
+def test_schubert_element_large_power_avoids_recursion_and_linear_multiplication(monkeypatch):
+    from schubmult import Sx
+
+    element = Sx.one
+    ring_mul = Sx.mul
+    multiplication_count = 0
+
+    def counted_mul(left, right):
+        nonlocal multiplication_count
+        multiplication_count += 1
+        return ring_mul(left, right)
+
+    monkeypatch.setattr(Sx, "mul", counted_mul)
+
+    assert element**1000 == Sx.one
+    assert multiplication_count <= 2 * (1000).bit_length()
+    with pytest.raises(TypeError):
+        element ** -1
+
+
 @pytest.mark.parametrize("family", ["Sx", "DSx", "QSx", "QDSx", "Gx", "DGx", "QDGx"])
 def test_scalar_division_is_exact_and_preserves_parent(family):
     import schubmult
