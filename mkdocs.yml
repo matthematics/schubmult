@@ -52,7 +52,11 @@ markdown_extensions:
   - pymdownx.arithmatex:
       generic: true
 
+extra_css:
+  - stylesheets/navigation.css
+
 extra_javascript:
+  - javascripts/navigation.js
   - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
 plugins:
