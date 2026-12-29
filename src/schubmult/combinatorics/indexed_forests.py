@@ -1086,6 +1086,10 @@ def word_from_labeling(root, labeling):
 class letterpair:
     """A letter ``primary[secondary]`` (plain-object counterpart of `ParallelInjLetter`, used
     where a frozen dataclass isn't convenient).
+
+    Both letter types compare by primary and then secondary. Use
+    ``letterpair(a, 0)`` for a bare letter. Ordering a letter against an
+    integer raises ``TypeError``.
     """
 
     def __init__(self, primary, secondary):
@@ -1096,31 +1100,23 @@ class letterpair:
         return f"{self.primary}[{self.secondary}]"
 
     def __lt__(self, other):
-        if not isinstance(other, letterpair | int | ParallelInjLetter):
+        if not isinstance(other, letterpair | ParallelInjLetter):
             return NotImplemented
-        if isinstance(other, int):
-            return (self.primary, self.secondary) < (other, 0)  # TODO: check!
         return (self.primary, self.secondary) < (other.primary, other.secondary)
 
     def __le__(self, other):
-        if not isinstance(other, letterpair | int | ParallelInjLetter):
+        if not isinstance(other, letterpair | ParallelInjLetter):
             return NotImplemented
-        if isinstance(other, int):
-            return (self.primary, self.secondary) <= (other, 0)  # TODO: check!
         return (self.primary, self.secondary) <= (other.primary, other.secondary)
 
     def __gt__(self, other):
-        if not isinstance(other, letterpair | int | ParallelInjLetter):
+        if not isinstance(other, letterpair | ParallelInjLetter):
             return NotImplemented
-        if isinstance(other, int):
-            return (self.primary, self.secondary) > (other, 0)  # TODO: check!
         return (self.primary, self.secondary) > (other.primary, other.secondary)
 
     def __ge__(self, other):
-        if not isinstance(other, letterpair | int | ParallelInjLetter):
+        if not isinstance(other, letterpair | ParallelInjLetter):
             return NotImplemented
-        if isinstance(other, int):
-            return (self.primary, self.secondary) >= (other, 0)  # TODO: check!
         return (self.primary, self.secondary) >= (other.primary, other.secondary)
 
     def __eq__(self, other):

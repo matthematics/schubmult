@@ -4693,6 +4693,10 @@ class letterpair()
 A letter ``primary[secondary]`` (plain-object counterpart of `ParallelInjLetter`, used
 where a frozen dataclass isn't convenient).
 
+Both letter types compare by primary and then secondary. Use
+``letterpair(a, 0)`` for a bare letter. Ordering a letter against an
+integer raises ``TypeError``.
+
 <a id="schubmult.combinatorics.indexed_forests.LabeledForest"></a>
 
 ## LabeledForest Objects
@@ -9334,6 +9338,9 @@ class SetLetter(CrystalGraph, frozenset)
 ```
 
 A set of ints with a sqrt(gl_n) crystal structure.
+
+Labels range from 1 to the ambient rank ``length``. If omitted, the rank
+defaults to the largest label, or zero for an empty set.
 
 <a id="schubmult.combinatorics.set_word.SetLetter.crystal_length"></a>
 
