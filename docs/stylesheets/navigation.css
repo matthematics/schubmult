@@ -1,0 +1,76 @@
+.md-sidebar .md-nav__link .md-ellipsis {
+  min-width: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.md-sidebar--primary {
+  width: min(300px, 90vw);
+}
+
+/* Let the divider follow the scroll area, and let links use the extra width. */
+@media screen and (min-width: 76.25em) {
+  .md-sidebar--primary {
+    height: auto;
+  }
+
+  [dir="ltr"] .md-sidebar--primary .md-sidebar__inner {
+    padding-right: 0;
+  }
+}
+
+.nav-resizer {
+  position: absolute;
+  top: 1.2rem;
+  bottom: 1.2rem;
+  right: -12px;
+  width: 16px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  background: linear-gradient(var(--md-default-fg-color--lightest) 0 0) center / 1px 100% no-repeat;
+}
+
+.nav-resizer::after {
+  content: "";
+  position: absolute;
+  inset: 50% 5px auto;
+  height: 2rem;
+  transform: translateY(-50%);
+  border-radius: 3px;
+  background: var(--md-default-fg-color--lighter);
+}
+
+.nav-resizer:is(:hover, :focus-visible, :active)::after {
+  background: var(--md-accent-fg-color);
+}
+
+/* The classic theme slides its drawer by a fixed width. Follow the resized width instead. */
+@media screen and (max-width: 76.234375em) {
+  [dir="ltr"] .md-sidebar--primary {
+    left: 0;
+    transform: translateX(-100%);
+  }
+
+  [data-md-toggle="drawer"]:checked ~ .md-container .md-sidebar--primary {
+    transform: translateX(0);
+  }
+
+  .nav-resizer {
+    right: -20px;
+    width: 24px;
+    background: none;
+  }
+
+  .nav-resizer::after {
+    inset-inline: 8px;
+    background: var(--md-default-bg-color);
+  }
+}
+
+@media screen and (max-width: 40em) {
+  .md-typeset h1 {
+    font-size: 1.5em;
+  }
+}
