@@ -21,6 +21,8 @@
 
 ### Fixed
 
+- Experimental inversion tableaux now round-trip with RC and WC graphs. Set-valued
+  enumeration no longer overcounts Grothendieck polynomial terms (#190).
 - Ring element powers use iterative exponentiation by squaring, avoiding recursion errors and
   requiring logarithmically many multiplications (#188).
 

@@ -1,49 +1,63 @@
+from schubmult import Permutation, RCGraph
+from schubmult.abc import beta, x
+from schubmult.combinatorics.experimental.inversions_tableau import InversionsTableau
 from schubmult.combinatorics.wc_graph import WCGraph
-from schubmult.symbolic import S, expand, Symbol
+from schubmult.symbolic import S, expand
 from schubmult.symbolic.common_polys import grothendieck_poly
 from schubmult.symbolic.poly.variables import ZeroGeneratingSet
-from schubmult.combinatorics.experimental.inversions_tableau import InversionsTableau
-from schubmult.abc import x
-from schubmult import Permutation
-import pytest
 
-#@pytest.mark.xfail(reason="InversionsTableau is currently broken, but this test should pass once it's fixed")
-@pytest.mark.xfail(reason="InversionsTableau is currently broken")
+
 def test_wc_biject():
     for w in Permutation.all_permutations(4):
-
-
-        invs = InversionsTableau.all_set_valued_inversions_tableaux(w)
-        assert all(iv.is_valid for iv in invs), f"1 Invalid inversions tableau generated for {w}"
+        tableaux = InversionsTableau.all_set_valued_inversions_tableaux(w)
         graphs = WCGraph.all_wc_graphs(w, 3)
-        it_from_graph = set([InversionsTableau.from_wc_graph(wc) for wc in graphs])
-        assert len(it_from_graph) == len(set(invs)), f"Failed 2 for {w}: {set(invs).difference(it_from_graph)}\n{[iv.to_wc_graph() for iv in set(invs).difference(it_from_graph)]}"
-        inv_wc_graphs = set([InversionsTableau.to_wc_graph(it, 3) for it in invs])
-        assert inv_wc_graphs == graphs, f"Failed 3 for {w}: {inv_wc_graphs.difference(graphs)}\n{[tab.perm_word for tab in inv_wc_graphs.difference(graphs)]}"
+        assert all(t.is_valid for t in tableaux), w
+        assert tableaux == {InversionsTableau.from_wc_graph(g) for g in graphs}, w
+        assert {t.to_wc_graph(3) for t in tableaux} == graphs, w
 
-@pytest.mark.xfail(reason="InversionsTableau is currently broken")
+
 def test_wc_roundtrip():
     for w in Permutation.all_permutations(4):
-        graphs = WCGraph.all_wc_graphs(w, 3)
-        inv_wc_graphs = set([InversionsTableau.from_wc_graph(wc) for wc in graphs])
-        back_graphs = set()
-        for wc in inv_wc_graphs:
-            assert wc.is_valid, f"Invalid WC graph tableau generated for {w}"
-            back_graphs.add(wc.to_wc_graph(length=3))
-        assert back_graphs == graphs, f"Failed for {w}: {back_graphs.difference(graphs)}\n{[tab.perm_word for tab in inv_wc_graphs.difference(graphs)]}"
-        #assert all(wc.is_valid for wc in wc_graphs), f"Invalid WC graph tableau generated for {w}"
-        # itabs = set(InversionsTableau.all_set_valued_inversions_tableaux(w))
-        # assert len(wc_graphs) == len(itabs), f"Failed for {w}: {len(wc_graphs)=}, {len(itabs)=}\n{wc_graphs.difference(itabs)}\n{[tab.perm_word for tab in itabs.difference(wc_graphs)]}"
+        for graph in WCGraph.all_wc_graphs(w, 3):
+            tableau = InversionsTableau.from_wc_graph(graph)
+            assert tableau.is_valid, tableau
+            assert tableau.perm == w
+            assert tableau.to_wc_graph(length=3) == graph
 
-@pytest.mark.xfail(reason="InversionsTableau is currently broken")
+
 def test_groth_match():
-    beta = Symbol("β")
     zz = ZeroGeneratingSet()
-
     for w in Permutation.all_permutations(4):
-        result = S.Zero
-        for it in InversionsTableau.all_set_valued_inversions_tableaux(w):
-            result += it.polyvalue(x, beta=beta, prop_beta=True)
-        via_it = result
-        direct = expand(grothendieck_poly(w, x, zz, beta), deep=True)
-        assert expand(via_it - direct, deep=True) == S.Zero, f"Failed for {w}: {expand(via_it - direct, deep=True)=}\n{expand(via_it,deep=True)=}\n{direct=}"
+        tableaux = InversionsTableau.all_set_valued_inversions_tableaux(w)
+        via_it = sum((t.polyvalue(x, beta=beta, prop_beta=True) for t in tableaux), S.Zero)
+        direct = grothendieck_poly(w, x, zz, beta)
+        assert expand(via_it - direct, deep=True) == S.Zero, w
+
+
+def test_strict_column_with_unshaded_left_arm():
+    w = Permutation([1, 3, 4, 2])
+    tableaux = InversionsTableau.all_set_valued_inversions_tableaux(w)
+    assert len(tableaux) == 5
+    assert InversionsTableau({(2, 4): {1, 2}, (3, 4): {3}}) in tableaux
+    assert not InversionsTableau({(2, 4): {2}, (3, 4): {1}}).is_valid
+    assert InversionsTableau.all_set_valued_inversions_tableaux(w, max_value=2) == {InversionsTableau({(2, 4): {1}, (3, 4): {2}})}
+
+
+def test_repeated_descent_labels_the_original_inversion():
+    graph = WCGraph([(2,), (3, 2), (3,)])
+    tableau = InversionsTableau.from_wc_graph(graph)
+    assert tableau[3, 4] == {1, 3}
+    assert tableau.reduced_word == (2, 3, 2)
+    assert list(tableau.iter_items()) == [((3, 4), 1), ((2, 4), 2), ((2, 3), 2), ((3, 4), 3)]
+
+
+def test_ordinary_tableau_and_singleton_sets():
+    rc = RCGraph([(), (3, 2), (3,)])
+    tableau = InversionsTableau.from_rc_graph(rc)
+    assert tableau.is_valid
+    assert tableau[2, 3] == tableau[2, 4] == 2
+    assert tuple(tableau.iter_keys()) == rc.inversions()
+    assert tableau.to_rc_graph() == rc
+    assert InversionsTableau.from_wc_graph(tableau.to_wc_graph()).to_rc_graph() == rc
+    assert not InversionsTableau({(1, 2): 2}).is_valid
+    assert not InversionsTableau({(1, 2): 1, (2, 3): 2}).is_valid
