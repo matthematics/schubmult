@@ -9335,6 +9335,9 @@ class SetLetter(CrystalGraph, frozenset)
 
 A set of ints with a sqrt(gl_n) crystal structure.
 
+Labels range from 1 to the ambient rank ``length``. If omitted, the rank
+defaults to the largest label, or zero for an empty set.
+
 <a id="schubmult.combinatorics.set_word.SetLetter.crystal_length"></a>
 
 #### crystal\_length
