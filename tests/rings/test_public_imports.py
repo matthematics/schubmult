@@ -11,12 +11,12 @@ def test_sage_conversion_is_optional(monkeypatch):
 
     import pytest
 
-    from schubmult import DGx, DSCx, DSx, Gx, QDSx, QSym, Sx
+    from schubmult import DGx, DSCx, DSx, FA, Gx, QDSx, QSym, Sx
     from schubmult.rings.base_ring import BaseRing, BaseRingElement
     from schubmult.rings.polynomial_algebra import Key
 
     monkeypatch.setitem(sys.modules, "sage", None)
-    for R in (Sx, DSx([]).ring, Gx, DGx([]).ring, QDSx([]).ring, DSCx([]).ring, DSCx([]).ring.schur_ring, Key, QSym()):
+    for R in (Sx, DSx([]).ring, Gx, DGx([]).ring, QDSx([]).ring, DSCx([]).ring, DSCx([]).ring.schur_ring, Key, FA, QSym()):
         with pytest.raises(ImportError, match="SageMath"):
             R.to_sage()
         with pytest.raises(ImportError, match="SageMath"):

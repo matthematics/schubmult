@@ -496,6 +496,12 @@ class PolynomialAlgebraBasis(CombinatorialFreeModule):
     def _realization_name(self):
         return self._name
 
+    def dual_basis(self):
+        """The corresponding realization of :class:`SchubertBialgebra`, across all word lengths."""
+        from .schubert_bialgebra import SchubertBialgebra
+
+        return SchubertBialgebra(self.base_ring()).basis("word" if self._name == "monomial" else self._name)
+
     def _n(self):
         return self.realization_of()._n
 
@@ -672,6 +678,10 @@ class PolynomialAlgebraBasis(CombinatorialFreeModule):
         return [self.one(), self.one() + 2 * self(keys[0]), self(keys[1]) - self(keys[2])]
 
     class Element(CombinatorialFreeModule.Element):
+        def apply_dual_element(self, dual):
+            """Evaluate a Schubert bialgebra element on this polynomial."""
+            return dual.pairing(self)
+
         def expand(self):
             r"""
             The polynomial in ``x0, x1, ...``: in the `n` variables of the ring, or in as many as the
@@ -792,8 +802,8 @@ class _ElementaryBasis(PolynomialAlgebraBasis):
     def _sorting_key(key):
         return (sum(key), list(key))
 
-    def _canonical(self, tup):
-        n = self._n()
+    @staticmethod
+    def _canonical(tup, n):
         tup = list(tup)
         lower = tup[: n - 1] + [0] * (n - 1 - len(tup[: n - 1]))
         if any(a > j for j, a in enumerate(lower, start=1)):
@@ -804,7 +814,7 @@ class _ElementaryBasis(PolynomialAlgebraBasis):
         return tuple(lower + (top or [0]))
 
     def _key(self, x):
-        return self._indices(list(self._canonical(x)))
+        return self._indices(list(self._canonical(x, self._n())))
 
     def _variables_of(self, key):  # noqa: ARG002
         return self._n()

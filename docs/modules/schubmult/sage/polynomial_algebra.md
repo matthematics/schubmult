@@ -78,6 +78,26 @@ In a fixed number of variables::
     sage: B.key()[2, 0, 1] * B.key()[0, 1, 0]
     k[2, 1, 1] + k[2, 2, 0] + k[3, 0, 1]
 
+<a id="schubmult.sage.polynomial_algebra.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(ring, elem, *, n=None)
+```
+
+Convert one native variable-count slice, retaining trailing zeros and its polynomial in x.
+
+<a id="schubmult.sage.polynomial_algebra.from_sage"></a>
+
+#### from\_sage
+
+```python
+def from_sage(ring, elem)
+```
+
+Retain the Sage slice's variable count (the minimum required in a stable realization).
+
 <a id="schubmult.sage.polynomial_algebra.PolynomialAlgebra"></a>
 
 ## PolynomialAlgebra Objects
@@ -394,6 +414,16 @@ EXAMPLES::
     sage: TestSuite(k).run()
     sage: TestSuite(PolynomialAlgebra(QQ, 2).schubert()).run()
 
+<a id="schubmult.sage.polynomial_algebra.PolynomialAlgebraBasis.dual_basis"></a>
+
+#### dual\_basis
+
+```python
+def dual_basis()
+```
+
+The corresponding realization of :class:`SchubertBialgebra`, across all word lengths.
+
 <a id="schubmult.sage.polynomial_algebra.PolynomialAlgebraBasis.__getitem__"></a>
 
 #### \_\_getitem\_\_
@@ -411,6 +441,16 @@ def __getitem__(key)
 ```python
 class Element(CombinatorialFreeModule.Element)
 ```
+
+<a id="schubmult.sage.polynomial_algebra.PolynomialAlgebraBasis.Element.apply_dual_element"></a>
+
+#### apply\_dual\_element
+
+```python
+def apply_dual_element(dual)
+```
+
+Evaluate a Schubert bialgebra element on this polynomial.
 
 <a id="schubmult.sage.polynomial_algebra.PolynomialAlgebraBasis.Element.expand"></a>
 
