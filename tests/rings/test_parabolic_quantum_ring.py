@@ -84,6 +84,22 @@ def test_single_and_double_parabolic_constructors():
     assert double([2, 1, 3, 4]) is not None
 
 
+@pytest.mark.parametrize("name", ["QPSx", "QPDSx"])
+def test_parent_ring_equality_includes_block_sizes(name):
+    import schubmult.rings.schubert as rings
+
+    make = getattr(rings, name)
+    ring = make(1, 2)([]).ring
+    same = make(1, 2)([]).ring
+    full_flag = make(1, 1, 1)([]).ring
+
+    assert ring == same
+    assert hash(ring) == hash(same)
+    assert same in {ring}
+    assert ring != full_flag
+    assert full_flag not in {ring}
+
+
 def test_trailing_singleton_block_keeps_full_ambient():
     """Blocks (2, 3, 1): the size-1 block adds no reflection, so Peterson-Woodward used to infer the
     ambient as S_5 and drop sigma_42 = (3,6,1,2,4,5) from sigma_32 * sigma_1. The product must be an exact

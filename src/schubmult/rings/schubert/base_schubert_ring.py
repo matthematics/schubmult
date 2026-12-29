@@ -157,7 +157,8 @@ class BaseSchubertRing(BaseRing):
     Concrete subclasses supply the multiplication kernels (``double_mul``/``single_mul``,
     ``mult_poly_single``/``mult_poly_double``), the basis-element expansion
     (``cached_schubpoly``), printing (``printing_term``), coercion, and basis changes.
-    Two rings compare equal iff they have the same type and generating sets.
+    The default equality check compares the ring type and generating sets.
+    Subclasses can also compare additional parameters such as parabolic block sizes.
     """
 
     def __eq__(self, other):

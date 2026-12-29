@@ -56,6 +56,9 @@ class ParabolicQuantumDoubleSchubertRing(BaseSchubertRing):
     def __hash__(self):
         return hash((self.genset, self.coeff_genset, self.index_comp, "PBGBG"))
 
+    def __eq__(self, other):
+        return super().__eq__(other) and self.index_comp == other.index_comp
+
     def __init__(self, genset, coeff_genset, index_comp):
         """Args:
             genset: Primary ``x`` alphabet.
