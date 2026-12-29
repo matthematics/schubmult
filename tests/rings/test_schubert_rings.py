@@ -352,6 +352,25 @@ def test_double_grothendieck_expand():
     assert expand(DGx([3, 1, 2]).expand() - expand((x_1 + y_1 + beta * x_1 * y_1) * (x_1 + y_2 + beta * x_1 * y_2))) == S.Zero
 
 
+@pytest.mark.parametrize("beta", [0, -1])
+def test_double_grothendieck_mult_poly_specialized_beta(beta):
+    from schubmult import DoubleGrothendieckRing, Permutation
+    from schubmult.abc import x, y
+
+    ring = DoubleGrothendieckRing(x, y, beta=beta)
+    # G_21 = y_1 + (1 + beta*y_1)*x_1, so solve for x_1 in the G-basis.
+    scale = 1 / (1 + beta * y[1])
+    assert dict(ring.one.mult_poly(x[1])) == {Permutation([2, 1]): scale, Permutation([]): -y[1] * scale}
+
+
+def test_double_grothendieck_mult_poly_zero_alphabet():
+    from schubmult import DGx
+    from schubmult.abc import x
+
+    unit = DGx([], "0")
+    assert unit.mult_poly(x[1]) == unit.ring([2, 1])
+
+
 @pytest.mark.parametrize("beta", [0, 0.0])
 def test_double_grothendieck_simplify_zero_beta_scalar(beta):
     from schubmult import DoubleGrothendieckRing
