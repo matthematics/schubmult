@@ -5,27 +5,41 @@ Keys are compositions; the product is the quasi-shuffle (stuffle) of composition
 builds quasi-Schur functions by enumerating standard composition tableaux.
 """
 
+from operator import index
+
 from schubmult import abc
 from schubmult.rings.printing import GenericPrintingTerm
 from schubmult.rings.schubert.base_schubert_ring import BaseSchubertElement, BaseSchubertRing
-from schubmult.symbolic import S, expand_seq
+from schubmult.symbolic import Integer, S, expand_seq
+
+
+def _variable_count(n):
+    if isinstance(n, bool):
+        raise TypeError("The number of variables must be an integer")
+    # SymEngine integers do not implement __index__.
+    n = int(n) if isinstance(n, Integer) else index(n)
+    if n < 0:
+        raise ValueError("The number of variables must be nonnegative")
+    return n
 
 
 def monomial_quasisym(comp, length, genset):
     """The monomial quasisymmetric polynomial ``M_comp(x_1, ..., x_length)``: the sum of
     ``x_{i_1}^{c_1} ... x_{i_k}^{c_k}`` over ``i_1 < ... < i_k <= length``, built by recursion on
-    whether ``x_length`` is used. Zero if ``comp`` contains a zero part.
+    whether ``x_length`` is used. Zero if ``comp`` contains a zero part or has more parts
+    than there are variables.
     """
-    if any(c == 0 for c in comp):
+    return _monomial_quasisym(comp, _variable_count(length), genset)
+
+
+def _monomial_quasisym(comp, length, genset):
+    if len(comp) > length or any(c == 0 for c in comp):
         return S.Zero
-    if len(comp) == length:
-        return expand_seq(comp, genset)
     if len(comp) == 0:
         return S.One
-    ret = S.Zero
-
-    ret += monomial_quasisym(comp, length - 1, genset) + monomial_quasisym(comp[:-1], length - 1, genset) * genset[length] ** comp[-1]
-    return ret
+    if len(comp) == length:
+        return expand_seq(comp, genset)
+    return _monomial_quasisym(comp, length - 1, genset) + _monomial_quasisym(comp[:-1], length - 1, genset) * genset[length] ** comp[-1]
 
 
 def stuffle(alpha, beta):
@@ -137,8 +151,9 @@ class QSymElement(BaseSchubertElement):
     """Element of `QSym`: a dict from compositions to coefficients in the monomial basis."""
 
     def expand(self, num_vars):
-        """The quasisymmetric polynomial in ``num_vars`` variables of the ring's generating set."""
-        return sum([coeff * monomial_quasisym(comp, num_vars, self.ring.genset) for comp, coeff in self.items()])
+        """Expand in a nonnegative integer number of variables from the ring's generating set."""
+        num_vars = _variable_count(num_vars)
+        return sum(coeff * _monomial_quasisym(comp, num_vars, self.ring.genset) for comp, coeff in self.items())
 
 
 class QSym(BaseSchubertRing):
@@ -148,6 +163,7 @@ class QSym(BaseSchubertRing):
 
     def __init__(self, genset=abc.x, domain=None):
         super().__init__(genset, None, domain)
+        self.zero_monom = ()
         self.dtype = type("QSymElement", (QSymElement,), {"ring": self})
 
     def mul_pair(self, a, b):
