@@ -104,6 +104,28 @@ def test_scalar_division_accepts_coefficient_expressions():
     assert result.ring is element.ring
 
 
+@pytest.mark.parametrize("family", ["Sx", "DSx", "QSx", "QDSx", "Gx", "DGx"])
+def test_mult_poly_preserves_coefficient_denominators(family):
+    import schubmult
+    from schubmult.abc import x, y
+
+    one = getattr(schubmult, family)([])
+    assert one.mult_poly(1 / y[1]) == one / y[1]
+    assert one.mult_poly(x[1] / y[1]) == one.mult_poly(x[1]) / y[1]
+    divisor = (1 + y[2]) ** 2
+    assert one.mult_poly(x[1] ** 2 / divisor) == one.mult_poly(x[1]).mult_poly(x[1]) / divisor
+
+
+@pytest.mark.parametrize("family", ["QSx", "QDSx"])
+def test_quantum_product_preserves_coefficient_denominators(family):
+    import schubmult
+    from schubmult.abc import x, y
+
+    one = getattr(schubmult, family)([])
+    assert one * (x[1] / y[1]) == (one * x[1]) / y[1]
+    assert (one * (x[1] / y[1])).expand() == x[1] / y[1]
+
+
 def test_scalar_division_rejects_zero_and_non_scalar_divisors():
     from schubmult import DSx
     from schubmult.abc import x

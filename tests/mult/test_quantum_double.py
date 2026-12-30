@@ -84,6 +84,11 @@ def test_mult_poly_q_double_matches_single_variable_chain():
         assert _same(direct, expected), u
 
 
+def test_mult_poly_q_double_alt_preserves_coefficient_denominator():
+    u = Permutation([2, 1])
+    assert qdouble.mult_poly_q_double_alt({u: S.One}, 1 / y[1], x, y) == {u: 1 / y[1]}
+
+
 @pytest.mark.parametrize("q_var", [q, GeneratingSet("p")], ids=["default", "custom"])
 def test_peterson_woodward_uses_quantum_alphabet(q_var):
     s1 = Permutation([2, 1])

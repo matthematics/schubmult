@@ -137,7 +137,7 @@ def test_mult_poly_double_pow_add_scalar_and_plain_list_var_x():
 def test_mult_poly_double_alt_matches_mult_poly_double():
     u = Permutation([1, 3, 2])
     d = {u: S.One}
-    for poly in (x[1] * x[2], x[1] ** 2, x[1] + 3, S(5)):
+    for poly in (x[1] * x[2], x[1] ** 2, x[1] + 3, x[1] / y[1], S(5)):
         assert _same(mult_poly_double_alt(d, poly, x, y), mult_poly_double(d, poly, x, y)), poly
     assert _same(mult_poly_double_alt(d, x[1], var_x=[x[0], x[1], x[2]], var_y=y), single_variable(d, 1, y))
 
@@ -150,6 +150,7 @@ def test_mult_poly_down_dispatch_branches():
     d = {u: S.One}
     assert mult_poly_down(d, z[1] * z[2]) == {u: sp(z[1]) * sp(z[2])}
     assert mult_poly_down(d, z[1] ** 2) == {u: sp(z[1]) ** 2}
+    assert mult_poly_down(d, 1 / z[1]) == {u: 1 / sp(z[1])}
     assert mult_poly_down(d, z[1] + 3) == {u: sp(z[1]) + 3}
     assert mult_poly_down(d, S(5)) == {u: 5}
 

@@ -88,7 +88,7 @@ def mult_poly_q(coeff_dict, poly, var_x=_vars.var_x, var_q=_vars.q_var):
         for a in poly.args:
             ret = mult_poly_q(ret, a, var_x, var_q=var_q)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict

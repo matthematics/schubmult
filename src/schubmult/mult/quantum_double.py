@@ -87,7 +87,7 @@ def mult_poly_q_double(coeff_dict, poly, var_x=None, var_y=None, q_var=_vars.q_v
         for a in poly.args:
             ret = mult_poly_q_double(ret, a, var_x, var_y, q_var)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict
@@ -119,7 +119,7 @@ def mult_poly_q_double_alt(coeff_dict, poly, var_x=None, var_y=None, q_var=_vars
             s_d = mult_poly_q_double_alt({Permutation([]): S.One}, a, var_x, var_y, q_var)
             ret = schubmult_q_double_dict_fast(ret, s_d, var_y, var_y, q_var)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict
