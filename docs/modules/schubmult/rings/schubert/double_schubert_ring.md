@@ -587,16 +587,6 @@ def quantum_elem_func()
 Elementary symmetric function valued in the quantum double Schubert ring, computed by a
 divide-and-conquer recursion on the variable set (used by ``quantum_schubpoly``).
 
-<a id="schubmult.rings.schubert.double_schubert_ring.DoubleSchubertRing.monomial_schub"></a>
-
-#### monomial\_schub
-
-```python
-def monomial_schub(monom)
-```
-
-The monomial ``x^monom`` expressed in the Schubert basis (trailing zeros in ``monom`` ignored).
-
 <a id="schubmult.rings.schubert.double_schubert_ring.DoubleSchubertRing.cached_schubpoly"></a>
 
 #### cached\_schubpoly

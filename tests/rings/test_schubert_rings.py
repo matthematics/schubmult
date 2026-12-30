@@ -13,6 +13,30 @@ def test_schubert_schub_expand():
     assert (x_1 * Sx([3, 4, 1, 2])).expand() == x_1 ** 3 * x_2 ** 2
 
 
+@pytest.mark.parametrize("monom, perm", [((1,), [2, 1]), ((2, 1), [3, 2, 1]), ((0, 0), [])])
+def test_monomial_schub_dominant_keys(monom, perm):
+    from schubmult import Permutation, Sx
+
+    assert dict(Sx.monomial_schub(monom)) == {Permutation(perm): 1}
+
+
+def test_monomial_schub_nondominant():
+    from schubmult import Sx
+    from schubmult.abc import x
+
+    assert Sx.monomial_schub((0, 1)) == Sx([1, 3, 2]) - Sx([2, 1])
+    assert Sx.monomial_schub((0, 2, 1, 0)) == Sx(x[2] ** 2 * x[3])
+
+
+def test_monomial_schub_is_single_only():
+    from schubmult import DSx
+    from schubmult.abc import x, y
+
+    ring = DSx([]).ring
+    assert not hasattr(ring, "monomial_schub")
+    assert ring(x[1]) == ring([2, 1]) + y[1]
+
+
 def test_ring_element_inequality_matches_equality():
     from schubmult import DSx, Sx
 

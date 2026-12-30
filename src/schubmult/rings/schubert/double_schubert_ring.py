@@ -662,20 +662,6 @@ class DoubleSchubertRing(BaseSchubertRing):
 
         return elem_func
 
-    def monomial_schub(self, monom):
-        """The monomial ``x^monom`` expressed in the Schubert basis (trailing zeros in ``monom`` ignored)."""
-        monom = [*monom]
-        while len(monom) > 0 and monom[-1] == 0:
-            monom.pop()
-        return self._monomial_schub_cache(tuple(monom))
-
-    @cache
-    def _monomial_schub_cache(self, monom):
-        """``monomial_schub`` worker: the dominant Schubert polynomial for the sorted exponent, permuted back."""
-        srt_perm = Permutation.sorting_perm([-i for i in monom])
-        schub_perm = uncode(sorted(monom, reverse=True))
-        return self.from_dict({(schub_perm, 0): S.One}).act(srt_perm)
-
     @cache
     def cached_schubpoly(self, k):
         """The explicit polynomial ``S_k(x; y)`` (cached)."""
