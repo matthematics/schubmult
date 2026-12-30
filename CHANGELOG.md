@@ -20,6 +20,9 @@
 
 ### Changed
 
+- **Breaking: `monomial_schub` moved to `SingleSchubertRing`.** `Sx.monomial_schub`
+  now returns permutation keys and handles unsorted exponents such as `(0, 1)` (#127).
+  For a double Schubert ring `R`, pass the monomial directly, e.g. `R(x[2])`.
 - Tensor products reuse each distinct factor-basis product within a multiplication, avoiding
   repeated factor-ring multiplications for multi-term operands (#189).
 
