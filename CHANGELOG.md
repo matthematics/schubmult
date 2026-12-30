@@ -25,6 +25,8 @@
 
 ### Fixed
 
+- `mult_poly` now preserves coefficient denominators in Schubert and Grothendieck rings.
+  Quantum Schubert products such as `QSx([]) * (x[1] / y[1])` also retain the denominator (#202).
 - Experimental inversion tableaux now round-trip with RC and WC graphs. Set-valued
   enumeration no longer overcounts Grothendieck polynomial terms (#190).
 - Ring element powers use iterative exponentiation by squaring, avoiding recursion errors and

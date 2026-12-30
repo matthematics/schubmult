@@ -129,7 +129,7 @@ def mult_poly_double(coeff_dict, poly, var_x=None, var_y=None):
         for a in poly.args:
             ret = mult_poly_double(ret, a, var_x, var_y)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict
@@ -162,7 +162,7 @@ def mult_poly_double_alt(coeff_dict, poly, var_x=None, var_y=None):
             s_d = mult_poly_double_alt({Permutation([]): S.One}, a, var_x, var_y)
             ret = schubmult_double_dict(ret, s_d, var_y, var_y)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict
@@ -198,7 +198,7 @@ def mult_poly_down(coeff_dict, poly):
         for a in poly.args:
             ret = mult_poly_down(ret, a)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and _vars.var1.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict

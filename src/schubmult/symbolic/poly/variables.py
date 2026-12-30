@@ -71,6 +71,10 @@ class GeneratingSet_base:
     def __contains__(self, other: object) -> bool:
         return self.index(other) != -1
 
+    def involves(self, expr: Expr) -> bool:
+        """Whether ``expr`` depends on a generator from this alphabet."""
+        return any(symbol in self for symbol in expr.free_symbols)
+
     @property
     def label(self) -> str | None:
         return None
@@ -380,6 +384,10 @@ class CustomGeneratingSet(GeneratingSet_base):
             return -1
         except TypeError:
             return -1
+
+    def involves(self, expr: Expr) -> bool:
+        # Custom generators can be entire subexpressions, not just free symbols.
+        return expr in self or any(self.involves(arg) for arg in expr.args)
 
     def __call__(self, index: int) -> Expr:
         """1-indexed"""

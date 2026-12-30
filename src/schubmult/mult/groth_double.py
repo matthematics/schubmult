@@ -491,7 +491,7 @@ def mult_poly_groth_double(coeff_dict: PermCoeffDict, poly: Expr, var_x: Alphabe
         for arg in poly.args:
             ret = mult_poly_groth_double(ret, arg, var_x, var_y, beta)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base, exponent = poly.args
         ret = coeff_dict
         for _ in range(int(exponent)):
