@@ -144,6 +144,10 @@ sage: k(S[3, 1, 2])
 k[2]
 sage: A.fundamental_slide()(KeyPolynomials(QQ)([1, 0, 2]))
 F[1, 0, 2] + F[2, 0, 1]
+
+sage: B = SchubertBialgebra(QQ); W = B.word()
+sage: (W[1] * W[0]).coproduct()
+W[0, 0] # W[1, 0] + W[1, 0] # W[0, 0]
 ```
 
 - [`DoubleSchubertPolynomialRing`](modules/schubmult/sage/double_schubert.md),
@@ -153,6 +157,9 @@ F[1, 0, 2] + F[2, 0, 1]
   the polynomial ring with its bases as mutually coercing realizations — Schubert and Grothendieck
   indexed by permutations; monomial, key, slide, forest, glide, Lascoux, grove by weak compositions;
   and in `n` variables the elementary symmetric basis.
+- [`SchubertBialgebra(R)`](modules/schubmult/sage/schubert_bialgebra.md): schubmult's `FreeAlgebra`
+  with the bases dual to those polynomials. Words concatenate, and the coproduct splits each
+  letter without deleting zeros. `W[0]` is group-like, distinct from the unit `W[()]`.
 - Sage's own `SchubertPolynomialRing`, `KeyPolynomials` and `SymmetricFunctions` coerce or convert in
   and out (`from_symmetric_function`, `to_symmetric_function`).
 

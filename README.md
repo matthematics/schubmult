@@ -535,7 +535,30 @@ sage: F(k[1, 0, 2])
 F[1, 0, 2] + F[2, 0, 1]
 sage: k(A.schubert()[3, 1, 2])
 k[2]
+sage: from schubmult.sage import SchubertBialgebra
+sage: B = SchubertBialgebra(QQ); W = B.word(); D = B.schubert()
+sage: W[1] * W[0]
+W[1, 0]
+sage: W[1, 0].coproduct()
+W[0, 0] # W[1, 0] + W[1, 0] # W[0, 0]
+sage: W(D[[2, 1], 2])
+-W[0, 1] + W[1, 0]
+sage: D[[2, 1], 2].pairing(PolynomialAlgebra(QQ, 2).schubert()[2, 1])
+1
 ```
+
+`SchubertBialgebra(R)` is the Sage counterpart of schubmult's `FreeAlgebra`, distinct from
+Sage's `FreeAlgebra`. Words multiply by concatenation. The coproduct splits each letter `a`
+into `(i, a-i)` for every `0 <= i <= a`, keeping both words the original length. The empty
+word `W[()]` is the unit; `W[0]` is a different, group-like element. The counit is 1 on
+all-zero words and 0 on all other words.
+
+Use `B.word()` for the basis dual to monomials, or the corresponding `PolynomialAlgebra`
+basis name for its dual. Schubert and Grothendieck indices include the word length `n`
+(`D[w, n]`, defaulting to the last descent of `w`); `B.composition_schubert()` uses the
+Lehmer code padded to length `n`. Unlike polynomial slices, words of different lengths can
+be converted together: `FA.to_sage()` and `ASx.to_sage()` give the word and dual Schubert
+realizations over `QQ`, with `from_sage` converting back.
 
 `DoubleSchubertPolynomialRing`, `QuantumSchubertPolynomialRing`, `QuantumDoubleSchubertPolynomialRing` (with `parabolic=` block sizes), `GrothendieckPolynomialRing`, and `DoubleGrothendieckPolynomialRing` accept permutations, Sage polynomials, and elements of `SchubertPolynomialRing` and `KeyPolynomials`; a ring in another alphabet (`DoubleSchubertPolynomialRing(QQ, 'z')`) coerces in for mixed products, and `from_symmetric_function(f, n)` / `to_symmetric_function()` go back and forth with `SymmetricFunctions`. `PolynomialAlgebra(R)` (or `PolynomialAlgebra(R, n)` in `n` variables) is the polynomial ring with its combinatorial bases as mutually coercing realizations: Schubert and Grothendieck indexed by permutations, monomial/key/slide/forest/glide/Lascoux/grove by weak compositions, and in `n` variables the elementary symmetric basis; its K-theoretic bases are at `beta = -1`, whereas the Grothendieck rings keep `beta` as a variable. Variables are 0-indexed as in Sage (`x0, y0, q0`).
 

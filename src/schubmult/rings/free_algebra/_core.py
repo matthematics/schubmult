@@ -518,6 +518,7 @@ class FreeAlgebra(BaseRing):
         domain: Coefficient domain (default ``EXRAW``).
     """
 
+    _sage_module = "schubert_bialgebra"
     strict_parent_arithmetic = True
 
     def __str__(self):
