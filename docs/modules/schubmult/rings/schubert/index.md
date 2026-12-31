@@ -9,7 +9,12 @@ The most commonly used entry points are the ring *instances*:
 - ``Sx``: ordinary (single) Schubert polynomials, ``Sx([3, 1, 2]) * Sx([2, 1, 3])``.
 - ``DSx``: double Schubert polynomials (second alphabet ``y``).
 - ``Gx`` / ``DGx``: (double) Grothendieck polynomials.
+- ``GBx``/``GCx``/``GDx`` and ``DGBx``/``DGCx``/``DGDx``: single/double B/C/D
+  Grothendieck classes (multiplication API; polynomial expansion is not implemented).
+- ``QDGx``: quantum double Grothendieck polynomials.
 - ``QSx`` / ``QDSx``: quantum (double) Schubert polynomials.
+- ``QuantumClassicalSchubertRing(rank, typ, parabolic=())``: Sage-free B/C/D quantum classes for complete or partial flags.
+- ``QSBx(w, rank)``, ``QSCx(w, rank)``, ``QSDx(w, rank)``: B/C/D quantum Schubert classes of a signed permutation ``w`` in fixed rank.
 - ``QPSx`` / ``QPDSx``: parabolic quantum (double) Schubert polynomials.
 
 Each instance is an object of the corresponding ``*Ring`` class; calling it with

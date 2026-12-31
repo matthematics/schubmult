@@ -172,7 +172,7 @@ by summing ``schubmult_double(perm_dict1, v, var2, var3)`` scaled by
 #### schubmult\_double
 
 ```python
-def schubmult_double(perm_dict, v, var2=None, var3=None)
+def schubmult_double(perm_dict, v, var2=None, var3=None, probabilistic=False)
 ```
 
 Multiply ``sum_u coeff_u S_u(x, var2)`` by the double Schubert polynomial ``S_v(x, var3)``.
@@ -188,6 +188,12 @@ implementation ``_schubmult_double_python`` otherwise.
   multiply by.
 - `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
 - `var3` - Secondary alphabet attached to ``v``.
+- `probabilistic` - Drop intermediate states (and output terms) whose coefficient
+  vanishes at two random points of a prime field -- zero as a polynomial up to a
+  probability of error around ``1e-26`` (see :mod:`schubmult.mult._shadow`). The
+  kernels cancel heavily, so this prunes most of the work on large products and
+  returns only the nonzero terms; the exact default returns structurally nonzero
+  coefficients that may be zero as polynomials.
   
 
 **Returns**:

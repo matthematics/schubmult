@@ -7,7 +7,7 @@
 #### \_\_getattr\_\_
 
 ```python
-def __getattr__(name: str)
+def __getattr__(name: str) -> Any
 ```
 
 Lazy import exported names. This allows `import schubmult` to succeed

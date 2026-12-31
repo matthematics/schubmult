@@ -49,18 +49,21 @@ double Grothendieck product. Its specializations include:
 
 Molev--Sagan assembly
 ---------------------
-``S_{v'}(x; z)`` is a sum over strict-theta v-paths of products of factorial elementary symmetric
-polynomials ``E_{p,k}(x; z)`` with strictly decreasing ``k``.  Each ``E_{p,k}`` is symmetric in
-``x_1..x_k`` and of degree ``<= 1`` in each variable, hence a combination of the
-``e_l(X_1..X_k)``, so the product is a combination of standard elementary monomials and
-``Q`` is multiplicative on it: ``Q(S_{v'}(x; z))`` is the same v-path sum with ``Q(E_{p,k})``.
-Since ``E_{k-q,k}(x; z_1..z_{q+1}) = (-1)^q d^z_q ... d^z_1 prod_{i<=k}(x_i - z_1)`` and ``Q``
-commutes with the ``z``-divided differences, the coefficient of ``G^q_{u2}`` in
-``Q(E_{k-q,k}(x; z)) G^q_{u1}(x; y)`` is ``_groth_elem_sym_frac`` with ``l(u2) - l(u1)`` replaced
-by the chain length and the quantum weight ``q^D`` attached.  Chaining the layers of the v-path
-recursion exactly as ``schubmult_q_double`` does gives ``G^q_u(x; y) Q(S_{v'}(x; z))``, and
-``dgroth_to_dschub`` (``G_v = sum c_{v'} S_{v'}``, ``Q`` linear over ``z, beta``) turns that into
-``G^q_u(x; y) G^q_v(x; z)``.
+``dgroth_phantom_expansion`` writes ``G_v(x; z) = prod_i (1 + beta*x_i)^{lambda'_i} sum_sigma c_sigma
+S_sigma((-)x; z)`` over the strict-theta shape ``lambda``, and each ``S_sigma((-)x; z)`` is a sum
+over strict-theta v-paths of products of ``E_{p,k}((-)x; z)`` with strictly decreasing ``k``.
+Absorbing the prefactor layer by layer, the layer factor is
+``F = prod_{j<=k}(1 + beta*x_j) E_{p,k}((-)x; z)``, symmetric in ``x_1..x_k`` and of degree ``<= 1``
+in each variable, hence a combination of the ``e_l(X_1..X_k)``; the product over layers is a
+combination of standard elementary monomials and ``Q`` is multiplicative on it: ``Q(G_v(x; z))``
+is the same v-path sum with ``Q(F)``.  The top block ``F_{q=0} = prod_{i<=k}(x_i (+) z_1)`` is
+``grothmult_q_double_top`` up to the rescaling of ``z``, the general ``q`` follows by the strip
+``pihat_q ... pihat_1`` in ``z`` which commutes with ``Q``, so the coefficient of ``G^q_{u2}`` in
+``Q(F) G^q_{u1}(x; y)`` is ``_tilde_elem_sym_frac`` with ``l(u2) - l(u1)`` replaced by the chain
+length and the quantum weight ``q^D`` attached.  Chaining the layers of the v-path recursion
+exactly as ``schubmult_q_double`` does gives ``G^q_u(x; y) G^q_v(x; z)``
+(``_qgroth_groth_vpath_mul``).  ``_qgroth_schub_vpath_mul`` is the same recursion for a quantum
+double Schubert factor ``Q(S_{v'}(x; z))`` with the classical layer factor ``E_{p,k}(x; z)``.
 
 <a id="schubmult.mult.groth_quantum_double.quantum_pieri_chains"></a>
 
@@ -68,7 +71,8 @@ recursion exactly as ``schubmult_q_double`` does gives ``G^q_u(x; y) Q(S_{v'}(x;
 
 ```python
 @cache
-def quantum_pieri_chains(u, k)
+def quantum_pieri_chains(
+        u: PermLike, k: int) -> dict[Permutation, tuple[int, tuple[int, ...]]]
 ```
 
 Endpoints of the Naito--Sagaki ``k``-Pieri chains from ``u`` in the quantum Bruhat graph.
@@ -91,12 +95,13 @@ undefined.
 #### grothmult\_q\_double\_top
 
 ```python
-def grothmult_q_double_top(coeff_dict,
-                           k,
-                           zvar=None,
-                           var2=None,
-                           beta=None,
-                           q_var=None)
+def grothmult_q_double_top(
+        coeff_dict: PermCoeffDict,
+        k: int,
+        zvar: Expr | None = None,
+        var2: Alphabet | None = None,
+        beta: Expr | None = None,
+        q_var: GeneratingSet_base | None = None) -> PermCoeffDict
 ```
 
 Multiply ``sum_u coeff_u G^q_u(x, var2)`` by the quantized top block ``Q(prod_{i<=k}(x_i + zvar))``.
@@ -111,7 +116,13 @@ The multiplier is ``groth_elem_sym_poly_q(k, k, zvar, x, beta, q_var, fgl=False)
 #### groth\_elem\_sym\_poly\_q
 
 ```python
-def groth_elem_sym_poly_q(p, k, zvar, var_x, beta, q_var=None, fgl=True)
+def groth_elem_sym_poly_q(p: int,
+                          k: int,
+                          zvar: Expr,
+                          var_x: Alphabet,
+                          beta: Expr,
+                          q_var: GeneratingSet_base | None = None,
+                          fgl: bool = True) -> Expr
 ```
 
 Quantization of ``groth_elem_sym_poly``: ``Q(e_p(x_1 (+) z, ..., x_k (+) z))``.
@@ -125,14 +136,14 @@ degree ``<= 1`` in each variable, so ``lm_quantize`` with ``k + 1`` slots applie
 #### grothmult\_q\_double\_pieri
 
 ```python
-def grothmult_q_double_pieri(coeff_dict,
-                             p,
-                             k,
-                             zvar=None,
-                             var2=None,
-                             beta=None,
-                             q_var=None,
-                             fgl=True)
+def grothmult_q_double_pieri(coeff_dict: PermCoeffDict,
+                             p: int,
+                             k: int,
+                             zvar: Expr | None = None,
+                             var2: Alphabet | None = None,
+                             beta: Expr | None = None,
+                             q_var: GeneratingSet_base | None = None,
+                             fgl: bool = True) -> PermCoeffDict
 ```
 
 Multiply ``sum_u coeff_u G^q_u(x, var2)`` by ``groth_elem_sym_poly_q(p, k, zvar, x, beta, q_var, fgl)``.
@@ -146,12 +157,13 @@ fold ``grothmult_double_pieri``.
 #### grothmult\_q\_double
 
 ```python
-def grothmult_q_double(perm_dict,
-                       v,
-                       var2=None,
-                       var3=None,
-                       beta=None,
-                       q_var=None)
+def grothmult_q_double(
+        perm_dict: PermCoeffDict,
+        v: PermLike,
+        var2: Alphabet | None = None,
+        var3: Alphabet | None = None,
+        beta: Expr | None = None,
+        q_var: GeneratingSet_base | None = None) -> PermCoeffDict
 ```
 
 Multiply quantum double Grothendieck polynomials, mirroring ``schubmult_q_double``.
@@ -160,8 +172,8 @@ Returns the expansion of ``sum_u coeff_u G^q_u(x, var2) * G^q_v(x, var3)`` in th
 ``{G^q_w(x, var2)}`` as ``{w: coeff_w}``, coefficients rational in ``var2`` (denominators
 are products of ``1 + beta*var2[a]``) and polynomial in ``var3``, ``beta``, ``q``.
 
-``G^q_v(x, var3)`` is expanded through ``dgroth_to_dschub`` and one run of the quantum
-v-path kernel ``_qgroth_schub_vpath_mul`` per double Schubert term.  At ``q = 0`` this is
+Computed by the quantum Grothendieck v-path ``_qgroth_groth_vpath_mul`` (no expansion of
+``G^q_v`` in quantum double Schubert polynomials).  At ``q = 0`` this is
 ``grothmult_double``; at ``beta = 0`` it is ``schubmult_q_double``.
 
 <a id="schubmult.mult.groth_quantum_double.grothmult_q_double_dict"></a>
@@ -169,22 +181,71 @@ v-path kernel ``_qgroth_schub_vpath_mul`` per double Schubert term.  At ``q = 0`
 #### grothmult\_q\_double\_dict
 
 ```python
-def grothmult_q_double_dict(perm_dict1,
-                            perm_dict2,
-                            var2=None,
-                            var3=None,
-                            beta=None,
-                            q_var=None)
+def grothmult_q_double_dict(
+        perm_dict1: PermCoeffDict,
+        perm_dict2: PermCoeffDict,
+        var2: Alphabet | None = None,
+        var3: Alphabet | None = None,
+        beta: Expr | None = None,
+        q_var: GeneratingSet_base | None = None) -> PermCoeffDict
 ```
 
 Product of two coefficient dicts: ``sum_v coeff2_v grothmult_q_double(perm_dict1, v, ...)``.
+
+<a id="schubmult.mult.groth_quantum_double.apply_kato"></a>
+
+#### apply\_kato
+
+```python
+def apply_kato(coeff_dict: PermCoeffDict,
+               parabolic_index: Iterable[int],
+               q_var: GeneratingSet_base | None = None,
+               n: int | None = None,
+               beta: Expr | None = None) -> PermCoeffDict
+```
+
+Project a full-flag quantum K product onto ``QK_T(G/P)`` for the parabolic ``parabolic_index``.
+
+Kato (arXiv:1906.09343, Theorem 2.19): ``QK_T(G/B) -> QK_T(G/P)``, ``O^w -> O^{[w]_P}`` with
+``[w]_P`` the minimal representative of ``w W_P``, ``q_j -> 1`` for ``j`` in ``P``, is a ring
+homomorphism -- unlike quantum cohomology, where the comparison is Peterson--Woodward's
+term-by-term lift (``quantum_double.apply_peterson_woodward``).  That statement is at
+``beta = -1``.  Conjugating by the regrading isomorphisms ``G^{(beta)}_w = (-beta)^{l(w)} G^{(-1)}_w``,
+``q_i = (-beta)^{deg q_i} q_i^{(-1)}`` on both sides gives the ``beta``-homogeneous form
+implemented here, valid identically in ``beta``:
+
+G_w      ->  (-beta)^{l([w]_P) - l(w)} G_{[w]_P},
+q_j      ->  beta^{-2}                              (j in P),
+q_i      ->  (-beta)^{deg_P(q_i) - 2} q_{i'}        (i not in P),
+
+where ``deg_P(q_i)`` is the ``c_1`` degree of the corresponding curve class of ``G/P``, the sum
+of the sizes of the two blocks meeting at ``i``, and ``i'`` reindexes the surviving ``q``
+consecutively as in ``apply_peterson_woodward``.  ``coeff_dict`` should be a product of
+Schubert classes of ``G/P`` (minimal coset representatives): its image is then polynomial in
+``beta`` (the ``beta^{-1}`` of individual terms cancel) and is the ``QK_T(G/P)`` product,
+homogeneous for ``deg beta = -1``, ``deg q_i = deg_P(q_i)``.  The map is defined on all of
+``QK_T(Fl_n)`` but a non-minimal ``G_w`` is not a class of ``G/P``; its image carries
+``beta^{-1}``.
+
+**Arguments**:
+
+- `coeff_dict` - Full-flag coefficient dict ``{Permutation: coeff}``.
+- `parabolic_index` - 1-indexed simple reflections ``s_j`` generating ``W_P``.
+- `q_var` - Quantum parameter generating set.
+- `n` - Ambient ``S_n``; terms indexed by longer permutations are dropped.  Defaults to
+  ``parabolic_index[-1] + 1``.
+- `beta` - K-theory parameter; defaults to ``schubmult.abc.beta``.
 
 <a id="schubmult.mult.groth_quantum_double.quantum_elem_sym"></a>
 
 #### quantum\_elem\_sym
 
 ```python
-def quantum_elem_sym(l, k, var_x, beta, q_var=None)
+def quantum_elem_sym(l: int,
+                     k: int,
+                     var_x: Alphabet,
+                     beta: Expr,
+                     q_var: GeneratingSet_base | None = None) -> Expr
 ```
 
 ``F^k_l(X) = sum_{J in [k], |J| = l} prod_{j in J, j+1 not in J} (1 - beta^2 q_j) prod_{j in J} X_j``, ``X_j = 1 + beta*x_j``.
@@ -198,7 +259,11 @@ belongs to the defining ideal of ``QK_T(Fl_N)``, not to the polynomials.
 #### lm\_quantize
 
 ```python
-def lm_quantize(poly, N, var_x, beta, q_var=None)
+def lm_quantize(poly: Expr,
+                N: int,
+                var_x: Alphabet,
+                beta: Expr,
+                q_var: GeneratingSet_base | None = None) -> Expr
 ```
 
 Lenart--Maeno quantization of a polynomial in ``x_1..x_{N-1}`` of degree ``<= N - i`` in ``x_i``.
@@ -214,7 +279,11 @@ is polynomial in ``beta``.  Raises if ``poly`` is not in the span.
 #### qgroth\_poly
 
 ```python
-def qgroth_poly(v, var_x=None, var_y=None, beta=None, q_var=None)
+def qgroth_poly(v: PermLike,
+                var_x: Alphabet | None = None,
+                var_y: Alphabet | None = None,
+                beta: Expr | None = None,
+                q_var: GeneratingSet_base | None = None) -> Expr
 ```
 
 The quantum double Grothendieck polynomial ``G^q_v(var_x; var_y)`` as an explicit expression.

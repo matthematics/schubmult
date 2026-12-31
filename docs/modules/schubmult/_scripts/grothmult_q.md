@@ -32,3 +32,4 @@ form of Kato's ring homomorphism (`schubmult.mult.groth_quantum_double.apply_kat
 permutations must then be minimal coset representatives (increasing on each block), since only
 those index Schubert classes of ``G/P``. Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
 tests); otherwise prints and returns ``None``.
+

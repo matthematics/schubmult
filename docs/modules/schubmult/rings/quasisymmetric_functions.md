@@ -18,7 +18,8 @@ def monomial_quasisym(comp, length, genset)
 
 The monomial quasisymmetric polynomial ``M_comp(x_1, ..., x_length)``: the sum of
 ``x_{i_1}^{c_1} ... x_{i_k}^{c_k}`` over ``i_1 < ... < i_k <= length``, built by recursion on
-whether ``x_length`` is used. Zero if ``comp`` contains a zero part.
+whether ``x_length`` is used. Zero if ``comp`` contains a zero part or has more parts
+than there are variables.
 
 <a id="schubmult.rings.quasisymmetric_functions.stuffle"></a>
 
@@ -63,7 +64,7 @@ Element of `QSym`: a dict from compositions to coefficients in the monomial basi
 def expand(num_vars)
 ```
 
-The quasisymmetric polynomial in ``num_vars`` variables of the ring's generating set.
+Expand in a nonnegative integer number of variables from the ring's generating set.
 
 <a id="schubmult.rings.quasisymmetric_functions.QSym"></a>
 

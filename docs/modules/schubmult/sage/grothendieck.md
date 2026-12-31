@@ -72,13 +72,15 @@ its name inside the infinite polynomial ring (which only has indexed variables)
 #### GrothendieckPolynomialRing
 
 ```python
-def GrothendieckPolynomialRing(R)
+def GrothendieckPolynomialRing(R, raw_coefficients=False)
 ```
 
 Return the ring of `\beta`-Grothendieck polynomials `\mathfrak{G}^\beta_w(x)` over ``R``.
 
 The base ring is ``R[beta]``. Ordinary Schubert polynomials (elements of Sage's
 :func:`SchubertPolynomialRing`) and polynomials in ``x0, x1, ...`` (and ``beta``) coerce in.
+With ``raw_coefficients=True`` the coefficients are unexpanded SymEngine expressions, as for
+:func:`~schubmult.sage.DoubleSchubertPolynomialRing`.
 
 EXAMPLES::
 
@@ -105,7 +107,8 @@ EXAMPLES::
 ```python
 def DoubleGrothendieckPolynomialRing(R,
                                      alphabet="y",
-                                     coefficient_alphabets=("y", "z"))
+                                     coefficient_alphabets=("y", "z"),
+                                     raw_coefficients=False)
 ```
 
 Return the ring of double `\beta`-Grothendieck polynomials `\mathfrak{G}^\beta_w(x; \text{alphabet})` over ``R``.
@@ -114,7 +117,8 @@ The base ring is the fraction field of ``R[beta][alphabets]`` (see :class:`Groth
 equivariant K-theoretic structure constants are rational in `\beta` and the second alphabet, with
 denominators that are products of `1 + \beta y_i`. As for
 :func:`~schubmult.sage.DoubleSchubertPolynomialRing`, rings over ``R`` with the same set of letters
-share a base ring and coerce into each other (mixed products).
+share a base ring and coerce into each other (mixed products). With ``raw_coefficients=True`` the
+coefficients are kept as the kernel produces them (unexpanded, over the factored denominators).
 
 EXAMPLES::
 
@@ -139,6 +143,61 @@ through `x \oplus y`, whereas :func:`~schubmult.sage.DoubleSchubertPolynomialRin
     sage: q = DoubleSchubertPolynomialRing(QQ)([3, 1, 2]).expand()
     sage: p.subs({T('beta'): 0}) == T(q.subs({g: -g for g in q.parent().gens() if str(g).startswith('y')}))
     True
+
+With unexpanded coefficients the denominators stay factored and `\beta` prints as the schubmult
+symbol; the numerators are exactly what the kernel produces::
+
+    sage: GR = DoubleGrothendieckPolynomialRing(QQ, raw_coefficients=True)
+    sage: TestSuite(GR).run()
+    sage: f = GR([3, 1, 2]) * GR([2, 1]); f
+    (-(-y_1+y_3)/(1+β*y_3))*G_y[3, 1, 2] + ((1+β*y_1)/(1+β*y_3))*G_y[4, 1, 2, 3]
+    sage: GD(f) == GD([3, 1, 2]) * GD([2, 1])
+    True
+
+<a id="schubmult.sage.grothendieck.GrothendieckPolynomial_class"></a>
+
+## GrothendieckPolynomial\_class Objects
+
+```python
+class GrothendieckPolynomial_class(SchubmultBackedElement)
+```
+
+<a id="schubmult.sage.grothendieck.GrothendieckPolynomial_class.isobaric_divided_difference"></a>
+
+#### isobaric\_divided\_difference
+
+```python
+def isobaric_divided_difference(i)
+```
+
+Apply `\pi_i = \partial_i + \beta(x_i\partial_i - 1)` in the ``x`` variables.
+
+The reflection index ``i`` is 1-indexed, while ``x_i`` in this formula is schubmult's
+1-indexed variable (``x{i-1}`` on the Sage side).
+
+EXAMPLES::
+
+    sage: from schubmult.sage import GrothendieckPolynomialRing
+    sage: G = GrothendieckPolynomialRing(QQ)
+    sage: G([3, 2, 1]).isobaric_divided_difference(1)
+    G[2, 3, 1]
+
+<a id="schubmult.sage.grothendieck.GrothendieckPolynomial_class.isobaric_divided_difference_plus_beta"></a>
+
+#### isobaric\_divided\_difference\_plus\_beta
+
+```python
+def isobaric_divided_difference_plus_beta(i)
+```
+
+Apply `\pi_i + \beta = \partial_i + \beta x_i\partial_i` in the ``x`` variables.
+
+EXAMPLES::
+
+    sage: from schubmult.sage import GrothendieckPolynomialRing
+    sage: G = GrothendieckPolynomialRing(QQ)
+    sage: G([3, 2, 1]).isobaric_divided_difference_plus_beta(1)
+    G[2, 3, 1] + beta*G[3, 2, 1]
 
 <a id="schubmult.sage.grothendieck.GrothendieckCoefficient"></a>
 
@@ -224,7 +283,7 @@ class GrothendieckPolynomialRing_gbasis(_GrothendieckMixin,
 #### \_\_init\_\_
 
 ```python
-def __init__(R)
+def __init__(R, raw=False)
 ```
 
 EXAMPLES::
@@ -265,7 +324,7 @@ class DoubleGrothendieckPolynomialRing_gbasis(_GrothendieckMixin,
 #### \_\_init\_\_
 
 ```python
-def __init__(R, alphabet, alphabets)
+def __init__(R, alphabet, alphabets, raw=False)
 ```
 
 EXAMPLES::

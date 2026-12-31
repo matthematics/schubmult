@@ -151,7 +151,7 @@ Add ``shift`` to every entry of every row.
 def normalize() -> WCGraph
 ```
 
-Resize to ``perm.max_descent`` rows.
+Resize to ``perm.max_descent`` rows (memoized; instances are interned and immutable).
 
 <a id="schubmult.combinatorics.wc_graph.WCGraph.resize"></a>
 
@@ -535,6 +535,9 @@ def right_hecke_root_at(i: int, j: int) -> tuple[int, int]
 ```
 
 Like `right_root_at`, transported via the 0-Hecke (Demazure) product instead.
+
+Not implemented: the original body (kept below) delegated to ``Permutation.right_hecke_root_at``,
+which does not exist.  `left_to_right_hecke_inversion` depends on it.
 
 <a id="schubmult.combinatorics.wc_graph.WCGraph.polyvalue"></a>
 

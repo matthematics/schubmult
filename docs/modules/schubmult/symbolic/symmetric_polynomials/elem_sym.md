@@ -10,7 +10,7 @@ polynomial of degree ``p`` in the ``k`` generators ``xvars`` with coefficient va
 ``e_p(x_1..x_k)``. Both stay symbolic so Schubert polynomials can be manipulated in the SEM/CEM
 bases; ``expand_func`` evaluates them via `schubmult.symbolic.poly.schub_poly.elem_sym_poly`.
 They implement divided differences (`div_diff`, `divide_out_diff`), variable splitting
-(`split_out_vars`), and canonicalize on construction (``E(p, k, ...) = 0`` if ``p > k``, ``1`` if
+(`split_out_vars`), and canonicalize on construction (``E(p, k, ...) = 0`` if ``p < 0`` or ``p > k``, ``1`` if
 ``p == 0``, and a shared variable between the two sets cancels).
 
 <a id="schubmult.symbolic.symmetric_polynomials.elem_sym.ElemSym_base"></a>

@@ -33,6 +33,21 @@ def index_comp()
 
 The ring's block-size composition.
 
+<a id="schubmult.rings.schubert.parabolic_quantum_double_schubert_ring.ParabolicQuantumDoubleSchubertElement.mult_poly"></a>
+
+#### mult\_poly
+
+```python
+def mult_poly(poly)
+```
+
+Multiply by a polynomial ``poly`` that is symmetric within each block.
+
+``poly`` is first expanded in this parabolic basis (`ParabolicQuantumDoubleSchubertRing.from_expr`)
+and then multiplied in the parabolic quantum ring, exactly like ``self * poly``. The full-flag
+quantum kernels used by the base class would treat the full-flag product as parabolic coefficients
+and introduce spurious ``q`` terms.
+
 <a id="schubmult.rings.schubert.parabolic_quantum_double_schubert_ring.ParabolicQuantumDoubleSchubertElement.kill_ideal"></a>
 
 #### kill\_ideal
