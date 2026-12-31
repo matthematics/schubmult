@@ -57,6 +57,20 @@ Tensor-like algebra on tuples of full Grassmannian RC graphs.
 Basis keys are tuples (g1, ..., gk) where each gi is a full Grassmannian
 RC graph. Simplification rules
 
+<a id="schubmult.rings.combinatorial.bounded_rc_factor_algebra.BoundedRCFactorAlgebra.full_schub_elem"></a>
+
+#### full\_schub\_elem
+
+```python
+def full_schub_elem(perm, size, dominant=None)
+```
+
+Signed elementary-factor lift of ``S_perm`` in ``size`` variables.
+
+By default the ``ElemSymPolyBasis`` expansion is used. If ``dominant`` is given, it must be a dominant permutation
+``L`` with ``(perm * ~L).inv == L.inv - perm.inv`` (for example ``perm.mul_dominant()``), and the v-path expansion
+against ``L`` is used instead. Factors in more than ``size`` variables are truncated to ``size`` variables.
+
 <a id="schubmult.rings.combinatorial.bounded_rc_factor_algebra.BoundedRCFactorAlgebra.dual_product_on_basis"></a>
 
 #### dual\_product\_on\_basis

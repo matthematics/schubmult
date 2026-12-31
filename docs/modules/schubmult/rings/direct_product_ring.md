@@ -112,7 +112,7 @@ def mul(elem1, elem2)
 Componentwise multiplication.
 
 Only terms in the same component interact; cross-component products
-are zero.
+are zero. Scalars scale every coefficient via ``rmul``.
 
 <a id="schubmult.rings.direct_product_ring.DirectProductRing.__call__"></a>
 

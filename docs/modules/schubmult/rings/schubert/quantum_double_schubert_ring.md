@@ -49,11 +49,26 @@ class QuantumDoubleSchubertRing(BaseSchubertRing)
 
 The ring of quantum double Schubert polynomials; ``QDSx`` is the standard constructor.
 
-Construct with ``QuantumDoubleSchubertRing(genset, coeff_genset, q_var=GeneratingSet("t"))``
-to use ``t_1, t_2, ...`` instead of the default ``q_1, q_2, ...``. The read-only
-``ring.q_var`` property exposes this alphabet. Multiplication, polynomial expansion,
-and classical-basis conversion all use it. The quantum alphabet participates in
-ring equality and hashing, keeping cached computations for different alphabets separate.
+<a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing.__init__"></a>
+
+#### \_\_init\_\_
+
+```python
+def __init__(genset, coeff_genset, q_var=q_var)
+```
+
+Use ``q_var`` as the quantum alphabet (default: ``GeneratingSet("q")``).
+
+<a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing.q_var"></a>
+
+#### q\_var
+
+```python
+@property
+def q_var()
+```
+
+The generating set for the quantum parameters.
 
 <a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing.printing_term"></a>
 
@@ -305,9 +320,10 @@ Build an element from a permutation/Lehmer list or a polynomial expression.
 #### QDSx
 
 ```python
-def QDSx(x, genset=GeneratingSet("y"), q_var=GeneratingSet("q"))
+def QDSx(x, genset=GeneratingSet("y"), q_var=q_var)
 ```
 
 Construct a quantum double Schubert element in ``x`` with coefficient alphabet ``genset``
 (a `GeneratingSet` or a label string); e.g. ``QDSx([3, 1, 2])`` is ``S^q_{312}(x; y)``.
 ``q_var`` optionally overrides the quantum generating set.
+

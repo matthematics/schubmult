@@ -42,6 +42,36 @@ Sage polynomial (finite or infinite polynomial ring) -> SymEngine expression.
 becomes ``gensets[a][i + 1]``. Letters not in ``gensets`` are created on the fly. ``named`` maps
 unindexed Sage variable names (``'beta'``) to SymEngine symbols.
 
+<a id="schubmult.sage._convert.coefficient_from_sage"></a>
+
+#### coefficient\_from\_sage
+
+```python
+def coefficient_from_sage(c, *, shift=0, aliases=None)
+```
+
+Read an exact polynomial or fraction over QQ/ZZ, including polynomial scalar extensions.
+
+<a id="schubmult.sage._convert.polynomial_scalars"></a>
+
+#### polynomial\_scalars
+
+```python
+def polynomial_scalars(coeffs, *, shift=0)
+```
+
+A Sage coefficient ring over QQ and its generator map, inferred from native coefficients.
+
+<a id="schubmult.sage._convert.polynomial_coefficient"></a>
+
+#### polynomial\_coefficient
+
+```python
+def polynomial_coefficient(c, R, named)
+```
+
+Convert using an explicit name map, without substituting in or expanding the native expression.
+
 <a id="schubmult.sage._convert.symengine_to_base_ring"></a>
 
 #### symengine\_to\_base\_ring

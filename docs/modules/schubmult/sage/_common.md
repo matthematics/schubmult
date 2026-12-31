@@ -6,11 +6,13 @@ Shared machinery for Sage parents backed by schubmult rings.
 
 A backed ring is a :class:`~sage.combinat.free_module.CombinatorialFreeModule` indexed by
 permutations whose base ring is an infinite polynomial ring over the scalars in the coefficient
-alphabets (``y``, ``z``, ``q``, ...). Arithmetic is delegated to a schubmult ring object
+alphabets (``y``, ``z``, ``q``, ...) -- or, with ``raw_coefficients=True``, the ring of unexpanded
+SymEngine expressions (:class:`~schubmult.sage.symengine_ring.SymEngineRing`), in which case the
+kernel output is used as is. Arithmetic is delegated to a schubmult ring object
 (:meth:`SchubmultBackedRing._schub_ring`) and coefficients are converted at the boundary.
 
 Index conventions: Sage variables are 0-indexed (``x0``, ``y_0``, ``q_0``), schubmult's are 1-indexed
-(``x_1``, ``y_1``, ``q_1``); see :mod:`schubmult.sage._convert`.
+(``x_1``, ``y_1``, ``q_1``); see :mod:`schubmult.sage._convert`. Raw coefficients keep schubmult's names.
 
 <a id="schubmult.sage._common.coefficient_into"></a>
 
@@ -31,6 +33,23 @@ base-ring variables (``{'beta_0': 'beta'}``).
 ```python
 class SchubmultBackedElement(CombinatorialFreeModule.Element)
 ```
+
+<a id="schubmult.sage._common.SchubmultBackedElement.__truediv__"></a>
+
+#### \_\_truediv\_\_
+
+```python
+def __truediv__(other)
+```
+
+Divide by a coefficient, preserving the parent and its coefficient-division rules.
+
+EXAMPLES::
+
+    sage: from schubmult.sage import DoubleSchubertPolynomialRing
+    sage: X = DoubleSchubertPolynomialRing(QQ)
+    sage: X([2, 1]) / 2
+    1/2*X_y[2, 1]
 
 <a id="schubmult.sage._common.SchubmultBackedElement.project"></a>
 
@@ -54,6 +73,57 @@ EXAMPLES::
     (y_2-y_0)*X_y[3, 2, 1] + X_y[4, 2, 1, 3]
     sage: f.project(3)                # in H_T^*(Fl(3)) only S_{321} survives
     (y_2-y_0)*X_y[3, 2, 1]
+
+<a id="schubmult.sage._common.SchubmultBackedElement.divided_difference"></a>
+
+#### divided\_difference
+
+```python
+def divided_difference(i)
+```
+
+Apply the divided difference `\partial_i` in the ``x`` variables.
+
+``i`` is either a positive reflection index or a permutation. As for Sage's ordinary
+Schubert polynomials, a permutation is applied using its reduced word from left to right.
+Quantum correction terms are differentiated as polynomials; they are not treated as
+classical Schubert basis elements.
+
+EXAMPLES::
+
+    sage: from schubmult.sage import QuantumSchubertPolynomialRing
+    sage: Q = QuantumSchubertPolynomialRing(QQ)
+    sage: Q([3, 2, 1]).divided_difference(1)
+    Xq[2, 3, 1]
+    sage: Q([3, 2, 1]).divided_difference([2, 3, 1])
+    Xq[2, 1]
+    sage: Q([3, 2, 1]).divided_difference(0)
+    Traceback (most recent call last):
+    ...
+    ValueError: divided differences require a positive index
+
+<a id="schubmult.sage._common.SchubmultBackedElement.multiply_variable"></a>
+
+#### multiply\_variable
+
+```python
+def multiply_variable(i)
+```
+
+Multiply by the 0-indexed Sage variable ``x_i`` using the native Monk/Chevalley kernel,
+or basis conversion for a parabolic ring.
+
+For a parabolic ring the product is representable only when it retains the required block
+symmetry; otherwise ``ValueError`` is raised.
+
+EXAMPLES::
+
+    sage: from schubmult.sage import QuantumSchubertPolynomialRing
+    sage: Q = QuantumSchubertPolynomialRing(QQ)
+    sage: Q([2, 1]).multiply_variable(0)
+    q_0*Xq[1] + Xq[3, 1, 2]
+    sage: (Q([2, 1]).multiply_variable(0)).expand() == Q([2, 1]).expand() * Q([2, 1]).expand().parent()('x0')
+    True
 
 <a id="schubmult.sage._common.SchubmultBackedElement.expand"></a>
 

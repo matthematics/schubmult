@@ -123,6 +123,11 @@ One level of the v-path recursion: all ``(new_perm, pp, sign)`` obtained from ``
 Bruhat descents through position ``k`` (swapping position ``k-1`` with an untouched position on
 either side) such that ``new_perm * monoperm`` has the expected length.
 
+The length condition says ``Inv(new_perm) ⊆ Inv(monoperm^{-1})``. A swapped non-pivot position never
+moves again, so a swap is skipped when no such permutation can agree with the result on the swapped
+positions (`_can_freeze`). Only nodes that could never be recorded are dropped, so the result is
+unchanged.
+
 <a id="schubmult.utils.schub_lib.rc_graph_set"></a>
 
 #### rc\_graph\_set

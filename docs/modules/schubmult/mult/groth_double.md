@@ -2,114 +2,6 @@
 
 # schubmult.mult.groth\_double
 
-## Positive phantom expansion (experimental)
-
-`dgroth_positive_phantom_expansion(v, var3=None, beta=None, th=None)` returns
-the coefficients of `dgroth_phantom_expansion` multiplied by `(-1)**v.inv`,
-using the staircase `(n-1, ..., 1)` by default, where `n = len(Permutation(v))`.
-This length is at least two, even for the identity; use `th=[]` for its empty shape.
-Supply `th` explicitly to fix the ambient staircase (including for the identity,
-whose permutation representation is trimmed) or to use another dominant shape.
-
-For `lambda = th`, the normalization is
-
-```text
-G_v(x; z) = (-1)**v.inv prod_i (1 + beta*x_i)**lambda'_i
-            * sum_sigma result[sigma] S_sigma((-)x; z).
-```
-
-The implementation accumulates exact integer multiplicities of phantom-label
-multisets, factoring out the sign and beta degree. It checks nonnegativity after
-every divided difference, and returns sums of positive integer multiples of
-`beta**(sigma.inv - v.inv) * prod_t (1 + beta*z_t)`. Thus the returned expressions
-are manifestly nonnegative in the independent formal variables `beta` and `z`.
-Symbolic arithmetic is only needed to materialize the final coefficients.
-
-Positivity in arbitrary rank is conjectural, not proved by this algorithm.
-The integer recurrence still has signed contributions before aggregation:
-this is neither an unsigned combinatorial formula nor a subtraction-free algorithm.
-A negative net multiplicity or beta exponent raises `ValueError` with the
-offending state; there is no absolute-value correction or fallback.
-The original API retains its signed convention and default theta shape.
-Both APIs honor an explicitly supplied shape for the identity.
-
-## Unsigned co-pipe-dream formula (conjectural)
-
-`dgroth_copipe_expansion(v, var3=None, beta=None, n=None)` computes the same
-sign-normalized staircase coefficients by an independent enumeration, with
-no signed contributions. Here `n` is the ambient rank (default `len(Permutation(v))`),
-`w0` is its longest permutation, and `A_c = 1 + beta*z_c`.
-
-For each `sigma` in `S_n`, the proposed formula is
-
-```text
-C[v,sigma] = beta**(length(sigma) - length(v))
-             * sum_D prod_{(r,c) in crosses(D)} A_c,
-```
-
-where `D` ranges over reduced pipe dreams for `sigma*w0` whose co-pipe-dream
-has Demazure permutation at least `v` in Bruhat order. Co-pipe-dreams may
-be unreduced. Complementation always uses the full rank-n staircase, not
-the possibly smaller window of `sigma*w0`. Each surviving dream contributes
-one column multiset of size `n*(n-1)/2 - length(sigma)`.
-
-This agrees with the phantom recurrence for every permutation through `S_6`,
-including every individual column multiset and its multiplicity, not just the
-specialization `z=0`. This is experimental evidence, not a proof in arbitrary rank.
-Unlike `WCGraph.groth_to_schub`, this does not require an exact original
-Demazure permutation or a reduced complement: it uses an upper Bruhat filter
-on the complementary WCGraph.
-
-The identity being proposed is
-
-```text
-G_v(x; z) = (-1)**length(v) prod_{i=1}^{n-1} (1 + beta*x_i)**(n-i)
-            * sum_sigma C[v,sigma] S_sigma(-x/(1+beta*x); z).
-```
-
-This is a basis change with a formal-inverse alphabet and a staircase
-prefactor, not the ordinary expansion in `S_sigma(x; z)` computed by
-`dgroth_to_dschub`. The enumeration traverses reduced dreams across `S_n`;
-it is a small-rank research implementation, not a fast multiplication kernel.
-
-## Manifestly positive expansion in ordinary double Schubert polynomials
-
-`dgroth_to_dschub_positive(v, var3=None, beta=None)` returns
-`{w: a_w}` with `G_v(x; z) = sum_w a_w(beta, z) S_w(x; z)` and every
-`a_w` in `N[beta, z]`. The basis is the ordinary double Schubert basis
-in the original alphabets: no change of variables, no first-alphabet
-variables in the coefficients, and no signed term at any stage.
-
-The formula composes three sign-free expansions:
-
-1. **Cauchy over Demazure products.**
-   `G_v(x; z) = sum_{u * v' = v} beta**(l(u)+l(v')-l(v)) G_{u^{-1}}(z) G_{v'}(x)`,
-   where `*` is the Demazure (0-Hecke) product, `Permutation.__matmul__`. `G_{u^{-1}}(z)` is
-   the single Grothendieck polynomial, a sum over unreduced pipe dreams
-   `P` of `u^{-1}` weighted `beta**(|P| - l(u)) z**wt(P)`.
-2. **Single Grothendieck to single Schubert.**
-   `G_{v'}(x) = sum_{u'} beta**(l(u')-l(v')) c_{v',u'} S_{u'}(x)` with
-   the nonnegative integers `c_{v',u'}` of `WCGraph.groth_to_schub`:
-   WC graphs `D` of `v'` whose co-pipe-dream is reduced, with
-   `u' = co(D).perm * w0`.
-3. **Single to double Schubert.**
-   `S_{u'}(x) = sum_{u' = a w, l(a)+l(w)=l(u')} S_a(z) S_w(x; z)`, with
-   `S_a(z)` a sum over reduced pipe dreams `R` of `a` weighted `z**wt(R)`.
-
-So `a_w` is the weight generating function of triples `(P, D, R)` with
-`u * v' = v`, `co(D).perm * w0 = u'`, and `a w = u'` (lengths adding),
-each weighted by the monomial
-`beta**(|P|+l(u')-l(v)) z**wt(P) z**wt(R)` — the Cauchy and
-Grothendieck-to-Schubert powers give `beta**(l(u)+l(u')-l(v))`, and the
-pipe dream `P` contributes its own excess `beta**(|P|-l(u))`. Positivity of the ordinary
-transition therefore follows from positivity of the three ingredients.
-
-Verified against `dgroth_to_dschub` for every `v` in `S_1`..`S_4` and on
-samples in `S_5`. The implementation enumerates the Bruhat interval below
-`v`; it is a research routine, not a replacement for the multiplication
-kernel. The earlier rational conversion through the formal-inverse
-coefficient alphabet has been removed.
-
 K-theoretic Monk formula for double Grothendieck polynomials.
 
 Implements Lenart--Postnikov, *Affine Weyl groups in K-theory and representation
@@ -169,7 +61,7 @@ reflections in type ``A_{n-1}`` is
 #### monk\_chain
 
 ```python
-def monk_chain(k)
+def monk_chain(k: int) -> tuple[tuple[int, int], ...]
 ```
 
 Reduced ``(-omega_k)``-chain of reflections in ``A_{n-1}``, as ``(i, j)``, ``i <= k < j``.
@@ -183,7 +75,10 @@ survivors all sit at level ``1``.  The order is ``i`` decreasing, then ``j`` dec
 #### epsilon\_chain
 
 ```python
-def epsilon_chain(positions, inverse=False, ambient_rank=None)
+def epsilon_chain(
+        positions: int | Iterable[int],
+        inverse: bool = False,
+        ambient_rank: int | None = None) -> tuple[tuple[int, int, int], ...]
 ```
 
 Reduced ``(-eps_A)``-chain of reflections in ``A_{n-1}``, ``A = positions``.
@@ -215,11 +110,11 @@ Flipping to ``inverse=True`` exchanges those two families.
 #### one\_plus\_beta\_x\_groth
 
 ```python
-def one_plus_beta_x_groth(coeff_dict,
-                          positions,
-                          var2=None,
-                          beta=None,
-                          inverse=False)
+def one_plus_beta_x_groth(coeff_dict: PermCoeffDict,
+                          positions: int | Iterable[int],
+                          var2: Alphabet | None = None,
+                          beta: Expr | None = None,
+                          inverse: bool = False) -> PermCoeffDict
 ```
 
 Multiply ``sum_u coeff_u G_u(x, var2)`` by ``prod_{i in positions} (1 + beta*x_i)``.
@@ -233,7 +128,10 @@ operator ``prod_{i in positions} (1 + beta*x_i)^{-1}``, i.e. ``lambda = +eps_A``
 #### single\_variable\_groth
 
 ```python
-def single_variable_groth(coeff_dict, varnum, var2=None, beta=None)
+def single_variable_groth(coeff_dict: PermCoeffDict,
+                          varnum: int,
+                          var2: Alphabet | None = None,
+                          beta: Expr | None = None) -> PermCoeffDict
 ```
 
 Multiply ``sum_u coeff_u G_u(x, var2)`` by the single variable ``x_varnum``.
@@ -248,7 +146,8 @@ collapses to ``(-) var2[u(varnum)] = -y/(1 + beta*y)``, the formal inverse of
 #### elem\_sym\_perms\_groth
 
 ```python
-def elem_sym_perms_groth(u, k)
+def elem_sym_perms_groth(u: Permutation,
+                         k: int) -> dict[Permutation, dict[int, int]]
 ```
 
 K-theoretic analogue of ``elem_sym_perms``: ``{w: {d: multiplicity}}``.
@@ -272,12 +171,12 @@ the source of the K-theoretic multiplicities.
 #### grothmult\_double\_block
 
 ```python
-def grothmult_double_block(coeff_dict,
-                           positions,
-                           zvar=None,
-                           var2=None,
-                           beta=None,
-                           fgl=True)
+def grothmult_double_block(coeff_dict: PermCoeffDict,
+                           positions: int | Iterable[int],
+                           zvar: Expr | None = None,
+                           var2: Alphabet | None = None,
+                           beta: Expr | None = None,
+                           fgl: bool = True) -> PermCoeffDict
 ```
 
 Multiply ``sum_u coeff_u G_u(x, var2)`` by a linear block over ``positions``:
@@ -306,7 +205,8 @@ subsets of ``A`` (each term a ``one_plus_beta_x_groth`` call) and only cancel th
 #### groth\_elem\_sym\_poly
 
 ```python
-def groth_elem_sym_poly(p, k, zvar, var_x, beta)
+def groth_elem_sym_poly(p: int, k: int, zvar: Expr, var_x: Alphabet,
+                        beta: Expr) -> Expr
 ```
 
 ``E_p^beta(x_1..x_k; z) = e_p(x_1 (+) z, ..., x_k (+) z)``, ``x (+) z = x(1 + beta*z) + z``.
@@ -320,13 +220,13 @@ factorial elementary symmetric ``elem_sym_poly(p, k, x, [-z])``.
 #### grothmult\_double\_pieri
 
 ```python
-def grothmult_double_pieri(coeff_dict,
-                           p,
-                           k,
-                           zvar=None,
-                           var_x=None,
-                           var2=None,
-                           beta=None)
+def grothmult_double_pieri(coeff_dict: PermCoeffDict,
+                           p: int,
+                           k: int,
+                           zvar: Expr | None = None,
+                           var_x: Alphabet | None = None,
+                           var2: Alphabet | None = None,
+                           beta: Expr | None = None) -> PermCoeffDict
 ```
 
 Multiply ``sum_u coeff_u G_u(x, var2)`` by ``groth_elem_sym_poly(p, k, zvar, var_x, beta)``.
@@ -349,7 +249,11 @@ presumably needs that marking data rather than the moved/untouched split.
 #### grothmult\_double\_top
 
 ```python
-def grothmult_double_top(coeff_dict, k, zvar=None, var2=None, beta=None)
+def grothmult_double_top(coeff_dict: PermCoeffDict,
+                         k: int,
+                         zvar: Expr | None = None,
+                         var2: Alphabet | None = None,
+                         beta: Expr | None = None) -> PermCoeffDict
 ```
 
 Multiply ``sum_u coeff_u G_u(x, var2)`` by the top linear block ``prod_{i=1}^{k}(x_i + zvar)``.
@@ -387,11 +291,11 @@ with ``z -> -z``.
 #### mult\_poly\_groth\_double
 
 ```python
-def mult_poly_groth_double(coeff_dict,
-                           poly,
-                           var_x=None,
-                           var_y=None,
-                           beta=None)
+def mult_poly_groth_double(coeff_dict: PermCoeffDict,
+                           poly: Expr,
+                           var_x: Alphabet | None = None,
+                           var_y: Alphabet | None = None,
+                           beta: Expr | None = None) -> PermCoeffDict
 ```
 
 Multiply ``sum_u coeff_u G_u(x, var_y)`` by an arbitrary polynomial in ``var_x``.
@@ -405,7 +309,9 @@ are handled by ``single_variable_groth``.
 
 ```python
 @cache
-def dgroth_to_dschub(v, var3, beta=None)
+def dgroth_to_dschub(v: PermLike,
+                     var3: Alphabet | None,
+                     beta: Expr | None = None) -> PermCoeffDict
 ```
 
 Expand ``G_v(x, var3)`` in double Schubert polynomials: ``{v': coeff}``.
@@ -414,22 +320,218 @@ Expand ``G_v(x, var3)`` in double Schubert polynomials: ``{v': coeff}``.
 ``var3`` and ``beta``.  Exact but slow; delegates to ``grothendieck_poly``
 with ``keep_as_schub=True``.  Memoized; callers must not mutate the result.
 
+<a id="schubmult.mult.groth_double.normalize_coeff"></a>
+
+#### normalize\_coeff
+
+```python
+def normalize_coeff(expr: Coeff,
+                    var2: GeneratingSet_base,
+                    beta: Expr | None = None) -> Expr
+```
+
+Cancelled normal form ``numer / prod (1 + beta*y_i)**e`` of a double Grothendieck coefficient.
+
+In the multiplicative variables ``t_i = 1 + beta*y_i`` (the ``e^{-gamma}`` of equivariant
+K-theory) every coefficient is a Laurent polynomial: the atoms are monomials, so plain
+expansion collects everything and the denominator is read off as the monomial of negative
+exponents.  No gcd is ever computed.  Passing to ``t`` first also keeps the expansion small:
+the unexpanded kernel output is a tower of products of atoms, which in ``y`` expands to
+thousands of monomials before cancelling and in ``t`` collapses immediately.
+
 <a id="schubmult.mult.groth_double.groth_elem_sym_func"></a>
 
 #### groth\_elem\_sym\_func
 
 ```python
-def groth_elem_sym_func(k, i, u1, u2, v1, v2, vdiff, varl1, varl2, beta)
+def groth_elem_sym_func(k: int, i: int, u1: Permutation, u2: Permutation,
+                        v1: Permutation, v2: Permutation, vdiff: int,
+                        varl1: GeneratingSet_base, varl2: GeneratingSet_base,
+                        beta: Expr) -> Expr
 ```
 
 Expression form of ``_groth_elem_sym_frac``; see there for the rule.
+
+<a id="schubmult.mult.groth_double.dgroth_phantom_expansion"></a>
+
+#### dgroth\_phantom\_expansion
+
+```python
+def dgroth_phantom_expansion(v: PermLike,
+                             var3: Alphabet | None = None,
+                             beta: Expr | None = None,
+                             th: Iterable[int] | None = None) -> PermCoeffDict
+```
+
+Expand ``G_v(x, var3)`` in double Schubert polynomials of the formal-inverse alphabet.
+
+Returns ``{sigma: coeff}`` with
+
+    G_v(x; z) = prod_i (1 + beta*x_i)^{lambda'_i} * sum_sigma coeff_sigma(beta, z) S_sigma((-)x; z),
+
+where ``lambda = th`` is a dominant shape with ``l(v^{-1} mu) = l(mu) - l(v)`` for
+``mu = uncode(lambda)`` (default ``theta(v^{-1})``, the shape of the v-path; the quantum
+kernel passes ``strict_theta(v^{-1})``), ``lambda'`` its conjugate, ``(-)x = -x/(1 + beta*x)``
+and the coefficients are polynomials in ``beta`` and the atoms ``1 + beta*z_t``.  Every
+``sigma`` satisfies the same length condition as ``v``, so the classical v-path over
+``lambda`` applies to each term.
+
+Derivation.  With ``mu`` dominant, ``G_v(x; z) = pi_w G_{mu^{-1}}(x; z)`` for isobaric divided
+differences ``pi_i = d_i (1 + beta*z_{i+1})`` acting on ``z``, ``w = (v mu)^{-1}``.  Taking the
+reduced word of ``w`` from the code ``c`` of ``v mu`` -- blocks ``s_{j+c_j-1} ... s_{j+1} s_j``,
+block ``1`` outermost -- every ``1 + beta*z`` commutes to the right within a block:
+
+    pi_{j+c_j-1} ... pi_j  =  d_{j+c_j-1} ... d_j o prod_{t=j+1}^{j+c_j} (1 + beta*z_t).
+
+So ``G_v`` is a composition of *ordinary* divided differences interleaved with
+multiplications by "phantom" factors ``1 + beta*z_t``, applied to
+``G_{mu^{-1}}(x; z) = prod_i (1+beta x_i)^{lambda'_i} (-1)^{|lambda|} S_{mu^{-1}}((-)x; z)``.
+Each ``d_i`` is distributed by the twisted Leibniz rule with the honest operator on the
+Schubert factor (``d_i^z S_sigma(a; z) = -S_{s_i sigma}(a; z)`` on a left descent, else ``0``,
+the v-path's ``monoperm`` pruning) and the skew operators on the phantoms, which only
+relabel (``s_i``) or consume a phantom (``d_i (1 + beta*z_t) = +-beta``).  The state is
+``(sigma, multiset of surviving phantoms)``; no polynomial arithmetic occurs.
+
+<a id="schubmult.mult.groth_double.dgroth_positive_phantom_expansion"></a>
+
+#### dgroth\_positive\_phantom\_expansion
+
+```python
+def dgroth_positive_phantom_expansion(
+        v: PermLike,
+        var3: Alphabet | None = None,
+        beta: Expr | None = None,
+        th: Iterable[int] | None = None) -> PermCoeffDict
+```
+
+Return sign-normalized phantom coefficients, certifying positivity in ``A_t = 1 + beta*z_t``.
+
+Defaults to the staircase ``(n-1, ..., 1)`` with ``n = len(Permutation(v))``.
+This length is at least two, including for the identity.
+Pass ``th`` explicitly to choose a larger staircase or another dominant shape.
+For the same shape, the result is ``(-1)**v.inv * dgroth_phantom_expansion(...)``:
+
+    G_v(x; z) = (-1)**v.inv prod_i (1 + beta*x_i)**lambda'_i
+                * sum_sigma result[sigma] S_sigma((-)x; z).
+
+Each returned coefficient is a sum of terms
+``m * beta**(sigma.inv - v.inv) * prod_t A_t`` with positive integer ``m``.
+The recurrence uses signed integer contributions, but checks that their net
+multiplicities are nonnegative after every divided difference. Positivity
+in all ranks is conjectural: a negative multiplicity raises ``ValueError``,
+never an absolute value or a fallback. No combinatorial realization or
+subtraction-free recurrence is asserted.
+
+<a id="schubmult.mult.groth_double.dgroth_copipe_expansion"></a>
+
+#### dgroth\_copipe\_expansion
+
+```python
+def dgroth_copipe_expansion(v: PermLike,
+                            var3: Alphabet | None = None,
+                            beta: Expr | None = None,
+                            n: int | None = None) -> PermCoeffDict
+```
+
+Conjectural unsigned staircase expansion, using reduced dreams with possibly unreduced complements.
+
+Returns the sign-normalized coefficients of ``dgroth_phantom_expansion``
+with ``th = (n-1, ..., 1)``; ``n`` defaults to ``len(Permutation(v))``.
+For each reduced pipe dream ``D`` of ``sigma*w0``, keep ``D`` when
+``v <= Demazure(co(D))`` in Bruhat order, and contribute
+
+    beta**(sigma.inv - v.inv) * prod_{(r,c) in crosses(D)} (1 + beta*var3[c]).
+
+Complementation is in the fixed rank-n staircase, even when the dream's
+permutation has a shorter window. There is no reducedness requirement on
+``co(D)``. Agreement with the phantom recurrence is experimental, not a
+theorem. This enumerates reduced dreams across S_n and is intended for
+small-rank research, not as a replacement for the multiplication kernel.
+The basis is ``S_sigma((-)x; z)`` with the staircase prefactor, not the
+ordinary double Schubert basis ``S_sigma(x; z)``.
+
+<a id="schubmult.mult.groth_double.dgroth_to_dschub_positive"></a>
+
+#### dgroth\_to\_dschub\_positive
+
+```python
+def dgroth_to_dschub_positive(v: PermLike,
+                              var3: Alphabet | None = None,
+                              beta: Expr | None = None) -> PermCoeffDict
+```
+
+Expand ``G_v(x; z)`` in ordinary double Schubert polynomials ``S_w(x; z)`` as a manifestly
+nonnegative sum over combinatorial objects: ``{w: a_w}`` with ``a_w`` in ``N[beta, z]``.
+
+No change of variables and no signed term occurs at any stage.  The formula composes
+three sign-free expansions, each in the original alphabets:
+
+1. Cauchy factorization over Demazure products (Fomin--Kirillov type)::
+
+       G_v(x; z) = sum_{u * v' = v} beta^(l(u) + l(v') - l(v)) G_{u^{-1}}(z) G_{v'}(x),
+
+   the sum over pairs ``(u, v')`` with Demazure product ``u @ v' == v``; ``G_{u^{-1}}(z)`` is the single
+   Grothendieck polynomial, a sum over (unreduced) pipe dreams ``P`` of ``u^{-1}`` with weight
+   ``beta^(|P| - l(u)) z^wt(P)``.
+2. Single Grothendieck to single Schubert: ``G_{v'}(x) = sum_{u'} beta^(l(u') - l(v')) c_{v', u'} S_{u'}(x)``
+   with ``c_{v', u'}`` the nonnegative integers of ``WCGraph.groth_to_schub`` (WC graphs ``D`` of
+   ``v'`` whose co-pipe-dream is reduced for ``u' w_0``).
+3. Single to double Schubert: ``S_{u'}(x) = sum_{u' = a w, l(a) + l(w) = l(u')} S_a(z) S_w(x; z)``,
+   ``S_a(z)`` a sum over reduced pipe dreams ``R`` of ``a`` with weight ``z^wt(R)``.
+
+Hence ``a_w`` is the weight generating function of triples ``(P, D, R)`` as above with
+``u * v' = v``, ``co(D) = u' w_0``, ``a w = u'``, weighted by ``beta^(|P| + l(u') - l(v))``
+times ``z^wt(P) z^wt(R)``: the pipe dream ``P`` carries its own ``beta^(|P| - l(u))`` from step
+1, which combines with the Cauchy and Grothendieck-to-Schubert powers ``beta^(l(u) + l(u') - l(v))``.
+Every weight is a monomial with coefficient ``+1``, so ``a_w``
+has nonnegative integer coefficients.  Agrees with ``dgroth_to_dschub`` for every ``v`` in
+``S_4`` and on samples in ``S_5``.  Enumerates the Bruhat interval below ``v`` twice; this is a
+research implementation, not a replacement for the multiplication kernel.
+
+<a id="schubmult.mult.groth_double.double_groth_times_double_schub"></a>
+
+#### double\_groth\_times\_double\_schub
+
+```python
+def double_groth_times_double_schub(groth_perm: PermLike,
+                                    schub_perm: PermLike,
+                                    coeffvar_groth: Alphabet | None = None,
+                                    coeffvar_schub: Alphabet | None = None,
+                                    beta: Expr | None = None) -> PermCoeffDict
+```
+
+``G_u(x; coeffvar_groth) * S_v(x; coeffvar_schub)`` expanded in the basis ``{G_w(x; coeffvar_groth)}``.
+
+This is the mixed product at the heart of ``grothmult_double``: a double Grothendieck polynomial
+times a double Schubert polynomial, computed by the v-path kernel ``_groth_schub_vpath_mul``
+(``S_v`` is expanded layer by layer over ``theta(v^{-1})`` as in ``schubmult_double``, with the
+K-theoretic Pieri coefficients ``_groth_elem_sym_frac``).  ``grothmult_double`` is this summed
+over the ``dgroth_to_dschub`` expansion of ``G_v`` in double Schubert polynomials.
+
+**Arguments**:
+
+- `groth_perm` - Permutation ``u`` indexing the double Grothendieck factor.
+- `schub_perm` - Permutation ``v`` indexing the double Schubert factor.
+- `coeffvar_groth` - Coefficient alphabet of ``G_u`` (and of the output basis); default ``y``.
+- `coeffvar_schub` - Coefficient alphabet of ``S_v``; default ``z``.
+- `beta` - K-theory parameter; defaults to ``schubmult.abc.beta``.
+  
+
+**Returns**:
+
+- `dict` - ``{w: coeff_w}`` with nonzero ``coeff_w`` rational in ``coeffvar_groth`` (denominators
+  are products of ``1 + beta*y_i``), polynomial in ``coeffvar_schub`` and ``beta``.
 
 <a id="schubmult.mult.groth_double.grothmult_double"></a>
 
 #### grothmult\_double
 
 ```python
-def grothmult_double(perm_dict, v, var2=None, var3=None, beta=None)
+def grothmult_double(perm_dict: PermCoeffDict,
+                     v: PermLike,
+                     var2: Alphabet | None = None,
+                     var3: Alphabet | None = None,
+                     beta: Expr | None = None) -> PermCoeffDict
 ```
 
 Multiply double Grothendieck polynomials, mirroring ``schubmult_double``.
@@ -437,10 +539,10 @@ Multiply double Grothendieck polynomials, mirroring ``schubmult_double``.
 Computes the expansion of ``sum_u coeff_u G_u(x, var2) * G_v(x, var3)`` in
 the basis ``{G_w(x, var2)}`` and returns it as ``{w: coeff_w}``.
 
-``v = s_k`` uses the verified chain formula of Corollary 8.2, and
-``max_descent == 1`` folds that column by column.  General ``v`` goes through
-``dgroth_to_dschub`` (exact, slow) and the proved vpath kernel
-``_groth_schub_vpath_mul``, one run per double Schubert ``S_{v'}`` in the
-expansion of ``G_v``.
+``G_v`` is never expanded in double Schubert polynomials of ``x``: the
+Grothendieck v-path kernel ``_groth_groth_vpath_mul`` runs the classical v-path
+over ``theta(v^{-1})`` directly on ``G_v``, using ``dgroth_phantom_expansion`` for
+the handful of ``S_sigma((-)x, var3)`` tops and the proved K-Pieri coefficients
+``_tilde_elem_sym_frac``. Iterating the layer expansion gives the proved
+product identity.
 
-The chain rank is inferred from the current permutation and selected positions.

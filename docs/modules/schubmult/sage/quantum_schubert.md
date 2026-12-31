@@ -113,7 +113,7 @@ that is, `(y_5-y_3)(y_5-y_1)(y_2-y_1)[X^{(3,1)}] + (y_5-y_1)^2[X^{(3,2)}] + (y_5
 #### QuantumSchubertPolynomialRing
 
 ```python
-def QuantumSchubertPolynomialRing(R, parabolic=None)
+def QuantumSchubertPolynomialRing(R, parabolic=None, raw_coefficients=False)
 ```
 
 Return the ring of quantum Schubert polynomials `\mathfrak{S}^q_w(x)` over ``R``.
@@ -124,6 +124,8 @@ INPUT:
 - ``parabolic`` -- (optional) block sizes `(n_1, \ldots, n_k)` of a partial flag variety; basis
   permutations may only have descents at the block boundaries `n_1 + \cdots + n_j` (an implicit
   unbounded last block follows the recorded ones)
+- ``raw_coefficients`` -- (default: ``False``) keep the coefficients as unexpanded SymEngine
+  expressions, as for :func:`~schubmult.sage.DoubleSchubertPolynomialRing`
 
 EXAMPLES::
 
@@ -166,7 +168,8 @@ Parabolic, blocks `(1, 2)`: the projective plane `\PP^2 = Gr(1, 3)` with the imp
 def QuantumDoubleSchubertPolynomialRing(R,
                                         alphabet="y",
                                         coefficient_alphabets=("y", "z"),
-                                        parabolic=None)
+                                        parabolic=None,
+                                        raw_coefficients=False)
 ```
 
 Return the ring of quantum double Schubert polynomials `\mathfrak{S}^q_w(x; \text{alphabet})` over ``R``.
@@ -178,6 +181,8 @@ INPUT:
 - ``coefficient_alphabets`` -- (default: ``('y', 'z')``) letters available in coefficients
 - ``parabolic`` -- (optional) block sizes of a partial flag variety, as for
   :func:`QuantumSchubertPolynomialRing`
+- ``raw_coefficients`` -- (default: ``False``) keep the coefficients as unexpanded SymEngine
+  expressions, as for :func:`~schubmult.sage.DoubleSchubertPolynomialRing`
 
 EXAMPLES::
 
@@ -277,7 +282,7 @@ class QuantumSchubertPolynomialRing_xbasis(_QuantumMixin, SchubmultBackedRing)
 #### \_\_init\_\_
 
 ```python
-def __init__(R, parabolic)
+def __init__(R, parabolic, raw=False)
 ```
 
 EXAMPLES::
@@ -318,7 +323,7 @@ class QuantumDoubleSchubertPolynomialRing_xbasis(_QuantumMixin,
 #### \_\_init\_\_
 
 ```python
-def __init__(R, alphabet, alphabets, parabolic)
+def __init__(R, alphabet, alphabets, parabolic, raw=False)
 ```
 
 EXAMPLES::
