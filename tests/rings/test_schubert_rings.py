@@ -739,3 +739,21 @@ def test_skew_divdiff_single_coefficients_are_block_lift_structure_constants():
             coeff = poly.coeff_monomial(sympy.Mul(*[g**a for g, a in zip(gens, alpha)]))
             assert coeff >= 0
             assert coeff == schubmult_py({ul: 1}, vl).get(wl, 0), (u, v, w, alpha)
+
+
+@pytest.mark.parametrize("ring_name", ["Sx", "DSx"])
+def test_isobaric_perm_composes_like_divdiff_perm(ring_name):
+    """``isobaric_perm(w, beta)`` is ``pi_w``, agreeing with ``divdiff_perm(w)`` at ``beta = 0`` (#198)."""
+    import schubmult
+    from schubmult import Permutation
+    from schubmult.symbolic import Symbol
+
+    ring = getattr(schubmult, ring_name)
+    for w in Permutation.all_permutations(4):
+        assert ring(w).isobaric_perm(w, 0).almosteq(ring(w).divdiff_perm(w)), w
+
+    beta = Symbol("beta")
+    w = Permutation([2, 3, 1])
+    f = ring(Permutation([2, 4, 1, 3]))
+    assert f.isobaric_perm(w, beta).almosteq(f.isobaric(2, beta).isobaric(1, beta))
+    assert not f.isobaric_perm(w, beta).almosteq(f.isobaric(1, beta).isobaric(2, beta))

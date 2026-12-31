@@ -145,12 +145,14 @@ class DoubleSchubertElement(BaseSchubertElement):
         return self.ring.from_expr(expand(poly))
 
     def isobaric_perm(self, perm, beta):
-        """Apply the beta-isobaric ``pi_w`` for ``w = perm``."""
+        """Apply the beta-isobaric ``pi_w`` for ``w = perm``, peeling simple reflections from the last descent
+        in the same order as ``divdiff_perm`` (so ``pi_w = partial_w`` at ``beta = 0``).
+        """
         if perm.inv == 0:
             return self
         desc = max(perm.descents())
         perm2 = perm.swap(desc, desc + 1)
-        return self.isobaric_perm(perm2, beta).isobaric(desc + 1, beta)
+        return self.isobaric(desc + 1, beta).isobaric_perm(perm2, beta)
 
     def isobaric_plus_beta(self, i, beta):
         """The variant ``partial_i + beta x_i partial_i`` (isobaric without the ``-beta`` identity term)."""

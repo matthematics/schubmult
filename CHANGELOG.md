@@ -28,6 +28,8 @@
 
 ### Fixed
 
+- `Sx`/`DSx` `isobaric_perm(w, beta)` now applies $\pi_w$ rather than $\pi_{w^{-1}}$, matching
+  `divdiff_perm(w)` at `beta=0` (#198).
 - `QPSx`/`QPDSx` `mult_poly` now multiplies in the partial flag ring, matching `*`. It no longer
   reads full-flag quantum products as parabolic coefficients and adds spurious `q` terms (#200).
 - Symmetric-function atoms `e`, `E`, and `E_q`, and `elem_sym_poly`, now evaluate to 0 in negative
