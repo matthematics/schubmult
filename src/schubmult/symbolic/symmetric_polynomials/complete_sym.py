@@ -269,6 +269,9 @@ class h(CompleteSym_base):
     def coeffvars(self):
         return ZeroGeneratingSet()
 
+    def _eval_expand_func(self, *args, **kwargs):  # noqa: ARG002
+        return sympify_sympy(complete_sym_poly(self._p, self._k, self.genvars, (S.Zero,) * (self._p + self._k - 1)))
+
 
 FactorialCompleteSym = H
 CompleteSym = h
