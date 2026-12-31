@@ -90,9 +90,15 @@ corresponding CLI; its default is off, preserving the existing symbolic-`β`
 convention. Quantum parameters are not changed by the coordinate conversion;
 any requested parabolic projection still applies. With this option, `simplify`
 cancels rational coefficients in the multiplicative characters. It works in
-both display and download modes. A non-boolean `multiplicative_variables` field
-is rejected with HTTP 400. As with other flavor-specific options, `true` is
+both display and download modes. As with other flavor-specific options, `true` is
 ignored for unsupported flavors.
+
+### Field types
+
+The body must be a JSON object. A `flavor` or `perms` that is not a string, a
+`parabolic` that is neither a string nor `null`, or a boolean field that is not
+`true` or `false` (for example `"false"`, `0`, or `null`) is rejected with HTTP
+400, also when the flavor ignores that field.
 
 ### Limits
 

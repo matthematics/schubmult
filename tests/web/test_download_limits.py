@@ -297,6 +297,39 @@ def test_multiplicative_option_requires_boolean(web_app, monkeypatch, invalid):
     assert response.json == {"ok": False, "error": "multiplicative_variables must be a boolean"}
 
 
+@pytest.mark.parametrize("field", ["ascode", "coprod", "display_positive", "mixed_var", "simplify", "probabilistic"])
+@pytest.mark.parametrize("invalid", ["false", 0, 1, None])
+def test_boolean_options_require_booleans(web_app, monkeypatch, field, invalid):
+    monkeypatch.setattr(web_app, "_run_script", lambda *a, **k: pytest.fail("Invalid request must not compute"))
+    response = web_app.app.test_client().post("/api/compute", json={"perms": "2 1 - 2 1", field: invalid})
+    assert response.status_code == 400
+    assert response.json == {"ok": False, "error": f"{field} must be a boolean"}
+
+
+@pytest.mark.parametrize(("body", "error"), [
+    ([1], "Request body must be a JSON object"),
+    ("2 1 - 2 1", "Request body must be a JSON object"),
+    (None, "Request body must be a JSON object"),
+    ({"perms": ["2 1 - 2 1"]}, "perms must be a string"),
+    ({"perms": None}, "perms must be a string"),
+    ({"flavor": ["py"], "perms": "2 1 - 2 1"}, "flavor must be a string"),
+    ({"flavor": "q", "perms": "2 1 - 2 1", "parabolic": [1, 1]}, "parabolic must be a string or null"),
+    ({"flavor": "q", "perms": "2 1 - 2 1", "parabolic": 0}, "parabolic must be a string or null"),
+])
+def test_malformed_field_types_are_rejected(web_app, monkeypatch, body, error):
+    monkeypatch.setattr(web_app, "_run_script", lambda *a, **k: pytest.fail("Invalid request must not compute"))
+    response = web_app.app.test_client().post("/api/compute", json=body)
+    assert response.status_code == 400
+    assert response.json == {"ok": False, "error": error}
+
+
+def test_null_parabolic_is_accepted(web_app, monkeypatch):
+    monkeypatch.setattr(web_app, "_run_script", lambda *a, **k: ("result", "", False, 0.1))
+    response = web_app.app.test_client().post("/api/compute", json={"flavor": "q", "perms": "2 1 - 2 1", "parabolic": None})
+    assert response.status_code == 200
+    assert response.json["argv"] == ["schubmult_q", "2", "1", "-", "2", "1"]
+
+
 def test_multiplicative_worker_matches_inline(web_app, monkeypatch):
     if "fork" not in mp.get_all_start_methods():
         pytest.skip("This worker test requires fork")
