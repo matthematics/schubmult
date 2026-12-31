@@ -129,3 +129,20 @@ def test_latex_renders_parabolic_quantum_elements():
     assert r"\left(x; y \right)" in qpds_tex
     qps_tex = latex(QPSx(1, 2)([2, 1, 3]))
     assert r"\left(x \right)" in qps_tex
+
+
+@pytest.mark.parametrize("ring_name", ["QPSx", "QPDSx"])
+def test_mult_poly_stays_in_partial_flag(ring_name):
+    """mult_poly must agree with ``*`` and not inject full-flag q-terms (#200)."""
+    import schubmult
+    from schubmult.abc import x
+    from schubmult.symbolic import S, expand
+
+    make = getattr(schubmult, ring_name)
+    one = make(1, 2)([])
+    got = one.mult_poly(x[1] ** 2)
+    assert got == one * x[1] ** 2
+    assert expand(got.expand() - x[1] ** 2) == S.Zero
+
+    elem = make(2, 1)([1, 3, 2])
+    assert elem.mult_poly(x[1] + x[2]) == elem * (x[1] + x[2])
