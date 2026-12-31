@@ -285,10 +285,46 @@ def _check_strict_parent(left, right, operation, error_type):
         raise error_type(f"{operation} requires identical rings")
 
 
-class BaseRing(Ring, CompositeDomain):
-    """Abstract base ring over a sympy coefficient domain (default ``EXRAW``); see the module docstring."""
+_RING_REGISTRY = {}
+
+
+class _RingMeta(type):
+    """Metaclass that returns the canonical instance of rings with ``_interned`` set."""
+
+    def __call__(cls, *args, **kwargs):
+        ring = super().__call__(*args, **kwargs)
+        if not ring._interned:
+            return ring
+        return _RING_REGISTRY.setdefault((cls, ring._ring_key()), ring)
+
+
+class BaseRing(Ring, CompositeDomain, metaclass=_RingMeta):
+    """Abstract base ring over a sympy coefficient domain (default ``EXRAW``); see the module docstring.
+
+    Equality and hashing compare the ring type and ``_ring_key()``, a hashable tuple of the
+    parameters that determine the ring (``()`` by default). A ring with ``_interned`` true
+    is canonical: constructing an equal ring returns the existing object. Only set it when
+    equal keys mean interchangeable rings; rings built from other rings should require the
+    factors to be interned too. A subclass that overrides ``__init__`` must define or
+    restate an inherited non-default ``_ring_key``, and a keyed ring must not define
+    ``__eq__`` or ``__hash__``.
+    """
 
     _sage_module: str | None = None
+    _interned = False
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if cls._ring_key is BaseRing._ring_key:
+            return
+        if "__eq__" in vars(cls) or "__hash__" in vars(cls):
+            raise TypeError(f"{cls.__name__} defines _ring_key and must not override __eq__ or __hash__")
+        if "__init__" in vars(cls) and "_ring_key" not in vars(cls):
+            raise TypeError(f"{cls.__name__} overrides __init__ and must define or restate _ring_key")
+
+    def _ring_key(self):
+        """Hashable tuple of the parameters that determine this ring, beyond its type."""
+        return ()
 
     def _sage_bridge(self):
         if self._sage_module is None:
@@ -322,10 +358,10 @@ class BaseRing(Ring, CompositeDomain):
         return TensorRing(self, other)
 
     def __eq__(self, other):
-        return type(self) is type(other)
+        return self is other or (type(self) is type(other) and self._ring_key() == other._ring_key())
 
     def __hash__(self):
-        return hash(type(self))
+        return hash((type(self), self._ring_key()))
 
     def to_sympy(self, elem):
         """Convert an element to a sympy expression (``as_expr``)."""

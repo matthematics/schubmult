@@ -21,8 +21,12 @@ logger = get_logger(__name__)
 class TensorRing(BaseRing):
     """Tensor product of rings; keys are tuples of factor keys. See the module docstring."""
 
-    def __eq__(self, other):
-        return type(self) is type(other) and self.rings == other.rings
+    def _ring_key(self):
+        return self.rings
+
+    @property
+    def _interned(self):
+        return all(getattr(r, "_interned", False) for r in self.rings)
 
     @property
     def args(self):
@@ -110,9 +114,6 @@ class TensorRing(BaseRing):
         elem = TensorRingElement()
         elem.ring = self
         return elem
-
-    def __hash__(self):
-        return hash(self.rings)
 
     @property
     def rings(self):

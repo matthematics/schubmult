@@ -210,10 +210,18 @@ Tensor product ``self (x) other`` in the `TensorRing` of the two rings.
 ## BaseRing Objects
 
 ```python
-class BaseRing(Ring, CompositeDomain)
+class BaseRing(Ring, CompositeDomain, metaclass=_RingMeta)
 ```
 
 Abstract base ring over a sympy coefficient domain (default ``EXRAW``); see the module docstring.
+
+Equality and hashing compare the ring type and ``_ring_key()``, a hashable tuple of the
+parameters that determine the ring (``()`` by default). A ring with ``_interned`` true
+is canonical: constructing an equal ring returns the existing object. Only set it when
+equal keys mean interchangeable rings; rings built from other rings should require the
+factors to be interned too. A subclass that overrides ``__init__`` must define or
+restate an inherited non-default ``_ring_key``, and a keyed ring must not define
+``__eq__`` or ``__hash__``.
 
 <a id="schubmult.rings.base_ring.BaseRing.to_sage"></a>
 

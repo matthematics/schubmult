@@ -160,6 +160,7 @@ class QSym(BaseSchubertRing):
     """Quasisymmetric functions in the monomial basis; ``QSym()(2, 1)`` is ``M_(2,1)``. See the module docstring."""
 
     _sage_module = "_qsym"
+    _ring_key = BaseSchubertRing._ring_key
 
     def __init__(self, genset=abc.x, domain=None):
         super().__init__(genset, None, domain)

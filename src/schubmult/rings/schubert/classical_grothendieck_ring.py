@@ -64,17 +64,8 @@ class ClassicalGrothendieckRing(BaseSchubertRing):
         """The K-theoretic deformation parameter."""
         return self._beta
 
-    def __eq__(self, other):
-        return (
-            type(self) is type(other)
-            and self.typ == other.typ
-            and self.genset == other.genset
-            and self.coeff_genset == other.coeff_genset
-            and self.beta == other.beta
-        )
-
-    def __hash__(self):
-        return hash((type(self), self.typ, self.genset, self.coeff_genset, self.beta))
+    def _ring_key(self):
+        return (*super()._ring_key(), self.typ, self.beta)
 
     def __str__(self):
         if self.coeff_genset.label is None:

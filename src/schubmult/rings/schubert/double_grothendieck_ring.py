@@ -94,11 +94,8 @@ class DoubleGrothendieckRing(BaseSchubertRing):
     def __repr__(self):
         return f"DoubleGrothendieckRing({self.genset!r}, {self.coeff_genset!r}, beta={self._beta!r})"
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "DGR", self._beta))
-
-    def __eq__(self, other):
-        return type(self) is type(other) and self.genset == other.genset and self.coeff_genset == other.coeff_genset and self._beta == other._beta
+    def _ring_key(self):
+        return (*super()._ring_key(), self._beta)
 
     def perm_subs(self, elem, perm):
         """Localize ``elem`` at ``perm``: expand into double Schubert polynomials and substitute
