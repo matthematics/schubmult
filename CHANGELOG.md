@@ -28,6 +28,8 @@
 
 ### Fixed
 
+- Symmetric-function atoms `e`, `E`, and `E_q`, and `elem_sym_poly`, now evaluate to 0 in negative
+  degree, and `expand_func` on `h` no longer fails for lack of coefficient variables (#132).
 - `mult_poly` now preserves coefficient denominators in Schubert and Grothendieck rings.
   Quantum Schubert products such as `QSx([]) * (x[1] / y[1])` also retain the denominator (#202).
 - Experimental inversion tableaux now round-trip with RC and WC graphs. Set-valued
