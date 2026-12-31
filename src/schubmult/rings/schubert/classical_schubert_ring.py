@@ -78,11 +78,8 @@ class ClassicalSchubertRing(BaseSchubertRing):
         self.zero_monom = SignedPermutation([])
         self.dtype = type("ClassicalSchubertElement", (ClassicalSchubertElement,), {"ring": self})
 
-    def __eq__(self, other):
-        return type(self) is type(other) and self.typ == other.typ and self.genset == other.genset and self.coeff_genset == other.coeff_genset
-
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, self.typ, "ClassicalSchubert"))
+    def _ring_key(self):
+        return (*super()._ring_key(), self.typ)
 
     def __str__(self):
         if self.coeff_genset.label is None:

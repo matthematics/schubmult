@@ -51,6 +51,40 @@ def test_ring_element_inequality_matches_equality():
         assert (left != right) is (not left == right)
 
 
+def test_equal_rings_are_interned():
+    from schubmult import DGx, DSx, QDSx, QPDSx
+    from schubmult.symbolic.poly.variables import GeneratingSet
+
+    for factory in (DSx, QDSx, DGx):
+        assert factory([2, 1]) == factory([2, 1])
+        assert factory([]).ring is factory([]).ring
+    ring = DSx([]).ring
+    assert ring @ ring is ring @ ring
+    assert QPDSx(1, 2)([]).ring is QPDSx(1, 2)([]).ring
+    assert QPDSx(1, 2)([]).ring is not QPDSx(2, 1)([]).ring
+    assert DSx([], "z").ring is not ring
+    assert QDSx([], q_var=GeneratingSet("p")).ring != QDSx([]).ring
+
+
+def test_tensor_of_non_interned_rings_is_not_merged():
+    from schubmult.rings.combinatorial.bpd_ring import BPDRing
+    from schubmult.symbolic.poly.variables import GeneratingSet
+
+    left, right = BPDRing(GeneratingSet("x"), GeneratingSet("y")), BPDRing(GeneratingSet("a"), GeneratingSet("b"))
+    assert left == right
+    assert (left @ left).rings[1] is left
+    assert (left @ right).rings[1] is right
+
+
+def test_ring_key_guard():
+    from schubmult.rings.schubert.double_schubert_ring import DoubleSchubertRing
+
+    with pytest.raises(TypeError, match="_ring_key"):
+        type("Unkeyed", (DoubleSchubertRing,), {"__init__": lambda self, genset: None})
+    with pytest.raises(TypeError, match="__eq__"):
+        type("Overridden", (DoubleSchubertRing,), {"__eq__": lambda self, other: True})
+
+
 @pytest.mark.parametrize("exponent", [pytest.param(0.5, id="positive-float"), pytest.param(-0.5, id="negative-float"), pytest.param(Fraction(1, 2), id="positive-fraction"), pytest.param(Fraction(-1, 2), id="negative-fraction")])
 def test_schubert_element_rejects_fractional_powers(exponent):
     from schubmult import Sx

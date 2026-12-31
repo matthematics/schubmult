@@ -371,10 +371,8 @@ class DoubleSchubertRing(BaseSchubertRing):
     expression to construct an element; the module-level ``DSx`` is the standard instance.
     """
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "DBS"))
-
     _sage_module = "_type_a"
+    _ring_key = BaseSchubertRing._ring_key
 
     def __init__(self, genset, coeff_genset, domain=None):
         super().__init__(genset, coeff_genset, domain)
@@ -793,9 +791,6 @@ class DoubleSchubertRingDown(DoubleSchubertRing):
 
     _sage_module = None
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "fatcabasi"))
-
     @property
     def double_mul(self):
         """`schubmult.mult.double.schubmult_double_down`."""
@@ -827,13 +822,11 @@ class ElemDoubleSchubertRing(DoubleSchubertRing):
     """
 
     _sage_module = None
+    _ring_key = DoubleSchubertRing._ring_key
 
     def __init__(self, genset, coeff_genset):
         super().__init__(genset, coeff_genset)
         self.dtype = type("DoubleSchubertElement", (DoubleSchubertElement,), {"ring": self})
-
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "EDBS"))
 
     @property
     def replacematch(self):

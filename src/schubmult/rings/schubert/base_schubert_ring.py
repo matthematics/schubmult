@@ -157,15 +157,15 @@ class BaseSchubertRing(BaseRing):
     Concrete subclasses supply the multiplication kernels (``double_mul``/``single_mul``,
     ``mult_poly_single``/``mult_poly_double``), the basis-element expansion
     (``cached_schubpoly``), printing (``printing_term``), coercion, and basis changes.
-    The default equality check compares the ring type and generating sets.
-    Subclasses can also compare additional parameters such as parabolic block sizes.
+    Rings are interned: equality compares the ring type, generating sets and domain, and
+    constructing an equal ring returns the existing instance. Subclasses extend
+    ``_ring_key`` with additional parameters such as parabolic block sizes.
     """
 
-    def __eq__(self, other):
-        return type(self) is type(other) and self.genset == other.genset and self.coeff_genset == other.coeff_genset
+    _interned = True
 
-    def __hash__(self):
-        return hash((type(self), self.genset, self.coeff_genset))
+    def _ring_key(self):
+        return (self.genset, self.coeff_genset, self.domain)
 
     def __init__(self, genset, coeff_genset, domain=None):
         """Args:

@@ -167,8 +167,9 @@ Abstract base ring for Schubert-family polynomials.
 Concrete subclasses supply the multiplication kernels (``double_mul``/``single_mul``,
 ``mult_poly_single``/``mult_poly_double``), the basis-element expansion
 (``cached_schubpoly``), printing (``printing_term``), coercion, and basis changes.
-The default equality check compares the ring type and generating sets.
-Subclasses can also compare additional parameters such as parabolic block sizes.
+Rings are interned: equality compares the ring type, generating sets and domain, and
+constructing an equal ring returns the existing instance. Subclasses extend
+``_ring_key`` with additional parameters such as parabolic block sizes.
 
 <a id="schubmult.rings.schubert.base_schubert_ring.BaseSchubertRing.__init__"></a>
 

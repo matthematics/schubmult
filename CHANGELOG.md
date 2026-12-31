@@ -25,6 +25,11 @@
   For a double Schubert ring `R`, pass the monomial directly, e.g. `R(x[2])`.
 - Tensor products reuse each distinct factor-basis product within a multiplication, avoiding
   repeated factor-ring multiplications for multi-term operands (#189).
+- **Schubert-family rings are interned.** Constructing a ring equal to an existing one returns
+  that instance, so `DSx([]) == DSx([])` (and likewise for `QDSx`, `DGx`) is now `True`. Tensor
+  and product rings are interned when all their factors are. Ring equality and hashing now come
+  from a single `_ring_key()`, which also compares the coefficient domain and the ring wrapped by
+  `SeparatedDescentsRing`.
 
 ### Fixed
 

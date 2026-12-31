@@ -80,11 +80,8 @@ class GrothendieckRing(BaseSchubertRing):
     def __repr__(self):
         return f"GrothendieckRing({self.genset!r}, beta={self._beta!r})"
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "GR", self._beta))
-
-    def __eq__(self, other):
-        return type(self) is type(other) and self.genset == other.genset and self._beta == other._beta
+    def _ring_key(self):
+        return (*super()._ring_key(), self._beta)
 
     @property
     def beta(self):

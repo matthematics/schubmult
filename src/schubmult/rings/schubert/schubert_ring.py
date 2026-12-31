@@ -33,15 +33,14 @@ __all__ = [
 class SingleSchubertRing(DoubleSchubertRing):
     """The ring of ordinary Schubert polynomials ``S_w(x)``; ``Sx`` is the standard instance."""
 
+    _ring_key = DoubleSchubertRing._ring_key
+
     def __init__(self, genset):
         super().__init__(genset, poly_genset(0))
         self.dtype = type("DoubleSchubertElement", (DoubleSchubertElement,), {"ring": self})
 
     def __str__(self):
         return f"Schubert polynomial ring in {self.genset.label}"
-
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "SBS"))
 
     def _coerce_mul(self, other):
         """Accept single or double Schubert elements over the same ``x`` alphabet; convert quantum

@@ -81,11 +81,8 @@ class QuantumDoubleGrothendieckRing(BaseSchubertRing):
     def __repr__(self):
         return f"QuantumDoubleGrothendieckRing({self.genset!r}, {self.coeff_genset!r}, beta={self.beta!r})"
 
-    def __eq__(self, other):
-        return type(self) is type(other) and self.genset == other.genset and self.coeff_genset == other.coeff_genset and self.beta == other.beta
-
-    def __hash__(self):
-        return hash((type(self), self.genset, self.coeff_genset, self.beta))
+    def _ring_key(self):
+        return (*super()._ring_key(), self.beta)
 
     def __call__(self, value):
         return self.new(value)

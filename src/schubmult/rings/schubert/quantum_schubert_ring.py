@@ -32,12 +32,11 @@ from .quantum_double_schubert_ring import (
 class QuantumSingleSchubertRing(QuantumDoubleSchubertRing):
     """The ring of quantum Schubert polynomials ``S^q_w(x)``; ``QSx`` is the standard instance."""
 
+    _ring_key = QuantumDoubleSchubertRing._ring_key
+
     def __init__(self, genset, q_var=q_var):
         """Use ``q_var`` as the quantum alphabet (default: ``GeneratingSet("q")``)."""
         super().__init__(genset, poly_genset(0), q_var=q_var)
-
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, self.q_var, "QBS"))
 
     def quantize(self, poly):
         """Quantize a polynomial: expand in classical Schubert polynomials, reinterpret each ``S_w`` as

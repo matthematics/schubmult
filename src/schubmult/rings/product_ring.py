@@ -22,8 +22,12 @@ logger = get_logger(__name__)
 class ProductRing(BaseSchubertRing):
     """Componentwise product of rings backed by a numpy array of factor elements. See the module docstring."""
 
-    def __eq__(self, other):
-        return type(self) is type(other) and self.rings == other.rings
+    def _ring_key(self):
+        return self.rings
+
+    @property
+    def _interned(self):
+        return all(getattr(r, "_interned", False) for r in self.rings)
 
     @property
     def args(self):
@@ -74,9 +78,6 @@ class ProductRing(BaseSchubertRing):
         elem = ProductRingElement()
         elem.ring = self
         return elem
-
-    def __hash__(self):
-        return hash(self.rings)
 
     @property
     def rings(self):

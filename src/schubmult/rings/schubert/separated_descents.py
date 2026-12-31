@@ -159,8 +159,12 @@ class SeparatedDescentsRing(BaseSchubertRing):
         self.zero_monom = (self._schub_ring.zero_monom, 0)
         self.dtype = type("SeparatedDescentsRingElement", (SeparatedDescentsRingElement,), {"ring": self})
 
-    def __hash__(self):
-        return hash((self._schub_ring, "ARBLE"))
+    def _ring_key(self):
+        return (self._schub_ring,)
+
+    @property
+    def _interned(self):
+        return self._schub_ring._interned
 
     # @property
     # def rings(self):
