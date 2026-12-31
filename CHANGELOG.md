@@ -28,6 +28,8 @@
 
 ### Fixed
 
+- `QPSx`/`QPDSx` `mult_poly` now multiplies in the partial flag ring, matching `*`. It no longer
+  reads full-flag quantum products as parabolic coefficients and adds spurious `q` terms (#200).
 - Symmetric-function atoms `e`, `E`, and `E_q`, and `elem_sym_poly`, now evaluate to 0 in negative
   degree, and `expand_func` on `h` no longer fails for lack of coefficient variables (#132).
 - `mult_poly` now preserves coefficient denominators in Schubert and Grothendieck rings.
