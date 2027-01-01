@@ -172,6 +172,9 @@ class PolynomialAlgebra(BaseRing):
         """Multiply two elements via the basis product rule."""
         if not isinstance(other, PolynomialAlgebraElement):
             return super().mul(elem, other)
+        # The same key can represent different polynomials in the two bases.
+        if other.ring._basis is not self._basis and other.ring.genset == self.genset:
+            other = other.change_basis(self._basis)
         ret = self.zero
         for k0, v0 in elem.items():
             for k, v in other.items():
