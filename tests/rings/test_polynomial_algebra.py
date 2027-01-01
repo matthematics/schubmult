@@ -84,6 +84,28 @@ def test_grove_monomial_conversion_preserves_beta(key):
         assert dict(converted) == monomials.from_expr(grove.expand(), length=len(key))
 
 
+def test_grove_product_preserves_beta():
+    from schubmult.abc import beta, x
+    from schubmult.rings.polynomial_algebra import GrovePolyBasis, PolynomialAlgebra
+
+    for b in (1, beta, 0, -1):
+        grove = PolynomialAlgebra(GrovePolyBasis(x, beta=b))
+        square = grove(0, 1) * grove(0, 1)
+        expected = {(0, 2): 1, (1, 1): 1}
+        if b != 0:
+            expected.update({(1, 2): b, (2, 1): b, (2, 2): b**2})
+        assert dict(square) == expected
+
+
+def test_grove_product_scales_multiplicities():
+    from schubmult.abc import beta, x
+    from schubmult.rings.polynomial_algebra import GrovePolyBasis, PolynomialAlgebra
+
+    grove = PolynomialAlgebra(GrovePolyBasis(x, beta=beta))
+    product = (3 * grove(0, 2)) * grove(0, 1)
+    assert product[2, 2] == 6 * beta
+
+
 def test_forest_slide_expansion():
     from schubmult.rings.polynomial_algebra import ForestPoly, FSlide
     from schubmult import Permutation
