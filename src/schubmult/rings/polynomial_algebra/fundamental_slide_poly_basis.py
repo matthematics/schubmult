@@ -245,6 +245,8 @@ class FundamentalSlidePolyBasis(PolynomialBasis):
 
     def product(self, key1, key2, coeff=S.One):
         """Multiply two fundamental slide keys using the slide product rule."""
+        if key1 and key2 and len(key1) != len(key2):
+            return {}
         return {c: v * coeff for c, v in slide_product(key1, key2).items()}
 
 

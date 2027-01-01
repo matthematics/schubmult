@@ -37,6 +37,9 @@
 
 ### Fixed
 
+- Native fundamental slide, glide, grove, and Lascoux products now give zero for
+  nonempty keys of different lengths. The standalone `slide_product` and `glide_product`
+  helpers still pad the shorter key (#237).
 - Editing a returned double-forest expansion no longer changes later basis conversions
   (#234). Glide, grove, and Lascoux products and polynomial coproducts also return independent
   results. Each coproduct belongs to the requesting algebra's tensor square.

@@ -334,9 +334,16 @@ def test_fundamental_slide_product():
     fslide = PolynomialAlgebra(FundamentalSlidePolyBasis(Sx.genset))
     for perm1 in perms:
         for perm2 in perms:
-            lhs = (fslide(*perm1.code) * fslide(*perm2.code)).expand().expand()
-            rhs = (fslide(*perm1.code).change_basis(MonomialBasis(Sx.genset)).expand() * fslide(*perm2.code).change_basis(MonomialBasis(Sx.genset)).expand()).expand().expand()
-            assert (lhs - rhs).expand() == 0
+            a, b = fslide(*perm1.code), fslide(*perm2.code)
+            assert dict((a * b).change_basis(MonomialBasis)) == dict(a.change_basis(MonomialBasis) * b.change_basis(MonomialBasis))
+
+
+def test_standalone_slide_and_glide_products_pad_shorter_keys():
+    from schubmult.rings.polynomial_algebra.fundamental_slide_poly_basis import slide_product
+    from schubmult.rings.polynomial_algebra.glide_poly_basis import glide_product
+
+    for product in (slide_product, glide_product):
+        assert product((1,), (1, 0)) == product((1, 0), (1,)) == {(2, 0): 1}
 
 
 def test_monomial_from_expr():
@@ -499,6 +506,17 @@ def test_basis_coproduct_matches_monomial_coproduct(basis):
     cprd = monom_elem.change_basis(basis).coproduct()
 
     assert PolynomialBasis.change_tensor_basis(cprd, MonomialBasis(x), MonomialBasis(x)).almosteq(monom_elem.coproduct())
+
+
+@pytest.mark.parametrize("basis", [FundamentalSlidePolyBasis, GlidePolyBasis, GrovePolyBasis, LascouxPolyBasis])
+def test_native_product_respects_ambient_length(basis):
+    from schubmult.abc import x
+
+    ring = PolynomialAlgebra(basis(x))
+    a, b = ring(1), ring(1, 0)
+    assert dict(a * b) == dict(b * a) == {}
+    assert dict(b * b) == {(2, 0): 1}
+    assert dict(ring.one * b) == dict(b * ring.one) == dict(b)
 
 
 @pytest.mark.parametrize("basis", [GlidePolyBasis, GrovePolyBasis, LascouxPolyBasis])

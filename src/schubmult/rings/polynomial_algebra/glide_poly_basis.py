@@ -169,6 +169,8 @@ class GlidePolyBasis(PolynomialBasis):
     @_cached_product
     def product(self, key1, key2, coeff=S.One):
         """Multiply two glide keys using the glide product rule."""
+        if key1 and key2 and len(key1) != len(key2):
+            return {}
         return {c: v * coeff for c, v in glide_product(key1, key2).items()}
 
     @property
