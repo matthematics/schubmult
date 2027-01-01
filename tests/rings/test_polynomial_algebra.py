@@ -10,6 +10,18 @@ def test_basic_forest():
     assert (ForestPoly(0, 2, 0, 1).expand() - (x[2] ** 2 * x[4] + x[1] * x[2] * x[4] + x[1] ** 2 * x[4] + x[2] ** 2 * x[3] + x[1] * x[2] * x[3] + x[1] ** 2 * x[3] + x[1] ** 2 * x[2] + x[1] * x[2] ** 2)).expand() == 0
 
 
+@pytest.mark.parametrize("key", [(0, 1), (0, 0, 2)])
+def test_grove_monomial_conversion_preserves_beta(key):
+    from schubmult.abc import beta, x
+    from schubmult.rings.polynomial_algebra import GrovePolyBasis, MonomialBasis, PolynomialAlgebra
+
+    monomials = MonomialBasis(x)
+    for b in (0, 1, beta):
+        grove = PolynomialAlgebra(GrovePolyBasis(x, beta=b))(*key)
+        converted = grove.change_basis(monomials)
+        assert dict(converted) == monomials.from_expr(grove.expand(), length=len(key))
+
+
 def test_forest_slide_expansion():
     from schubmult.rings.polynomial_algebra import ForestPoly, FSlide
     from schubmult import Permutation

@@ -55,8 +55,10 @@ class GrovePolyBasis(PolynomialBasis):
 
         dct = {}
         for wc in WCGraph.grove_wcs(key):
-            dct[wc.length_vector] = dct.get(wc.length_vector, 0) + 1
-        #dct = {pad_tuple(k, len(key)): v for k, v in genset_dict_from_expr(self._grove_poly(key), self.genset).items()}
+            coeff = self.beta ** wc.excess
+            if coeff != 0:
+                exponents = wc.length_vector
+                dct[exponents] = dct.get(exponents, 0) + coeff
         return dct
 
     def expand(self, dct):

@@ -35,6 +35,8 @@
 
 ### Fixed
 
+- Converting grove polynomials to monomials now weights each extra label by the configured
+  `beta` instead of always using `beta=1` (#233).
 - `PolynomialAlgebra` now converts the right operand to the left basis before adding or
   subtracting, including when double forests use different coefficient alphabets.
   Incompatible operands are rejected instead of combining unrelated keys (#238).
