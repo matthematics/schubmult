@@ -35,6 +35,8 @@
 
 ### Fixed
 
+- Conversion to the double-forest basis preserves each term's number of variables, so
+  mixed-alphabet products distribute over sums of different key lengths (#236).
 - Double and quantum double Schubert products now default missing secondary alphabets to `y`
   and `z`. Quantum products accept list-form permutations with or without the C++ extension,
   and `schubmult_q` omits zero coefficients produced by the recursion, like `schubmult_q_fast`.

@@ -105,6 +105,29 @@ def test_double_forest_mixed_product_with_unit_and_zero():
     assert dy.zero * rhs == dy.zero
 
 
+def test_double_forest_conversion_preserves_ambient_lengths():
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, Monomial
+
+    basis = DoubleForestPolyBasis(x, y)
+    short, long = Monomial(1), Monomial(1, 0)
+    element = Monomial.one + short - long
+    converted = element.change_basis(basis)
+    assert converted == Monomial.one.change_basis(basis) + short.change_basis(basis) - long.change_basis(basis)
+    assert converted.change_basis(Monomial._basis) == element
+
+
+def test_double_forest_mixed_product_distributes_over_lengths():
+    from schubmult.abc import x, y, z
+    from schubmult.rings.polynomial_algebra import DoubleForest, DoubleForestPolyBasis, PolynomialAlgebra
+
+    dz = PolynomialAlgebra(DoubleForestPolyBasis(x, z))
+    a, b, c = DoubleForest(1), dz(1), dz(1, 0)
+    product = a * (b + c)
+    assert product.ring is DoubleForest
+    assert dict(product) == dict(a * b + a * c) == {(2,): 1, (1,): y[2] - z[1]}
+
+
 def test_double_forest_same_coefficient_generators():
     from schubmult.abc import x, y
     from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, PolynomialAlgebra
@@ -156,7 +179,7 @@ def test_default_product_keeps_ambient_lengths_separate():
     from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis
 
     basis = DoubleForestPolyBasis(x, y)
-    # The inverse transition pads all keys in a batch to the longest key.
+    # Simulate an expansion containing the same monomial in two ambient lengths.
     with patch.object(basis, "transition_monomial", side_effect=[{(1,): 1, (1, 0): -1}, {(): 1}]):
         result = basis.product((1,), ())
     assert result == {(1,): 1, (0,): y[1], (1, 0): -1, (0, 0): -y[1]}
