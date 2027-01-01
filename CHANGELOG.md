@@ -20,6 +20,8 @@
 
 ### Changed
 
+- The default `PolynomialBasis.product` now combines monomial products before converting
+  back to the original basis, reducing conversions to one per ambient length (#229).
 - **Breaking: `monomial_schub` moved to `SingleSchubertRing`.** `Sx.monomial_schub`
   now returns permutation keys and handles unsorted exponents such as `(0, 1)` (#127).
   For a double Schubert ring `R`, pass the monomial directly, e.g. `R(x[2])`.

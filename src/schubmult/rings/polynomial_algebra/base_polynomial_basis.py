@@ -7,6 +7,7 @@ all have default implementations that route through the `MonomialBasis`.
 """
 
 from abc import ABC, abstractmethod
+from collections import defaultdict
 
 from schubmult.symbolic import S
 from schubmult.utils.perm_utils import add_perm_dict
@@ -119,17 +120,26 @@ class PolynomialBasis(ABC):
 
     def product(self, key1, key2, coeff=S.One):
         """Multiply two keys by transitioning to the monomial basis and back."""
-        from .monomial_basis import MonomialBasis
+        monomial = self.monomial_basis
+        to_monomial = self.transition(monomial)
+        left = to_monomial({key1: coeff})
+        right = to_monomial({key2: S.One})
 
-        mnb = MonomialBasis(genset=self.genset)
-        left = self.transition(mnb)({key1: coeff})
-        right = self.transition(mnb)({key2: S.One})
+        # Some inverse transitions pad every key to the longest key in the batch.
+        by_length = defaultdict(dict)
+        for j, v in right.items():
+            for i, u in left.items():
+                for key, value in monomial.product(i, j, v * u).items():
+                    batch = by_length[len(key)]
+                    batch[key] = batch.get(key, 0) + value
+                    if batch[key] == 0:
+                        del batch[key]
 
+        from_monomial = monomial.transition(self)
         ret = {}
-
-        for key_schub_right, v in right.items():
-            for key_schub_left, v2 in left.items():
-                ret = add_perm_dict(ret, mnb.transition(self)(mnb.product(key_schub_left, key_schub_right, v * v2)))
+        for batch in by_length.values():
+            if batch:
+                ret = add_perm_dict(ret, from_monomial(batch))
         return ret
 
     def __init__(self, genset, *args, **kwargs):  # noqa: ARG002

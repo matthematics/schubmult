@@ -115,6 +115,53 @@ def test_double_forest_same_coefficient_generators():
         assert lhs * rhs == dy(1, 1, 2) + dy(2, 0, 2)
 
 
+def test_double_forest_square_straightens_once():
+    from unittest.mock import patch
+
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis
+
+    basis = DoubleForestPolyBasis(x, y)
+    key = (0, 0, 2)
+    with patch.object(basis, "from_forest_dict", wraps=basis.from_forest_dict) as straighten:
+        square = basis.product(key, key)
+    assert straighten.call_count == 1
+    assert (basis.expand(square) - basis.basis_polynomial(key) ** 2).expand() == 0
+
+
+def test_default_product_matches_pairwise_transitions():
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, KeyPolyBasis
+    from schubmult.symbolic import S, expand
+    from schubmult.utils.perm_utils import add_perm_dict
+
+    key = (0, 1, 0)
+    for basis in (DoubleForestPolyBasis(x, y), KeyPolyBasis(x)):
+        monom = basis.monomial_basis
+        for a, b in [(key, key), ((), key), (key, ()), ((), ()), (key, (0, 1))]:
+            left = basis.transition(monom)({a: -2})
+            right = basis.transition(monom)({b: S.One})
+            expected = {}
+            for i, u in left.items():
+                for j, v in right.items():
+                    expected = add_perm_dict(expected, monom.transition(basis)(monom.product(i, j, u * v)))
+            actual = basis.product(a, b, coeff=-2)
+            assert all(expand(actual.get(k, 0) - expected.get(k, 0)) == 0 for k in actual.keys() | expected.keys())
+
+
+def test_default_product_keeps_ambient_lengths_separate():
+    from unittest.mock import patch
+
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis
+
+    basis = DoubleForestPolyBasis(x, y)
+    # The inverse transition pads all keys in a batch to the longest key.
+    with patch.object(basis, "transition_monomial", side_effect=[{(1,): 1, (1, 0): -1}, {(): 1}]):
+        result = basis.product((1,), ())
+    assert result == {(1,): 1, (0,): y[1], (1, 0): -1, (0, 0): -y[1]}
+
+
 def test_fundamental_slide_change_basis():
     from schubmult.rings.polynomial_algebra import FundamentalSlidePolyBasis, SchubertPolyBasis, MonomialBasis
     from schubmult import Sx, Permutation, PolynomialAlgebra
