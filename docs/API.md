@@ -20348,11 +20348,10 @@ The basis's generating set.
 #### coproduct\_on\_basis
 
 ```python
-@cache
 def coproduct_on_basis(key)
 ```
 
-Compute the coproduct of a single basis key in the tensor ring.
+Return a fresh coproduct element in this parent's tensor square.
 
 <a id="schubmult.rings.polynomial_algebra._core.PolynomialAlgebra.mul"></a>
 
@@ -20437,7 +20436,7 @@ Coerce a raw value into the coefficient domain.
 ## AntiSchubertPolyBasis Objects
 
 ```python
-class AntiSchubertPolyBasis(PolynomialBasis)
+class AntiSchubertPolyBasis(_SchubertRingBasis)
 ```
 
 Anti-Schubert polynomial basis.
@@ -20532,7 +20531,7 @@ all have default implementations that route through the `MonomialBasis`.
 ## PolynomialBasis Objects
 
 ```python
-class PolynomialBasis(ABC)
+class PolynomialBasis(ABC, metaclass=_BasisMeta)
 ```
 
 Abstract base class for polynomial algebra bases.
@@ -20540,6 +20539,10 @@ Abstract base class for polynomial algebra bases.
 Subclasses define how keys are represented, how to transition between
 bases, and how to expand elements into explicit polynomials. Default
 implementations delegate through the :class:`MonomialBasis`.
+
+Equivalent constructions with hashable parameters share a basis and its
+caches, even across distinct polynomial algebras. Treat basis parameters
+as immutable. Returned coefficient dictionaries are safe to edit.
 
 <a id="schubmult.rings.polynomial_algebra.base_polynomial_basis.PolynomialBasis.genset"></a>
 
@@ -20772,7 +20775,7 @@ Expand one double-forest basis key as a polynomial in x,t.
 def basis_forest_expansion(key, length)
 ```
 
-Expand one double-forest basis key into ForestPolyBasis in x.
+Return a fresh dict expanding one double-forest key into ForestPolyBasis in x.
 
 <a id="schubmult.rings.polynomial_algebra.elem_sym_poly_basis"></a>
 
@@ -21177,7 +21180,7 @@ Return a transition function from glide basis to *other_basis*.
 #### product
 
 ```python
-@cache
+@_cached_product
 def product(key1, key2, coeff=S.One)
 ```
 
@@ -21196,7 +21199,7 @@ since the degree ``inv(w) + d`` part of ``G_w`` carries ``beta^d``).
 ## GrothendieckPolyBasis Objects
 
 ```python
-class GrothendieckPolyBasis(PolynomialBasis)
+class GrothendieckPolyBasis(_SchubertRingBasis)
 ```
 
 Grothendieck polynomial basis at ``beta = 1``.
@@ -21372,7 +21375,7 @@ Transition from grove basis to monomial basis.
 #### product
 
 ```python
-@cache
+@_cached_product
 def product(key1, key2, coeff=S.One)
 ```
 
@@ -21578,7 +21581,7 @@ Return a transition function from Lascoux basis to *other_basis*.
 #### product
 
 ```python
-@cache
+@_cached_product
 def product(key1, key2, coeff=S.One)
 ```
 
@@ -21815,7 +21818,7 @@ Re-export hub for all polynomial basis classes.
 ## SchubertPolyBasis Objects
 
 ```python
-class SchubertPolyBasis(PolynomialBasis)
+class SchubertPolyBasis(_SchubertRingBasis)
 ```
 
 Schubert polynomial basis.

@@ -1,9 +1,7 @@
 """`GrovePolyBasis`: the grove polynomial basis (K-theoretic analogue of forest polynomials) of `PolynomialAlgebra`."""
 
-from functools import cache
-
 from schubmult.combinatorics.indexed_forests import grove_polynomial
-from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis
+from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis, _cached_product
 from schubmult.rings.printing import GenericPrintingTerm
 from schubmult.symbolic import S
 from schubmult.utils.perm_utils import add_perm_dict_with_coeff
@@ -82,7 +80,7 @@ class GrovePolyBasis(PolynomialBasis):
                     ret[wc.length_vector] = ret.get(wc.length_vector, 0) + v
         return ret
 
-    @cache
+    @_cached_product
     def product(self, key1, key2, coeff=S.One):
         """Multiply two grove keys using the glide product rule."""
         from ._core import PolynomialAlgebra

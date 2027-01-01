@@ -36,5 +36,5 @@ Expand one double-forest basis key as a polynomial in x,t.
 def basis_forest_expansion(key, length)
 ```
 
-Expand one double-forest basis key into ForestPolyBasis in x.
+Return a fresh dict expanding one double-forest key into ForestPolyBasis in x.
 

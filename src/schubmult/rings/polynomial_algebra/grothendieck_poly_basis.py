@@ -3,15 +3,20 @@ specialization ``beta = 1`` (without loss of generality: ``beta`` is recovered f
 since the degree ``inv(w) + d`` part of ``G_w`` carries ``beta^d``).
 """
 
+from typing import TYPE_CHECKING
+
 from schubmult.combinatorics.permutation import Permutation
 from schubmult.symbolic import S
 from schubmult.utils.perm_utils import add_perm_dict, add_perm_dict_with_coeff
 from schubmult.utils.tuple_utils import pad_tuple
 
-from .base_polynomial_basis import PolynomialBasis
+from .base_polynomial_basis import PolynomialBasis, _SchubertRingBasis
+
+if TYPE_CHECKING:
+    from ..schubert.grothendieck_ring import GrothendieckRing
 
 
-class GrothendieckPolyBasis(PolynomialBasis):
+class GrothendieckPolyBasis(_SchubertRingBasis):
     """Grothendieck polynomial basis at ``beta = 1``.
 
     Keys are ``(Permutation, length)`` pairs. Grothendieck polynomials form
@@ -19,6 +24,8 @@ class GrothendieckPolyBasis(PolynomialBasis):
     dual to the :class:`GrothendieckBasis` of the free algebra. The ``beta`` parameter
     is set to 1 without loss of generality (see the module docstring).
     """
+    ring: "GrothendieckRing"
+
     def __hash__(self):
         return hash(("schoobooponk", self.ring))
 
@@ -42,28 +49,11 @@ class GrothendieckPolyBasis(PolynomialBasis):
             return (x, len(x.trimcode))
         return tuple(x)
 
-    def __init__(self, genset=None, ring=None):
-        from .monomial_basis import MonomialBasis
+    @staticmethod
+    def _default_ring(genset):
+        from ..schubert.grothendieck_ring import GrothendieckRing, Gx
 
-        if ring is not None:
-            self.ring = ring
-            working_genset = self.ring.genset
-        elif hasattr(genset, "from_dict") and hasattr(genset, "genset"):
-            self.ring = genset
-            working_genset = self.ring.genset
-        else:
-            if genset is None:
-                from ..schubert.grothendieck_ring import GrothendieckRing, Gx
-
-                self.ring = GrothendieckRing(genset=Gx.genset, beta=1)
-                working_genset = self.ring.genset
-            else:
-                from ..schubert.grothendieck_ring import GrothendieckRing
-                self.ring = GrothendieckRing(genset, beta=1)
-                working_genset = genset
-
-        super().__init__(genset=working_genset)
-        self._monomial_basis = MonomialBasis(genset=self.genset)
+        return GrothendieckRing(Gx.genset if genset is None else genset, beta=1)
 
     def product(self, key1, key2, coeff=S.One):
         """Multiply two Grothendieck keys with the ``grothmult_py`` kernel at ``beta = 1``."""

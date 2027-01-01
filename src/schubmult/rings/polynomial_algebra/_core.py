@@ -8,7 +8,7 @@ pre-built instances for other bases (``Schub``, ``Key``, ``FSlide``, ...) live i
 the package ``__init__``.
 """
 
-from functools import cache
+from functools import cached_property
 
 import schubmult.abc as abc
 from schubmult.symbolic import (
@@ -165,11 +165,25 @@ class PolynomialAlgebra(BaseRing):
         """The basis's generating set."""
         return self._basis.genset
 
-    @cache
+    @cached_property
+    def _tensor_square(self):
+        return self @ self
+
+    @cached_property
+    def _coproduct_cache(self):
+        # A third-party basis need only implement coproduct(), not the shared cache.
+        return self._basis._coproduct_cache if isinstance(self._basis, PolynomialBasis) else {}
+
     def coproduct_on_basis(self, key):
-        """Compute the coproduct of a single basis key in the tensor ring."""
-        T = self @ self
-        return T.from_dict(self._basis.coproduct(key))
+        """Return a fresh coproduct element in this parent's tensor square."""
+        row = self._coproduct_cache.get(key)
+        if row is None:
+            result = self._tensor_square.from_dict(self._basis.coproduct(key))
+            self._coproduct_cache[key] = dict(result)
+            return result
+        result = self._tensor_square.zero
+        result.update(row)
+        return result
 
     def _coerce_add(self, other):
         if not isinstance(other.ring, PolynomialAlgebra):
@@ -196,7 +210,12 @@ class PolynomialAlgebra(BaseRing):
         ret = self.zero
         for k0, v0 in elem.items():
             for k, v in other.items():
-                ret += self.from_dict(self._basis.product(k0, k, v * v0))
+                for key, coeff in self._basis.product(k0, k, v * v0).items():
+                    total = ret.get(key, 0) + coeff
+                    if total == S.Zero:
+                        ret.pop(key, None)
+                    else:
+                        ret[key] = total
         return ret
 
     def to_domain(self):

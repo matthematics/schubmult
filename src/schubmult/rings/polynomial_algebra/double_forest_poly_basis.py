@@ -55,7 +55,10 @@ class DoubleForestPolyBasis(PolynomialBasis):
         return self._basis_poly_cache[k]
 
     def basis_forest_expansion(self, key, length):
-        """Expand one double-forest basis key into ForestPolyBasis in x."""
+        """Return a fresh dict expanding one double-forest key into ForestPolyBasis in x."""
+        return self._basis_forest_expansion(key, length).copy()
+
+    def _basis_forest_expansion(self, key, length):
         from schubmult.rings.polynomial_algebra import ForestPolyBasis, PolynomialAlgebra
 
         k = self.as_key(key)
@@ -95,7 +98,7 @@ class DoubleForestPolyBasis(PolynomialBasis):
                     continue
                 out[key] = expand(out.get(key, 0) + coeff)
 
-                df_as_forest = self.basis_forest_expansion(key, length)
+                df_as_forest = self._basis_forest_expansion(key, length)
                 residual = add_perm_dict_with_coeff(residual, df_as_forest, coeff=-coeff)
                 residual = self._pad_and_combine(residual, length)
                 progressed = True
@@ -128,7 +131,7 @@ class DoubleForestPolyBasis(PolynomialBasis):
         res = {}
         for k, v in dct.items():
             len_k = len(k)
-            as_forest = self.basis_forest_expansion(k, length=len_k)
+            as_forest = self._basis_forest_expansion(k, length=len_k)
             res = add_perm_dict_with_coeff(res, as_forest, coeff=v)
         return res
 

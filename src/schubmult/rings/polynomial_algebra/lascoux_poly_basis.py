@@ -1,9 +1,7 @@
 """`LascouxPolyBasis`: the Lascoux polynomial (K-theoretic key polynomial) basis of `PolynomialAlgebra`."""
 
-from functools import cache
-
 from schubmult.combinatorics.permutation import uncode
-from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis
+from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis, _cached_product
 from schubmult.rings.printing import GenericPrintingTerm
 from schubmult.symbolic import S
 from schubmult.utils.perm_utils import add_perm_dict_with_coeff
@@ -108,7 +106,7 @@ class LascouxPolyBasis(PolynomialBasis):
 
         return lambda x: PolynomialBasis.compose_transition(self._monomial_basis.transition(other_basis), self.transition_monomial(x))
 
-    @cache
+    @_cached_product
     def product(self, key1, key2, coeff=S.One):
         """Multiply two Lascoux keys using the Lascoux product rule."""
         from ._core import PolynomialAlgebra

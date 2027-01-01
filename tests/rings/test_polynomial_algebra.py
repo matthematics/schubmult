@@ -1,6 +1,68 @@
 import operator
+from unittest.mock import patch
 
 import pytest
+
+
+def test_polynomial_basis_interning():
+    from schubmult.abc import beta, x, y, z
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, GrovePolyBasis, MonomialBasis
+
+    assert MonomialBasis(x) is MonomialBasis(genset=x)
+    assert MonomialBasis(x) is not MonomialBasis(y)
+    assert GrovePolyBasis(x) is GrovePolyBasis(genset=x, beta=1)
+    assert GrovePolyBasis(x, beta) is not GrovePolyBasis(x)
+
+    basis = DoubleForestPolyBasis(x, y)
+    assert basis is DoubleForestPolyBasis(n=None, coeff_genset=y, genset=x)
+    assert basis is not DoubleForestPolyBasis(z, y)
+    assert basis is not DoubleForestPolyBasis(x, z)
+    assert basis is not DoubleForestPolyBasis(x, y, n=3)
+
+
+def test_polynomial_basis_ring_aliases():
+    from schubmult import DSx, Gx, Sx
+    from schubmult.abc import x
+    from schubmult.rings.polynomial_algebra import CompositionSchubertPolyBasis, GrothendieckPolyBasis, SchubertPolyBasis, SepDescPolyBasis
+    from schubmult.rings.polynomial_algebra.anti_schubert_poly_basis import AntiSchubertPolyBasis
+
+    double = DSx([]).ring
+    for basis in (SchubertPolyBasis, AntiSchubertPolyBasis, CompositionSchubertPolyBasis):
+        assert basis() is basis(x) is basis(Sx) is basis(ring=Sx)
+        assert basis(x, ring=double) is basis(double)
+        assert basis(double) is not basis(Sx)
+    assert CompositionSchubertPolyBasis(x) is not SchubertPolyBasis(x)
+    assert GrothendieckPolyBasis() is GrothendieckPolyBasis(x)
+    assert GrothendieckPolyBasis(Gx) is GrothendieckPolyBasis(ring=Gx)
+    assert GrothendieckPolyBasis(Gx) is not GrothendieckPolyBasis(x)
+    assert SepDescPolyBasis(2) is SepDescPolyBasis(k=2, ring=Sx)
+    assert SepDescPolyBasis(2) is not SepDescPolyBasis(3)
+    assert SepDescPolyBasis(2) is not SepDescPolyBasis(2, double)
+
+
+def test_basis_subclass_uses_its_own_constructor_parameters():
+    from schubmult.abc import x
+    from schubmult.rings.polynomial_algebra import SchubertPolyBasis
+
+    class FlaggedBasis(SchubertPolyBasis):
+        def __init__(self, genset, *, flag=1):
+            super().__init__(genset)
+            self.flag = flag
+
+    assert FlaggedBasis(x) is FlaggedBasis(genset=x, flag=1)
+    assert FlaggedBasis(x) is not FlaggedBasis(x, flag=2)
+
+
+def test_mutable_alphabets_are_not_interned():
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import MonomialBasis, PolynomialAlgebra
+
+    variables = [0, x[1], x[2]]
+    first = PolynomialAlgebra(MonomialBasis(variables))
+    second = PolynomialAlgebra(MonomialBasis(genset=variables.copy()))
+    variables[2] = y[2]
+    assert first(0, 1).expand() == y[2]
+    assert second(0, 1).expand() == x[2]
 
 
 def test_basic_forest():
@@ -131,7 +193,9 @@ def test_double_forest_mixed_coefficient_generators():
 
     # The one-node forest in the z alphabet is x_1 - z_1, not x_1 - y_1.
     expected_poly = a.expand() * (x[1] - z[1])
-    product = a * b
+    with patch.object(b, "change_basis", wraps=b.change_basis) as convert:
+        product = a * b
+    convert.assert_called_once_with(dy._basis)
     assert dict(product) == {(0, 1, 2): y[1] - z[1], (1, 1, 2): 1, (2, 0, 2): 1}
     for result, ring in [(product, dy), (b * a, dz)]:
         assert result.ring is ring
@@ -177,14 +241,35 @@ def test_double_forest_same_coefficient_generators():
     from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, PolynomialAlgebra
 
     dy = PolynomialAlgebra(DoubleForestPolyBasis(x, y))
-    a, b = dy(0, 1, 2), dy(1, 0, 0)
+    other = PolynomialAlgebra(DoubleForestPolyBasis(genset=x, coeff_genset=y))
+    a, b = dy(0, 1, 2), other(1, 0, 0)
     for lhs, rhs in [(a, b), (b, a)]:
-        assert lhs * rhs == dy(1, 1, 2) + dy(2, 0, 2)
+        with patch.object(rhs, "change_basis", wraps=rhs.change_basis) as convert:
+            result = lhs * rhs
+        convert.assert_not_called()
+        assert result.ring is lhs.ring
+        assert result == dy(1, 1, 2) + dy(2, 0, 2)
+
+
+def test_double_forest_cached_expansions_are_isolated():
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, ForestPolyBasis, PolynomialAlgebra
+
+    basis = DoubleForestPolyBasis(x, y, n=3)
+    key = (1, 0)
+    expected = {(0, 0): -y[1], key: 1}
+    for _ in range(2):
+        row = basis.basis_forest_expansion(key, length=2)
+        assert row == expected
+        row.clear()
+
+    with patch.object(DoubleForestPolyBasis, "__init__", side_effect=AssertionError("reinitialized basis")):
+        other = DoubleForestPolyBasis(x, y, 3)
+    assert other is basis
+    assert dict(PolynomialAlgebra(other)(key).change_basis(ForestPolyBasis(x))) == expected
 
 
 def test_double_forest_square_straightens_once():
-    from unittest.mock import patch
-
     from schubmult.abc import x, y
     from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis
 
@@ -217,8 +302,6 @@ def test_default_product_matches_pairwise_transitions():
 
 
 def test_default_product_keeps_ambient_lengths_separate():
-    from unittest.mock import patch
-
     from schubmult.abc import x, y
     from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis
 
@@ -416,6 +499,30 @@ def test_basis_coproduct_matches_monomial_coproduct(basis):
     cprd = monom_elem.change_basis(basis).coproduct()
 
     assert PolynomialBasis.change_tensor_basis(cprd, MonomialBasis(x), MonomialBasis(x)).almosteq(monom_elem.coproduct())
+
+
+@pytest.mark.parametrize("basis", [GlidePolyBasis, GrovePolyBasis, LascouxPolyBasis])
+def test_cached_basis_products_are_isolated(basis):
+    from schubmult.abc import x
+    from schubmult.symbolic import S
+
+    key = (1, 0)
+    b = basis(x)
+    elem = PolynomialAlgebra(b)(key)
+    b.product(key, key, S.One).clear()
+    assert dict(elem * elem) == {(2, 0): 1}
+
+
+def test_cached_coproduct_uses_the_requesting_parent():
+    from schubmult.abc import x
+
+    basis = MonomialBasis(x)
+    left, right = PolynomialAlgebra(basis), PolynomialAlgebra(basis)
+    key = (1, 0)
+    left.coproduct_on_basis(key).clear()
+    result = right.coproduct_on_basis(key)
+    assert dict(result) == {((), key): 1, ((1,), (0,)): 1, (key, ()): 1}
+    assert all(factor is right for factor in result.ring.rings)
 
 
 def test_monomial_coproduct_deconcatenates():

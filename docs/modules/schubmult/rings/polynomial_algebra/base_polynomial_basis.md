@@ -14,7 +14,7 @@ all have default implementations that route through the `MonomialBasis`.
 ## PolynomialBasis Objects
 
 ```python
-class PolynomialBasis(ABC)
+class PolynomialBasis(ABC, metaclass=_BasisMeta)
 ```
 
 Abstract base class for polynomial algebra bases.
@@ -22,6 +22,10 @@ Abstract base class for polynomial algebra bases.
 Subclasses define how keys are represented, how to transition between
 bases, and how to expand elements into explicit polynomials. Default
 implementations delegate through the :class:`MonomialBasis`.
+
+Equivalent constructions with hashable parameters share a basis and its
+caches, even across distinct polynomial algebras. Treat basis parameters
+as immutable. Returned coefficient dictionaries are safe to edit.
 
 <a id="schubmult.rings.polynomial_algebra.base_polynomial_basis.PolynomialBasis.genset"></a>
 

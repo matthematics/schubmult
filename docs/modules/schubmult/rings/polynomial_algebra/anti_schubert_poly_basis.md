@@ -9,7 +9,7 @@
 ## AntiSchubertPolyBasis Objects
 
 ```python
-class AntiSchubertPolyBasis(PolynomialBasis)
+class AntiSchubertPolyBasis(_SchubertRingBasis)
 ```
 
 Anti-Schubert polynomial basis.
