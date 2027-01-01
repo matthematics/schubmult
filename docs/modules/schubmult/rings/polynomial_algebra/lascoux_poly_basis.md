@@ -94,7 +94,7 @@ Return a transition function from Lascoux basis to *other_basis*.
 #### product
 
 ```python
-@cache
+@_cached_product
 def product(key1, key2, coeff=S.One)
 ```
 

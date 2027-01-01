@@ -11,7 +11,7 @@ since the degree ``inv(w) + d`` part of ``G_w`` carries ``beta^d``).
 ## GrothendieckPolyBasis Objects
 
 ```python
-class GrothendieckPolyBasis(PolynomialBasis)
+class GrothendieckPolyBasis(_SchubertRingBasis)
 ```
 
 Grothendieck polynomial basis at ``beta = 1``.

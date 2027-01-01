@@ -59,11 +59,14 @@ class SepDescPolyBasis(PolynomialBasis):
     def as_key(self, x):
         return (Permutation(x[0]), Permutation(x[1]), self.k)
 
+    @classmethod
+    def _normalize_parameters(cls, parameters):
+        if "ring" in parameters and parameters["ring"] is None:
+            parameters["ring"] = Sx
+
     def __init__(self, k, ring=None):
         self._k = k
-        self.ring = ring
-        if self.ring is None:
-            self.ring = Sx([]).ring
+        self.ring = Sx if ring is None else ring
 
     @cached_property
     def monomial_basis(self):

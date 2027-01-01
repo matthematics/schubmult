@@ -9,7 +9,7 @@
 ## SchubertPolyBasis Objects
 
 ```python
-class SchubertPolyBasis(PolynomialBasis)
+class SchubertPolyBasis(_SchubertRingBasis)
 ```
 
 Schubert polynomial basis.

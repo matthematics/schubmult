@@ -20,6 +20,8 @@
 
 ### Changed
 
+- Equivalent polynomial bases now share an instance and its caches. Multiplying elements
+  of independently constructed algebras in the same basis skips a redundant conversion (#227).
 - The default `PolynomialBasis.product` now combines monomial products before converting
   back to the original basis, reducing conversions to one per ambient length (#229).
 - **Breaking: `monomial_schub` moved to `SingleSchubertRing`.** `Sx.monomial_schub`
@@ -35,6 +37,9 @@
 
 ### Fixed
 
+- Editing a returned double-forest expansion no longer changes later basis conversions
+  (#234). Glide, grove, and Lascoux products and polynomial coproducts also return independent
+  results. Each coproduct belongs to the requesting algebra's tensor square.
 - Converting grove polynomials to monomials now weights each extra label by the configured
   `beta` instead of always using `beta=1` (#233).
 - `PolynomialAlgebra` now converts the right operand to the left basis before adding or
