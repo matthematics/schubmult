@@ -33,6 +33,10 @@
 
 ### Fixed
 
+- Double and quantum double Schubert products now default missing secondary alphabets to `y`
+  and `z`. Quantum products accept list-form permutations with or without the C++ extension,
+  and `schubmult_q` omits zero coefficients produced by the recursion, like `schubmult_q_fast`.
+  Both classical Pieri kernels raise `ValueError` for negative `k` (#118).
 - `Sx`/`DSx` `isobaric_perm(w, beta)` now applies $\pi_w$ rather than $\pi_{w^{-1}}$, matching
   `divdiff_perm(w)` at `beta=0` (#198).
 - `QPSx`/`QPDSx` `mult_poly` now multiplies in the partial flag ring, matching `*`. It no longer

@@ -39,6 +39,22 @@ def test_schubmult_q_double_identity_v_empty():
     assert _same(schubmult_q_double(d, Permutation([1, 2]), y, z), d)
 
 
+@pytest.mark.parametrize("multiply", [schubmult_double, schubmult_q_double, schubmult_q_double_fast])
+def test_double_default_alphabets(multiply):
+    u = Permutation([2, 1])
+    expected = {u: y[2] - z[1], Permutation([3, 1, 2]): 1}
+    if multiply is not schubmult_double:
+        expected[Permutation([])] = q[1]
+    assert multiply({u: 1}, [2, 1]) == expected
+    assert multiply({u: 1}, u, var2=zero) == {**expected, u: -z[1]}
+    assert multiply({u: 1}, u, var3=zero) == {**expected, u: y[2]}
+
+
+def test_quantum_double_pair_default_alphabets():
+    u = Permutation([2, 1])
+    assert qdouble.schubmult_q_double_pair(u, u) == schubmult_q_double_fast({u: 1}, u, y, z, q)
+
+
 def test_schubmult_q_double_fast_matches_reference():
     for u in S3:
         for v in S3:

@@ -57,7 +57,7 @@ def classical_theta_pieri(v: SignedPermutation, k: int,
 ``theta^{(k)}_p C_v`` in the single type C basis, ``theta^{(k)}_p = [t^p] Q(t) prod_{i <= k} (1 + x_i t)``.
 
 The coefficient of ``C_w`` counts chains of Bruhat covers from ``v`` to ``w`` with strictly increasing
-incoming letters in ``A_k = {-w(i) : i > k}``. ``k = 0`` gives ``Q_p C_v``.
+incoming letters in ``A_k = {-w(i) : i > k}``. ``k`` must be nonnegative; ``k = 0`` gives ``Q_p C_v``.
 
 <a id="schubmult.mult.classical_single.classical_elem_sym_pieri"></a>
 
@@ -73,7 +73,7 @@ def classical_elem_sym_pieri(v: SignedPermutation,
 ``e_p(x_1, ..., x_k) X_v`` in the single type ``typ`` basis.
 
 In types B and C this is a signed sum of `classical_theta_pieri` moves; in type D it iterates the
-Chevalley formula.
+Chevalley formula. ``k`` must be nonnegative.
 
 <a id="schubmult.mult.classical_single.schubmult_classical_py"></a>
 

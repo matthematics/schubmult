@@ -134,6 +134,7 @@ def _schubmult_q_fast_python(perm_dict, v, q_var=_vars.q_var):
 
     Omit explicit zero coefficients produced by the recursion, as in the compiled kernel.
     """
+    v = Permutation(v)
     if v.inv == 0:
         return perm_dict
     th = (~v).medium_theta()
@@ -246,6 +247,7 @@ def schubmult_q(perm_dict, v):
         dict: Coefficient dict ``{Permutation: coeff}``, polynomial in the
         default quantum parameters ``q``.
     """
+    v = Permutation(v)
     th = (~v).strict_theta()
     mu = uncode(th)
     vmu = v * mu
@@ -290,4 +292,4 @@ def schubmult_q(perm_dict, v):
             {ep: vpathsums[ep].get(toget, 0) for ep in vpathsums},
             ret_dict,
         )
-    return ret_dict
+    return {w: c for w, c in ret_dict.items() if c != 0}

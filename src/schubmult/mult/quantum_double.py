@@ -198,6 +198,8 @@ def nil_hecke(perm_dict, v, n, var2=None, var3=None):
 @cache
 def schubmult_q_double_pair(perm1, perm2, var2=None, var3=None, q_var=None):
     """``schubmult_q_double_fast`` specialized to a single ``perm1`` with coefficient 1, cached."""
+    if q_var is None:
+        q_var = _vars.q_var
     return schubmult_q_double_fast({perm1: 1}, perm2, var2, var3, q_var)
 
 
@@ -520,14 +522,17 @@ def schubmult_q_double(perm_dict, v, var2=None, var3=None, q_var=_vars.q_var):
 
     Args:
         perm_dict: Mapping ``{Permutation: coeff}``.
-        v: Permutation to multiply by.
-        var2: Secondary alphabet attached to ``perm_dict``'s permutations.
-        var3: Secondary alphabet attached to ``v``.
+        v: Permutation (or array-form list) to multiply by.
+        var2: Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+        var3: Secondary alphabet attached to ``v`` (default ``z``).
         q_var: Quantum parameter generating set.
 
     Returns:
         dict: Coefficient dict ``{Permutation: coeff}``.
     """
+    var2 = _vars.var2 if var2 is None else var2
+    var3 = _vars.var3 if var3 is None else var3
+    v = Permutation(v)
     if v == Permutation([1, 2]):
         return perm_dict
     th = (~v).strict_theta()
@@ -602,15 +607,15 @@ def schubmult_q_double_dict_fast(perm_dict1, perm_dict2, var2=None, var3=None, q
 def schubmult_q_double_fast(perm_dict, v, var2=None, var3=None, q_var=_vars.q_var, probabilistic=False):
     """Multiply ``sum_u coeff_u S_u(x, var2)`` by the quantum double Schubert polynomial ``S_v(x, var3)``.
 
-    Dispatches to the compiled ``schubmult_cpp`` kernel when available (and both secondary
-    alphabets are given), falling back to ``_schubmult_q_double_fast_python`` (the
+    Dispatches to the compiled ``schubmult_cpp`` kernel when available,
+    falling back to ``_schubmult_q_double_fast_python`` (the
     ``medium_theta``-based recursion with merged equal-length layers) otherwise.
 
     Args:
         perm_dict: Mapping ``{Permutation: coeff}``.
-        v: Permutation to multiply by.
-        var2: Secondary alphabet attached to ``perm_dict``'s permutations.
-        var3: Secondary alphabet attached to ``v``.
+        v: Permutation (or array-form list) to multiply by.
+        var2: Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+        var3: Secondary alphabet attached to ``v`` (default ``z``).
         q_var: Quantum parameter generating set.
         probabilistic: Drop intermediate states (and output terms) whose coefficient
             vanishes at two random points of a prime field -- zero as a polynomial up to a
@@ -620,7 +625,9 @@ def schubmult_q_double_fast(perm_dict, v, var2=None, var3=None, q_var=_vars.q_va
     Returns:
         dict: Coefficient dict ``{Permutation: coeff}``.
     """
-    if _accel.available and var2 is not None and var3 is not None:
+    var2 = _vars.var2 if var2 is None else var2
+    var3 = _vars.var3 if var3 is None else var3
+    if _accel.available:
         ret = _accel.schubmult_q_double_fast(perm_dict, v, var2, var3, q_var, probabilistic)
         if ret is not None:
             return ret
@@ -629,6 +636,7 @@ def schubmult_q_double_fast(perm_dict, v, var2=None, var3=None, q_var=_vars.q_va
 
 def _schubmult_q_double_fast_python(perm_dict, v, var2=None, var3=None, q_var=_vars.q_var, probabilistic=False):
     """Pure-Python implementation of ``schubmult_q_double_fast``; see there for the contract."""
+    v = Permutation(v)
     if v == Permutation([1, 2]):
         return perm_dict
     th = (~v).medium_theta()

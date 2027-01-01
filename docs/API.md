@@ -11503,7 +11503,7 @@ def classical_theta_pieri(v: SignedPermutation, k: int,
 ``theta^{(k)}_p C_v`` in the single type C basis, ``theta^{(k)}_p = [t^p] Q(t) prod_{i <= k} (1 + x_i t)``.
 
 The coefficient of ``C_w`` counts chains of Bruhat covers from ``v`` to ``w`` with strictly increasing
-incoming letters in ``A_k = {-w(i) : i > k}``. ``k = 0`` gives ``Q_p C_v``.
+incoming letters in ``A_k = {-w(i) : i > k}``. ``k`` must be nonnegative; ``k = 0`` gives ``Q_p C_v``.
 
 <a id="schubmult.mult.classical_single.classical_elem_sym_pieri"></a>
 
@@ -11519,7 +11519,7 @@ def classical_elem_sym_pieri(v: SignedPermutation,
 ``e_p(x_1, ..., x_k) X_v`` in the single type ``typ`` basis.
 
 In types B and C this is a signed sum of `classical_theta_pieri` moves; in type D it iterates the
-Chevalley formula.
+Chevalley formula. ``k`` must be nonnegative.
 
 <a id="schubmult.mult.classical_single.schubmult_classical_py"></a>
 
@@ -11714,17 +11714,16 @@ def schubmult_double(perm_dict, v, var2=None, var3=None, probabilistic=False)
 
 Multiply ``sum_u coeff_u S_u(x, var2)`` by the double Schubert polynomial ``S_v(x, var3)``.
 
-Dispatches to the compiled ``schubmult_cpp`` kernel when available (and both
-secondary alphabets are given), falling back to the pure-Python
-implementation ``_schubmult_double_python`` otherwise.
+Dispatches to the compiled ``schubmult_cpp`` kernel when available, falling
+back to the pure-Python implementation ``_schubmult_double_python`` otherwise.
 
 **Arguments**:
 
 - `perm_dict` - Mapping ``{Permutation: coeff}``.
 - `v` - Permutation (or array-form list) indexing the Schubert polynomial to
   multiply by.
-- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
-- `var3` - Secondary alphabet attached to ``v``.
+- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+- `var3` - Secondary alphabet attached to ``v`` (default ``z``).
 - `probabilistic` - Drop intermediate states (and output terms) whose coefficient
   vanishes at two random points of a prime field -- zero as a polynomial up to a
   probability of error around ``1e-26`` (see :mod:`schubmult.mult._shadow`). The
@@ -13580,9 +13579,9 @@ individually. Results agree with ``schubmult_q_double_fast``.
 **Arguments**:
 
 - `perm_dict` - Mapping ``{Permutation: coeff}``.
-- `v` - Permutation to multiply by.
-- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
-- `var3` - Secondary alphabet attached to ``v``.
+- `v` - Permutation (or array-form list) to multiply by.
+- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+- `var3` - Secondary alphabet attached to ``v`` (default ``z``).
 - `q_var` - Quantum parameter generating set.
   
 
@@ -13621,16 +13620,16 @@ def schubmult_q_double_fast(perm_dict,
 
 Multiply ``sum_u coeff_u S_u(x, var2)`` by the quantum double Schubert polynomial ``S_v(x, var3)``.
 
-Dispatches to the compiled ``schubmult_cpp`` kernel when available (and both secondary
-alphabets are given), falling back to ``_schubmult_q_double_fast_python`` (the
+Dispatches to the compiled ``schubmult_cpp`` kernel when available,
+falling back to ``_schubmult_q_double_fast_python`` (the
 ``medium_theta``-based recursion with merged equal-length layers) otherwise.
 
 **Arguments**:
 
 - `perm_dict` - Mapping ``{Permutation: coeff}``.
-- `v` - Permutation to multiply by.
-- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
-- `var3` - Secondary alphabet attached to ``v``.
+- `v` - Permutation (or array-form list) to multiply by.
+- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+- `var3` - Secondary alphabet attached to ``v`` (default ``z``).
 - `q_var` - Quantum parameter generating set.
 - `probabilistic` - Drop intermediate states (and output terms) whose coefficient
   vanishes at two random points of a prime field -- zero as a polynomial up to a
