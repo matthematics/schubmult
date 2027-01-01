@@ -65,6 +65,56 @@ def test_forest_product():
     assert ((ForestPoly(0, 2, 0, 1).expand() * ForestPoly(2, 0, 0, 2).expand()).expand() - expected_result.expand()).expand() == 0
 
 
+def test_product_in_different_bases_over_the_same_generators():
+    from schubmult.abc import x
+    from schubmult.rings.polynomial_algebra import ForestPoly, Monomial
+
+    monomial, forest = Monomial(0, 1), ForestPoly(0, 1)
+    expected = x[2] * (x[1] + x[2])
+    for lhs, rhs in [(monomial, forest), (forest, monomial)]:
+        result = lhs * rhs
+        assert result.ring is lhs.ring
+        assert (result.expand() - expected).expand() == 0
+
+
+def test_double_forest_mixed_coefficient_generators():
+    from schubmult.abc import x, y, z
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, PolynomialAlgebra
+
+    dy = PolynomialAlgebra(DoubleForestPolyBasis(x, y))
+    dz = PolynomialAlgebra(DoubleForestPolyBasis(x, z))
+    a, b = dy(0, 1, 2), dz(1, 0, 0)
+
+    # The one-node forest in the z alphabet is x_1 - z_1, not x_1 - y_1.
+    expected_poly = a.expand() * (x[1] - z[1])
+    product = a * b
+    assert dict(product) == {(0, 1, 2): y[1] - z[1], (1, 1, 2): 1, (2, 0, 2): 1}
+    for result, ring in [(product, dy), (b * a, dz)]:
+        assert result.ring is ring
+        assert (result.expand() - expected_poly).expand() == 0
+
+
+def test_double_forest_mixed_product_with_unit_and_zero():
+    from schubmult.abc import x, y, z
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, PolynomialAlgebra
+
+    dy = PolynomialAlgebra(DoubleForestPolyBasis(x, y))
+    dz = PolynomialAlgebra(DoubleForestPolyBasis(x, z))
+    rhs = 2 * dz(1, 0, 0) + dz.one
+    assert ((dy.one * rhs).expand() - (2 * (x[1] - z[1]) + 1)).expand() == 0
+    assert dy.zero * rhs == dy.zero
+
+
+def test_double_forest_same_coefficient_generators():
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, PolynomialAlgebra
+
+    dy = PolynomialAlgebra(DoubleForestPolyBasis(x, y))
+    a, b = dy(0, 1, 2), dy(1, 0, 0)
+    for lhs, rhs in [(a, b), (b, a)]:
+        assert lhs * rhs == dy(1, 1, 2) + dy(2, 0, 2)
+
+
 def test_fundamental_slide_change_basis():
     from schubmult.rings.polynomial_algebra import FundamentalSlidePolyBasis, SchubertPolyBasis, MonomialBasis
     from schubmult import Sx, Permutation, PolynomialAlgebra
