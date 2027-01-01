@@ -1,3 +1,5 @@
+import operator
+
 import pytest
 
 
@@ -63,6 +65,36 @@ def test_forest_product():
     assert prod == expected_result
     assert (prod.expand() - expected_result.expand()).expand() == 0
     assert ((ForestPoly(0, 2, 0, 1).expand() * ForestPoly(2, 0, 0, 2).expand()).expand() - expected_result.expand()).expand() == 0
+
+
+@pytest.mark.parametrize("operation", [operator.add, operator.sub])
+def test_mixed_basis_add_sub(operation):
+    from schubmult.abc import x, z
+    from schubmult.rings.polynomial_algebra import DoubleForest, DoubleForestPolyBasis, ForestPoly, Monomial, PolynomialAlgebra
+    from schubmult.symbolic import expand
+
+    dz = PolynomialAlgebra(DoubleForestPolyBasis(x, z))
+    for a, b in ((Monomial(0, 1), ForestPoly(0, 1)), (DoubleForest(1), dz(1))):
+        for lhs, rhs in ((a, b), (b, a)):
+            result = operation(lhs, rhs)
+            assert result.ring is lhs.ring
+            assert dict(result) == dict(operation(lhs, rhs.change_basis(lhs.ring._basis)))
+            assert expand(result.expand() - operation(lhs.expand(), rhs.expand())) == 0
+
+
+@pytest.mark.parametrize("operation", [operator.add, operator.sub])
+def test_mixed_basis_add_sub_reject_incompatible_operands(operation):
+    from schubmult import Sx
+    from schubmult.abc import x, z
+    from schubmult.rings.polynomial_algebra import ElemSymPolyBasis, ForestPoly, Monomial, MonomialBasis, PolynomialAlgebra
+
+    for other in (PolynomialAlgebra(MonomialBasis(z))(0, 1), Sx([2, 1])):
+        with pytest.raises(TypeError):
+            operation(Monomial(0, 1), other)
+
+    elementary = PolynomialAlgebra(ElemSymPolyBasis(x))((0, 1), 2)
+    with pytest.raises(TypeError, match="ElemSymPolyBasis.*ForestPolyBasis"):
+        operation(ForestPoly(0, 1), elementary)
 
 
 def test_product_in_different_bases_over_the_same_generators():

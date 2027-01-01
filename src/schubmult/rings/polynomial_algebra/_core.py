@@ -80,7 +80,10 @@ class PolynomialAlgebraElement(BaseRingElement):
         else:
             basis_obj = other_basis(self.ring.genset)
         new_ring = PolynomialAlgebra(basis=basis_obj)
-        tfunc = self.ring._basis.transition(new_ring._basis)
+        source = self.ring._basis
+        tfunc = source.transition(basis_obj)
+        if tfunc is None:
+            raise TypeError(f"No transition from {type(source).__name__} to {type(basis_obj).__name__}")
         return new_ring.from_dict(tfunc(self))
 
     def __eq__(self, other):
@@ -167,6 +170,21 @@ class PolynomialAlgebra(BaseRing):
         """Compute the coproduct of a single basis key in the tensor ring."""
         T = self @ self
         return T.from_dict(self._basis.coproduct(key))
+
+    def _coerce_add(self, other):
+        if not isinstance(other.ring, PolynomialAlgebra):
+            raise TypeError("Polynomial sums and differences require polynomial algebra elements")
+        if other.ring._basis is self._basis:
+            return other
+        if other.ring.genset != self.genset:
+            raise TypeError("Polynomial sums and differences require the same primary alphabet")
+        return other.change_basis(self._basis)
+
+    def add(self, elem, other):
+        return super().add(elem, self._coerce_add(other))
+
+    def sub(self, elem, other):
+        return super().sub(elem, self._coerce_add(other))
 
     def mul(self, elem, other):
         """Multiply two elements via the basis product rule."""
