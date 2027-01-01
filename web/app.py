@@ -535,29 +535,45 @@ def embed():
     return render_template("index.html", embed=True)
 
 
+BOOLEAN_FIELDS = ("ascode", "coprod", "display_positive", "mixed_var", "simplify", "probabilistic",
+                  "multiplicative_variables", "download")
+
+
+def _field_type_error(data) -> str | None:
+    if not isinstance(data, dict):
+        return "Request body must be a JSON object"
+    for name in ("flavor", "perms"):
+        if not isinstance(data.get(name, ""), str):
+            return f"{name} must be a string"
+    if not isinstance(data.get("parabolic"), str | None):
+        return "parabolic must be a string or null"
+    for name in BOOLEAN_FIELDS:
+        if not isinstance(data.get(name, False), bool):
+            return f"{name} must be a boolean"
+    return None
+
+
 @app.route("/api/compute", methods=["POST"])
 def compute():
-    data = request.get_json(force=True, silent=True) or {}
+    data = request.get_json(force=True, silent=True)
+    error = _field_type_error(data)
+    if error:
+        flavor = data.get("flavor", "py") if isinstance(data, dict) else "-"
+        _log_access(str(flavor), None, status="reject", error=error)
+        return jsonify({"ok": False, "error": error}), 400
+
     flavor = data.get("flavor", "py")
     perms_raw = data.get("perms", "")
-    ascode = bool(data.get("ascode", False))
-    coprod = bool(data.get("coprod", False))
-    display_positive = bool(data.get("display_positive", False))
-    mixed_var = bool(data.get("mixed_var", False))
+    ascode = data.get("ascode", False)
+    coprod = data.get("coprod", False)
+    display_positive = data.get("display_positive", False)
+    mixed_var = data.get("mixed_var", False)
     parabolic = (data.get("parabolic") or "").strip() or None
     rank = data.get("rank")
-    simplify = bool(data.get("simplify", False))
-    probabilistic = bool(data.get("probabilistic", False))
+    simplify = data.get("simplify", False)
+    probabilistic = data.get("probabilistic", False)
     multiplicative_variables = data.get("multiplicative_variables", False)
     download = data.get("download", False)
-
-    if not isinstance(multiplicative_variables, bool):
-        _log_access(str(flavor), None, status="reject", error="multiplicative_variables must be a boolean")
-        return jsonify({"ok": False, "error": "multiplicative_variables must be a boolean"}), 400
-
-    if not isinstance(download, bool):
-        _log_access(str(flavor), None, status="reject", error="download must be a boolean")
-        return jsonify({"ok": False, "error": "download must be a boolean"}), 400
 
     if flavor not in FLAVORS:
         return jsonify({"ok": False, "error": f"Unknown flavor {flavor!r}"}), 400
