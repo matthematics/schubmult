@@ -83,11 +83,24 @@ class GrovePolyBasis(PolynomialBasis):
     @_cached_product
     def product(self, key1, key2, coeff=S.One):
         """Multiply two grove keys using the glide product rule."""
+        if self.beta != S.One:
+            # The glide rule counts at beta=1. Each extra node in the output contributes one beta.
+            counts = GrovePolyBasis(self.genset).product(key1, key2)
+            degree = sum(key1) + sum(key2)
+            result = {}
+            for key, count in counts.items():
+                if count == 0:
+                    continue
+                value = coeff * count * self.beta ** (sum(key) - degree)
+                if value != 0:
+                    result[key] = value
+            return result
+
         from ._core import PolynomialAlgebra
         from .glide_poly_basis import GlidePolyBasis
+
         GlidePoly = PolynomialAlgebra(GlidePolyBasis(self.genset))
         return dict((coeff * GlidePoly.from_dict(self.transition_glide({key1: 1})) * GlidePoly.from_dict(self.transition_glide({key2: 1}))).change_basis(self))
-
 
     def transition(self, other_basis):
         """Return a transition function from grove basis to *other_basis*."""

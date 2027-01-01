@@ -37,6 +37,8 @@
 
 ### Fixed
 
+- Grove polynomial products now use the configured `beta`, weighting each extra
+  node in the output by one factor of `beta` instead of always using `beta=1`.
 - Native fundamental slide, glide, grove, and Lascoux products now give zero for
   nonempty keys of different lengths. The standalone `slide_product` and `glide_product`
   helpers still pad the shorter key (#237).
