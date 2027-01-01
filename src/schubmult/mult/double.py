@@ -283,16 +283,15 @@ def schubmult_double_dict(perm_dict1, perm_dict2, var2=None, var3=None):
 def schubmult_double(perm_dict, v, var2=None, var3=None, probabilistic=False):
     """Multiply ``sum_u coeff_u S_u(x, var2)`` by the double Schubert polynomial ``S_v(x, var3)``.
 
-    Dispatches to the compiled ``schubmult_cpp`` kernel when available (and both
-    secondary alphabets are given), falling back to the pure-Python
-    implementation ``_schubmult_double_python`` otherwise.
+    Dispatches to the compiled ``schubmult_cpp`` kernel when available, falling
+    back to the pure-Python implementation ``_schubmult_double_python`` otherwise.
 
     Args:
         perm_dict: Mapping ``{Permutation: coeff}``.
         v: Permutation (or array-form list) indexing the Schubert polynomial to
             multiply by.
-        var2: Secondary alphabet attached to ``perm_dict``'s permutations.
-        var3: Secondary alphabet attached to ``v``.
+        var2: Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+        var3: Secondary alphabet attached to ``v`` (default ``z``).
         probabilistic: Drop intermediate states (and output terms) whose coefficient
             vanishes at two random points of a prime field -- zero as a polynomial up to a
             probability of error around ``1e-26`` (see :mod:`schubmult.mult._shadow`). The
@@ -303,7 +302,9 @@ def schubmult_double(perm_dict, v, var2=None, var3=None, probabilistic=False):
     Returns:
         dict: Coefficient dict ``{Permutation: coeff}`` (polynomials in ``var2``/``var3``).
     """
-    if _accel.available and var2 is not None and var3 is not None:
+    var2 = _vars.var2 if var2 is None else var2
+    var3 = _vars.var3 if var3 is None else var3
+    if _accel.available:
         ret = _accel.schubmult_double(perm_dict, v, var2, var3, probabilistic)
         if ret is not None:
             return ret
