@@ -35,6 +35,9 @@
 
 ### Fixed
 
+- `PolynomialAlgebra` now converts the right operand to the left basis before adding or
+  subtracting, including when double forests use different coefficient alphabets.
+  Incompatible operands are rejected instead of combining unrelated keys (#238).
 - Conversion to the double-forest basis preserves each term's number of variables, so
   mixed-alphabet products distribute over sums of different key lengths (#236).
 - Double and quantum double Schubert products now default missing secondary alphabets to `y`
