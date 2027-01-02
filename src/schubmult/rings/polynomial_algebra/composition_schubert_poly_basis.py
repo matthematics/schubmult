@@ -19,14 +19,26 @@ class CompositionSchubertPolyBasis(SchubertPolyBasis):
     def is_key(self, x):
         if isinstance(x, tuple | list) and all(isinstance(a, int) and a >= 0 for a in x):
             return True
-        if isinstance(x, tuple | list) and len(x) == 2 and isinstance(x[1], int) and x[1] >= 0:
-            return isinstance(x[0], Permutation | tuple | list)
+        if (
+            isinstance(x, tuple | list)
+            and len(x) == 2
+            and isinstance(x[0], Permutation | tuple | list)
+            and isinstance(x[1], int)
+            and x[1] >= 0
+        ):
+            return True
         return False
 
     def as_key(self, x):
         if isinstance(x, Permutation):
             return tuple(x.trimcode)
-        if isinstance(x, tuple | list) and len(x) == 2 and isinstance(x[1], int):
+        if (
+            isinstance(x, tuple | list)
+            and len(x) == 2
+            and isinstance(x[0], Permutation | tuple | list)
+            and isinstance(x[1], int)
+            and x[1] >= 0
+        ):
             perm = x[0] if isinstance(x[0], Permutation) else Permutation(x[0])
             return tuple(perm.pad_code(x[1]))
         if not self.is_key(x):

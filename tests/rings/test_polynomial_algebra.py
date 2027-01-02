@@ -478,6 +478,26 @@ def test_composition_schubert_receives_composition_keys(source):
     assert parsed.change_basis(MonomialBasis(x)).change_basis(comp_basis) == parsed
 
 
+def test_composition_schubert_two_part_keys():
+    from schubmult import uncode
+    from schubmult.abc import x
+    from schubmult.rings.polynomial_algebra import CompositionSchubertPolyBasis, PolynomialAlgebra, SchubertPolyBasis
+
+    comp_basis = CompositionSchubertPolyBasis(x)
+    Comp = PolynomialAlgebra(comp_basis)
+    Schub = PolynomialAlgebra(SchubertPolyBasis(x))
+    expected = Comp(uncode([0, 1]), 2)
+
+    assert Comp(0, 1) == expected
+    assert Comp((0, 1)) == expected
+    assert Comp(1, 0, 0) == Comp((1, 0, 0))
+    assert Comp((uncode([0, 1]), 2)) == expected
+
+    changed = Schub(uncode([0, 1]), 2).change_basis(comp_basis)
+    assert changed == expected
+    assert str(changed) == str(expected)
+
+
 @pytest.mark.parametrize("basis", [
     MonomialBasis,
     SchubertPolyBasis,
