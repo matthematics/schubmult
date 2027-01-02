@@ -586,3 +586,15 @@ the car parks at b+1, else at a-1.
 
 Returns the set of occupied spots after all cars have parked.
 
+<a id="schubmult.combinatorics.indexed_forests.grove_polynomial"></a>
+
+#### grove\_polynomial
+
+```python
+def grove_polynomial(comp, genset, beta=Symbol("beta"))
+```
+
+Return the grove polynomial of a weak composition, weighting each extra label by ``beta``.
+
+Grouping label sets by their maximum at each node keeps the contributions of optional labels factored.
+

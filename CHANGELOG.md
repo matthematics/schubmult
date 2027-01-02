@@ -20,6 +20,8 @@
 
 ### Changed
 
+- Grove polynomial evaluation now groups label sets by their maximum at each node,
+  keeping optional labels factored instead of enumerating every subset (#230).
 - Double-forest vine subword searches now prune candidates by target letter multiplicities
   before building canonical forests.
 - Equivalent polynomial bases now share an instance and its caches. Multiplying elements
