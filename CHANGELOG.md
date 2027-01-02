@@ -20,6 +20,8 @@
 
 ### Changed
 
+- Double-forest vine subword searches now prune candidates by target letter multiplicities
+  before building canonical forests.
 - Equivalent polynomial bases now share an instance and its caches. Multiplying elements
   of independently constructed algebras in the same basis skips a redundant conversion (#227).
 - The default `PolynomialBasis.product` now combines monomial products before converting
