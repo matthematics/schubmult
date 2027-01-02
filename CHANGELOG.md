@@ -20,6 +20,10 @@
 
 ### Changed
 
+- Double-forest straightening now updates only the residual coefficients touched by each
+  pivot row, normalizing each at most once per update, instead of copying and re-expanding
+  the entire residual after every pivot. Rows that cannot eliminate their pivot now fail
+  immediately instead of after 10,000 iterations (#231).
 - Grove polynomial evaluation now groups label sets by their maximum at each node,
   keeping optional labels factored instead of enumerating every subset (#230).
 - Double-forest vine subword searches now prune candidates by target letter multiplicities

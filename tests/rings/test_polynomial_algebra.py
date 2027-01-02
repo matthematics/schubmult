@@ -303,6 +303,75 @@ def test_double_forest_square_straightens_once():
     assert (basis.expand(square) - basis.basis_polynomial(key) ** 2).expand() == 0
 
 
+def test_double_forest_straightening_updates_only_touched_coefficients():
+    from itertools import product
+
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import double_forest_poly_basis as df
+
+    basis = df.DoubleForestPolyBasis(x, y)
+    forest = {k: 1 for k in product(range(4), repeat=4) if sum(k) == 3}
+    original = dict(forest)
+    basis.from_forest_dict(forest, 4)
+    rows = {k: dict(v) for k, v in basis._basis_forest_cache.items()}
+
+    with patch.object(df, "expand", wraps=df.expand) as ex, patch.object(basis, "_basis_forest_expansion", wraps=basis._basis_forest_expansion) as row:
+        result = basis.from_forest_dict(forest, 4)
+
+    assert len(forest) == 20
+    assert len(result) == 35
+    assert forest == original
+    assert basis._basis_forest_cache == rows
+    assert row.call_count == len(result)
+    # One normalization per input entry and per off-diagonal row update, not per residual entry per pivot.
+    assert ex.call_count <= len(forest) + sum(len(rows[k, 4]) - 1 for k in result)
+    round_trip = {k: df.expand(v) for k, v in basis.transition_forest(result).items()}
+    assert {k: v for k, v in round_trip.items() if v != 0} == forest
+
+
+def test_double_forest_straightening_combines_keys_and_cancels_symbolically():
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis
+    from schubmult.symbolic import expand
+
+    basis = DoubleForestPolyBasis(x, y)
+    forest = {(1,): 1, (1, 0): -1, (0, 1): 1}
+    assert basis.from_forest_dict(forest, 2) == {(0, 1): 1, (0, 0): y[1] + y[2]}
+    assert forest == {(1,): 1, (1, 0): -1, (0, 1): 1}
+    assert basis.from_forest_dict({(2,): y[1], (2, 0): y[2]}, 2) == basis.from_forest_dict({(2, 0): y[1] + y[2]}, 2)
+
+    key = (0, 1, 1)
+    row = basis.basis_forest_expansion(key, 3)
+    assert len(row) > 1
+    coeff = (y[1] - y[2]) * (y[1] + y[3])
+    forest = {k: coeff * v for k, v in row.items()}
+    forest[(1,)] = (y[1] + y[2]) ** 2
+    forest[(1, 0, 0)] = -(y[1] ** 2) - 2 * y[1] * y[2] - y[2] ** 2
+    assert basis.from_forest_dict(forest, 3) == {key: expand(coeff)}
+    assert basis.basis_forest_expansion(key, 3) == row
+
+
+@pytest.mark.parametrize(
+    ("forest", "row"),
+    [
+        ({(0, 1, 0): 1}, None),
+        ({(1, 0): 1}, {(1, 0): 1, (0, 1): 1}),
+        ({(1, 0): 1}, {(1, 0): 2}),
+    ],
+)
+def test_double_forest_straightening_fails_without_progress(forest, row):
+    from schubmult.abc import x, y
+    from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis
+
+    basis = DoubleForestPolyBasis(x, y)
+    if row is None:
+        with pytest.raises(RuntimeError, match="straightening stalled"):
+            basis.from_forest_dict(forest, 2)
+        return
+    with patch.object(basis, "_basis_forest_expansion", return_value=row), pytest.raises(RuntimeError, match="straightening stalled"):
+        basis.from_forest_dict(forest, 2)
+
+
 def test_default_product_matches_pairwise_transitions():
     from schubmult.abc import x, y
     from schubmult.rings.polynomial_algebra import DoubleForestPolyBasis, KeyPolyBasis
