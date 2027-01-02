@@ -2,6 +2,8 @@
 see `schubmult.combinatorics.double_forest` for the underlying polynomials.
 """
 
+from collections import defaultdict
+
 from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis
 from schubmult.rings.printing import GenericPrintingTerm
 from schubmult.symbolic import expand
@@ -55,7 +57,10 @@ class DoubleForestPolyBasis(PolynomialBasis):
         return self._basis_poly_cache[k]
 
     def basis_forest_expansion(self, key, length):
-        """Expand one double-forest basis key into ForestPolyBasis in x."""
+        """Return a fresh dict expanding one double-forest key into ForestPolyBasis in x."""
+        return self._basis_forest_expansion(key, length).copy()
+
+    def _basis_forest_expansion(self, key, length):
         from schubmult.rings.polynomial_algebra import ForestPolyBasis, PolynomialAlgebra
 
         k = self.as_key(key)
@@ -67,46 +72,60 @@ class DoubleForestPolyBasis(PolynomialBasis):
             }
         return self._basis_forest_cache[cache_key]
 
-    def _clean_dict(self, dct):
-        return {tuple(k): expand(v) for k, v in dct.items() if expand(v) != 0}
-
-    def _pad_and_combine(self, dct, length):
-        out = {}
-        for k, v in dct.items():
-            kk = pad_tuple(tuple(k), length)
-            out[kk] = expand(out.get(kk, 0) + v)
-        return self._clean_dict(out)
-
     def _straighten_from_forest_dict(self, forest_dct, length):
-        """Peel top x-degree terms in Forest basis until residual vanishes."""
-        residual = self._pad_and_combine(forest_dct, length)
+        """Peel top x-degree terms in Forest basis until the residual vanishes.
+
+        Each double-forest row is unitriangular: ``DF[key] = F[key] + (terms of lower x-degree)``.
+        Pivots are taken in decreasing ``(degree, key)`` order and only the residual entries a row
+        touches are updated. A coefficient is normalized with ``expand`` only when it combines with
+        an existing entry or becomes a pivot, and that single result serves as both zero test and value.
+        """
+        residual = {}
+        for key, coeff in forest_dct.items():
+            k = pad_tuple(tuple(key), length)
+            residual[k] = residual[k] + coeff if k in residual else coeff
+        # Keys whose coefficients have not yet been normalized.
+        pending = set(residual)
+        levels = defaultdict(set)
+        for k in residual:
+            levels[sum(k)].add(k)
+
         out = {}
+        while levels:
+            degree = max(levels)
+            for key in sorted(levels.pop(degree), reverse=True):
+                coeff = residual.pop(key)
+                if key in pending:
+                    pending.discard(key)
+                    coeff = expand(coeff)
+                    if coeff == 0:
+                        continue
+                out[key] = coeff
 
-        for _ in range(10000):
-            if not residual:
-                break
-            top_degree = max(sum(k) for k in residual)
-            top_keys = [k for k in residual if sum(k) == top_degree]
+                row = self._basis_forest_expansion(key, length)
+                if row.get(key) != 1:
+                    raise RuntimeError(f"Double forest straightening stalled: DF{key} has leading coefficient {row.get(key, 0)}")
+                for k, v in row.items():
+                    if k == key:
+                        continue
+                    k_degree = sum(k)
+                    if k_degree >= degree:
+                        raise RuntimeError(f"Double forest straightening stalled: DF{key} contains F{k} of x-degree {k_degree} >= {degree}")
+                    if k not in residual:
+                        # New entries stay unnormalized until they combine with another term or become pivots.
+                        residual[k] = -coeff * v
+                        pending.add(k)
+                        levels[k_degree].add(k)
+                        continue
+                    pending.discard(k)
+                    value = expand(residual[k] - coeff * v)
+                    if value == 0:
+                        del residual[k]
+                        levels[k_degree].discard(k)
+                    else:
+                        residual[k] = value
 
-            progressed = False
-            for key in sorted(top_keys, reverse=True):
-                coeff = expand(residual.get(key, 0))
-                if coeff == 0:
-                    continue
-                out[key] = expand(out.get(key, 0) + coeff)
-
-                df_as_forest = self.basis_forest_expansion(key, length)
-                residual = add_perm_dict_with_coeff(residual, df_as_forest, coeff=-coeff)
-                residual = self._pad_and_combine(residual, length)
-                progressed = True
-
-            if not progressed:
-                raise RuntimeError("Double forest straightening stalled")
-
-        if residual:
-            raise RuntimeError(f"Double forest straightening did not terminate: {residual}")
-
-        return self._clean_dict(out)
+        return out
 
     def from_forest_dict(self, forest_dct, length):
         return self._straighten_from_forest_dict(forest_dct, length=length)
@@ -128,7 +147,7 @@ class DoubleForestPolyBasis(PolynomialBasis):
         res = {}
         for k, v in dct.items():
             len_k = len(k)
-            as_forest = self.basis_forest_expansion(k, length=len_k)
+            as_forest = self._basis_forest_expansion(k, length=len_k)
             res = add_perm_dict_with_coeff(res, as_forest, coeff=v)
         return res
 

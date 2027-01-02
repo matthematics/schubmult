@@ -6,9 +6,33 @@ This module provides a non-script home for the core computational routine
 
 from __future__ import annotations
 
+from collections import Counter
 from itertools import combinations
 
 from schubmult.symbolic import sympy_expand as expand
+
+
+def _forest_subword_indices(word, target_values):
+    """Yield long-word position subsets with the target value multiplicities."""
+    counts = Counter(target_values)
+    positions_by_value = {}
+    for index, letter in enumerate(word):
+        positions_by_value.setdefault(letter["value"], []).append(index)
+
+    requirements = sorted(counts.items())
+    if any(count > len(positions_by_value.get(value, ())) for value, count in requirements):
+        return
+
+    def choose_positions(requirement_index, selected):
+        if requirement_index == len(requirements):
+            yield tuple(sorted(selected))
+            return
+
+        value, count = requirements[requirement_index]
+        for choice in combinations(positions_by_value[value], count):
+            yield from choose_positions(requirement_index + 1, (*selected, *choice))
+
+    yield from choose_positions(0, ())
 
 
 def _rightmost_leaf(t):
@@ -281,7 +305,7 @@ def letter_weight(letter, x_gen, t_gen):
 
 
 def double_forest_polynomial(code, x_gen, t_gen, n=None):
-    """Compute P_F(x;t) for indexed forest F with code c(F)=code."""
+    """Compute P_F(x;t), pruning subwords by the target forest's value multiplicities."""
     # Preserve the ambient composition length exactly as passed; do not trim
     # trailing zeros (matches ForestPolyBasis conventions).
     code = list(code)
@@ -300,7 +324,7 @@ def double_forest_polynomial(code, x_gen, t_gen, n=None):
 
     word = long_word(n)
     total = 0
-    for idx in combinations(range(len(word)), sz):
+    for idx in _forest_subword_indices(word, sylvester_word(F)):
         values = [word[i]["value"] for i in idx]
         if canonical_forest_from_word(values) != target:
             continue
@@ -320,9 +344,11 @@ def reflection_subword_polynomial(code, x_gen, t_gen, n=None, mode="forest"):
     (treating barred and unbarred letters by their value only):
 
       mode='forest'   :  values must be Sylvester-equivalent to sylvester_word(F),
-                         i.e. lie in Syl(F).  Equals P_F(x;t)  (Theorem 5.1).
+                         i.e. lie in Syl(F).  Candidates are prefiltered by
+                         target value multiplicities.  Equals P_F(x;t) (Theorem 5.1).
       mode='schubert' :  values must be a reduced word for perm=uncode(code),
-                         i.e. lie in Red(perm).  Equals S_perm(x;t) (Theorem 6.1).
+                         i.e. lie in Red(perm).  Scans all subwords.
+                         Equals S_perm(x;t) (Theorem 6.1).
 
     Weights (Sylvester column convention, paper p.19):
         wt(j^(k))      = x_k - t_j
@@ -349,18 +375,23 @@ def reflection_subword_polynomial(code, x_gen, t_gen, n=None, mode="forest"):
     word = long_word(n)
 
     if mode == "forest":
-        sylv_target = canonical_forest_from_word(sylvester_word(F))
+        target_values = sylvester_word(F)
+        sylv_target = canonical_forest_from_word(target_values)
 
         def accept(values):
             return canonical_forest_from_word(list(values)) == sylv_target
+
+        candidates = _forest_subword_indices(word, target_values)
     elif mode == "schubert":
         def accept(values):
             return Permutation.ref_product(*values) == perm
+
+        candidates = combinations(range(len(word)), sz)
     else:
         raise ValueError(f"unknown mode {mode!r}")
 
     total = 0
-    for idx in combinations(range(len(word)), sz):
+    for idx in candidates:
         values = tuple(word[i]["value"] for i in idx)
         if not accept(values):
             continue

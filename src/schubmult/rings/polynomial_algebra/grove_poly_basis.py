@@ -1,9 +1,7 @@
 """`GrovePolyBasis`: the grove polynomial basis (K-theoretic analogue of forest polynomials) of `PolynomialAlgebra`."""
 
-from functools import cache
-
 from schubmult.combinatorics.indexed_forests import grove_polynomial
-from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis
+from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis, _cached_product
 from schubmult.rings.printing import GenericPrintingTerm
 from schubmult.symbolic import S
 from schubmult.utils.perm_utils import add_perm_dict_with_coeff
@@ -55,8 +53,10 @@ class GrovePolyBasis(PolynomialBasis):
 
         dct = {}
         for wc in WCGraph.grove_wcs(key):
-            dct[wc.length_vector] = dct.get(wc.length_vector, 0) + 1
-        #dct = {pad_tuple(k, len(key)): v for k, v in genset_dict_from_expr(self._grove_poly(key), self.genset).items()}
+            coeff = self.beta ** wc.excess
+            if coeff != 0:
+                exponents = wc.length_vector
+                dct[exponents] = dct.get(exponents, 0) + coeff
         return dct
 
     def expand(self, dct):
@@ -80,14 +80,27 @@ class GrovePolyBasis(PolynomialBasis):
                     ret[wc.length_vector] = ret.get(wc.length_vector, 0) + v
         return ret
 
-    @cache
+    @_cached_product
     def product(self, key1, key2, coeff=S.One):
         """Multiply two grove keys using the glide product rule."""
+        if self.beta != S.One:
+            # The glide rule counts at beta=1. Each extra node in the output contributes one beta.
+            counts = GrovePolyBasis(self.genset).product(key1, key2)
+            degree = sum(key1) + sum(key2)
+            result = {}
+            for key, count in counts.items():
+                if count == 0:
+                    continue
+                value = coeff * count * self.beta ** (sum(key) - degree)
+                if value != 0:
+                    result[key] = value
+            return result
+
         from ._core import PolynomialAlgebra
         from .glide_poly_basis import GlidePolyBasis
+
         GlidePoly = PolynomialAlgebra(GlidePolyBasis(self.genset))
         return dict((coeff * GlidePoly.from_dict(self.transition_glide({key1: 1})) * GlidePoly.from_dict(self.transition_glide({key2: 1}))).change_basis(self))
-
 
     def transition(self, other_basis):
         """Return a transition function from grove basis to *other_basis*."""

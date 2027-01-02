@@ -72,6 +72,12 @@ def test_mult_poly_py_matches_single_variable_chain():
         assert _same(direct, expected), u
 
 
+def test_mult_poly_py_power_with_custom_generator_and_scalar():
+    generator = x[1] + x[2]
+    result = mult_poly_py({Permutation([]): S.One}, generator**2 / x[3], [x[0], generator])
+    assert result == {Permutation([3, 1, 2]): 1 / x[3]}
+
+
 def test_schubmult_py_down_identity_v_empty():
     d = {Permutation([2, 1]): 3, Permutation([1, 3, 2]): 1}
     assert schubmult_py_down(d, [1, 2]) == d

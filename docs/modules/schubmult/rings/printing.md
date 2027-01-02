@@ -55,6 +55,46 @@ class DSchubPoly(PrintingTerm)
 
 Schubert polynomial term: ``S<genset>(perm)`` or ``DS<genset>(perm, <coeff_genset>)``.
 
+<a id="schubmult.rings.printing.ClassicalSchubPoly"></a>
+
+## ClassicalSchubPoly Objects
+
+```python
+class ClassicalSchubPoly(PrintingTerm)
+```
+
+Single or double Schubert term indexed by a signed permutation (B/C/D).
+
+<a id="schubmult.rings.printing.QuantumClassicalSchubPoly"></a>
+
+## QuantumClassicalSchubPoly Objects
+
+```python
+class QuantumClassicalSchubPoly(PrintingTerm)
+```
+
+Fixed-rank B/C/D quantum Schubert class, displayed as ``QSCx((-2, 1), 2)``.
+
+<a id="schubmult.rings.printing.ClassicalGrothendieckPoly"></a>
+
+## ClassicalGrothendieckPoly Objects
+
+```python
+class ClassicalGrothendieckPoly(ClassicalSchubPoly)
+```
+
+Single or double Grothendieck display atom indexed by a signed permutation.
+
+<a id="schubmult.rings.printing.SchurQFunctionTerm"></a>
+
+## SchurQFunctionTerm Objects
+
+```python
+class SchurQFunctionTerm(PrintingTerm)
+```
+
+Schur ``Q``- or ``P``-function of a strict partition, displayed as ``Q[2, 1]``.
+
 <a id="schubmult.rings.printing.SepDescSchubPoly"></a>
 
 ## SepDescSchubPoly Objects
@@ -105,4 +145,14 @@ class DoubleGrothendieckPoly(PrintingTerm)
 ```
 
 Double Grothendieck term ``DG<genset>(perm, <coeff_genset>)``.
+
+<a id="schubmult.rings.printing.QuantumDoubleGrothendieckPoly"></a>
+
+## QuantumDoubleGrothendieckPoly Objects
+
+```python
+class QuantumDoubleGrothendieckPoly(DoubleGrothendieckPoly)
+```
+
+Quantum Grothendieck display atom, distinct from the classical basis.
 

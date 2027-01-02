@@ -139,7 +139,8 @@ coefficient is itself a single such constant via `schubmult.utils.perm_utils.blo
 def isobaric_perm(perm, beta)
 ```
 
-Apply the beta-isobaric ``pi_w`` for ``w = perm``.
+Apply the beta-isobaric ``pi_w`` for ``w = perm``, peeling simple reflections from the last descent
+in the same order as ``divdiff_perm`` (so ``pi_w = partial_w`` at ``beta = 0``).
 
 <a id="schubmult.rings.schubert.double_schubert_ring.DoubleSchubertElement.isobaric_plus_beta"></a>
 
@@ -586,16 +587,6 @@ def quantum_elem_func()
 
 Elementary symmetric function valued in the quantum double Schubert ring, computed by a
 divide-and-conquer recursion on the variable set (used by ``quantum_schubpoly``).
-
-<a id="schubmult.rings.schubert.double_schubert_ring.DoubleSchubertRing.monomial_schub"></a>
-
-#### monomial\_schub
-
-```python
-def monomial_schub(monom)
-```
-
-The monomial ``x^monom`` expressed in the Schubert basis (trailing zeros in ``monom`` ignored).
 
 <a id="schubmult.rings.schubert.double_schubert_ring.DoubleSchubertRing.cached_schubpoly"></a>
 

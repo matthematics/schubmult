@@ -147,6 +147,8 @@ def elem_sym_poly_q(p, k, varl1, varl2, q_var=_vars.q_var):
 
 @lru_cache(maxsize=32768)
 def _complete_sym_poly(p, k, vrs, vrs2):
+    if p < 0:
+        return S.Zero
     if p == 0 and k >= 0:
         return S.One
     if p != 0 and k == 0:
@@ -176,7 +178,7 @@ def elem_sym_poly(p, k, varl1, varl2, xstart=0, ystart=0):
     ``varl1[xstart:xstart+k]`` and ``varl2[ystart:]``, computed by a divide-and-conquer split of the
     variables (the ``y`` offset shifts by the degree taken from the first half).
     """
-    if p > k:
+    if p < 0 or p > k:
         return zero
     if p == 0:
         return one

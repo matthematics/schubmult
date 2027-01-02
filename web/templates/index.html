@@ -105,6 +105,12 @@
     <label id="sm-probabilistic-label"><input type="checkbox" id="sm-probabilistic"> Probabilistic zero testing (double / q_double; much faster on large products, error rate below 10<sup>-20</sup>)</label>
   </div>
 
+  <div class="row" id="sm-rank-row">
+    <label for="sm-rank">Ambient rank (q in types B/C/D):</label>
+    <input type="text" id="sm-rank" inputmode="numeric" placeholder="e.g. 3">
+    <div class="hint">Required for a complete flag in types B/C/D. With parabolic block sizes, leave blank or match their sum. Type D needs rank at least 3.</div>
+  </div>
+
   <div class="row" id="sm-parabolic-row">
     <label for="sm-parabolic">Parabolic block sizes (q / groth_q / q_double / groth_q_double):</label>
     <input type="text" id="sm-parabolic" placeholder="e.g. 2 2">
@@ -154,7 +160,7 @@
     groth:        { ascode: true, coprod: false, display_positive: false, mixed_var: false, parabolic: false, simplify: false, probabilistic: false },
     double:       { ascode: true, coprod: true,  display_positive: true,  mixed_var: true,  parabolic: false, simplify: false, probabilistic: true },
     groth_double: { ascode: true, coprod: false, display_positive: false, mixed_var: true,  parabolic: false, simplify: true,  probabilistic: false, multiplicative_variables: true },
-    q:            { ascode: true, coprod: false, display_positive: false, mixed_var: false, parabolic: true,  simplify: false, probabilistic: false },
+    q:            { ascode: true, coprod: false, display_positive: false, mixed_var: false, parabolic: true,  simplify: false, probabilistic: false, rank: true },
     groth_q:      { ascode: true, coprod: false, display_positive: false, mixed_var: false, parabolic: true,  simplify: false, probabilistic: false },
     q_double:     { ascode: true, coprod: false, display_positive: true,  mixed_var: true,  parabolic: true,  simplify: false, probabilistic: true },
     groth_q_double: { ascode: true, coprod: false, display_positive: false, mixed_var: true,  parabolic: true,  simplify: true,  probabilistic: false, multiplicative_variables: true },
@@ -179,6 +185,7 @@
     const positiveEnabled = caps.display_positive &&
       (!caps.positiveNeedsMixedVar || $('sm-mixedvar').checked);
     setEnabled($('sm-positive'), $('sm-positive-label'), positiveEnabled);
+    setEnabled($('sm-rank'), $('sm-rank-row'), !typeA && caps.rank);
     setEnabled($('sm-parabolic'), $('sm-parabolic-row'), caps.parabolic);
     setEnabled($('sm-simplify'), $('sm-simplify-label'), typeA && caps.simplify);
     setEnabled($('sm-multiplicative'), $('sm-multiplicative-label'), !!caps.multiplicative_variables);
@@ -237,6 +244,7 @@
       display_positive: $('sm-positive').checked,
       mixed_var: $('sm-mixedvar').checked,
       parabolic: $('sm-parabolic').value.trim(),
+      rank: $('sm-rank').value.trim(),
       simplify: $('sm-simplify').checked,
       multiplicative_variables: $('sm-multiplicative').checked,
       probabilistic: $('sm-probabilistic').checked,

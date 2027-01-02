@@ -134,6 +134,26 @@ def almosteq(other)
 
 Equality up to coefficient expansion (handles elements of different but compatible rings).
 
+<a id="schubmult.rings.schubert.base_schubert_ring.FormalSchubertClassElement"></a>
+
+## FormalSchubertClassElement Objects
+
+```python
+class FormalSchubertClassElement(BaseSchubertElement)
+```
+
+A Schubert-class basis element whose coefficients are not polynomial representatives.
+
+<a id="schubmult.rings.schubert.base_schubert_ring.FormalSchubertClassElement.mult_poly"></a>
+
+#### mult\_poly
+
+```python
+def mult_poly(poly)
+```
+
+Multiply by a coefficient; polynomial-basis conversion is ring-specific.
+
 <a id="schubmult.rings.schubert.base_schubert_ring.BaseSchubertRing"></a>
 
 ## BaseSchubertRing Objects
@@ -147,7 +167,9 @@ Abstract base ring for Schubert-family polynomials.
 Concrete subclasses supply the multiplication kernels (``double_mul``/``single_mul``,
 ``mult_poly_single``/``mult_poly_double``), the basis-element expansion
 (``cached_schubpoly``), printing (``printing_term``), coercion, and basis changes.
-Two rings compare equal iff they have the same type and generating sets.
+Rings are interned: equality compares the ring type, generating sets and domain, and
+constructing an equal ring returns the existing instance. Subclasses extend
+``_ring_key`` with additional parameters such as parabolic block sizes.
 
 <a id="schubmult.rings.schubert.base_schubert_ring.BaseSchubertRing.__init__"></a>
 

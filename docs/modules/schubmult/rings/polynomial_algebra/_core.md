@@ -142,11 +142,10 @@ The basis's generating set.
 #### coproduct\_on\_basis
 
 ```python
-@cache
 def coproduct_on_basis(key)
 ```
 
-Compute the coproduct of a single basis key in the tensor ring.
+Return a fresh coproduct element in this parent's tensor square.
 
 <a id="schubmult.rings.polynomial_algebra._core.PolynomialAlgebra.mul"></a>
 

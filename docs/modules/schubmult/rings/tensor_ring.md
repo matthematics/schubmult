@@ -82,7 +82,7 @@ def mul(elem1, elem2)
 ```
 
 Factorwise product: ``(a_1 (x) ... (x) a_n) * (b_1 (x) ... (x) b_n) = (a_1 b_1) (x) ... (x) (a_n b_n)``,
-expanding each factor product in its own ring.
+expanding each factor product in its own ring. Scalars scale every coefficient via ``rmul``.
 
 <a id="schubmult.rings.tensor_ring.TensorRing.cached_schubpoly"></a>
 

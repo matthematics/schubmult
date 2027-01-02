@@ -53,11 +53,8 @@ class QuantumDoubleSchubertRing(BaseSchubertRing):
 
     _sage_module = "_type_a"
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, self.q_var, "QDBS"))
-
-    def __eq__(self, other):
-        return super().__eq__(other) and self.q_var == other.q_var
+    def _ring_key(self):
+        return (*super()._ring_key(), self.q_var)
 
     def __init__(self, genset, coeff_genset, q_var=q_var):
         """Use ``q_var`` as the quantum alphabet (default: ``GeneratingSet("q")``)."""
@@ -289,7 +286,7 @@ class QuantumDoubleSchubertRing(BaseSchubertRing):
             for arg in x.args:
                 res = self.mul_expr(res, arg)
             return res
-        if isinstance(x, _Pow):
+        if isinstance(x, _Pow) and self.genset.involves(x):
             res = elem
             for _ in range(int(x.args[1])):
                 res = self.mul_expr(res, x.args[0])

@@ -152,6 +152,52 @@ def test_explicit_full_flag_rank(script):
     assert main([script, "1", "-", "1", "--parabolic", "1", "--display-mode", "raw"]) == {identity: 1}
 
 
+@pytest.mark.parametrize(
+    ("typ", "rank", "u", "v", "ring"),
+    [
+        ("B", 2, [2, 1], [2, 1], "QSBx"),
+        ("C", 2, [-1], [-1], "QSCx"),
+        ("D", 3, [2, 1], [2, 1], "QSDx"),
+    ],
+)
+def test_quantum_classical_cli_matches_ring(typ, rank, u, v, ring):
+    import schubmult
+    from schubmult._scripts.schubmult_q import main
+
+    argv = ["schubmult_q", "--type", typ, "--rank", str(rank), *map(str, u), "-", *map(str, v), "--display-mode", "raw"]
+    quantum_ring = getattr(schubmult, ring)
+    assert main(argv) == dict(quantum_ring(u, rank) * quantum_ring(v, rank))
+
+
+def test_quantum_classical_parabolic_cli_matches_ring():
+    from schubmult import QSCx
+    from schubmult._scripts.schubmult_q import main
+
+    argv = ["schubmult_q", "--type", "C", "-2", "-1", "-", "-2", "-1", "--parabolic", "2", "--display-mode", "raw"]
+    expected = QSCx([-2, -1], 2, parabolic=(1,)) * QSCx([-2, -1], 2, parabolic=(1,))
+    assert main(argv) == dict(expected)
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--type", "C", "-1", "-", "-1"], "--rank is required"),
+        (["--rank", "2", "2", "1", "-", "2", "1"], "--rank is only supported"),
+        (["--type", "C", "--rank", "3", "-2", "-1", "-", "-2", "-1", "--parabolic", "2"], "--rank must equal"),
+        (["--type", "D", "--rank", "2", "-1", "-2", "-", "2", "1"], "type D requires rank at least 3"),
+        (["--type", "C", "--rank", "1", "2", "1", "-", "2", "1"], "exceed the ambient rank"),
+        (["--type", "B", "--rank", "2", "--basic-pieri", "2", "1", "-", "2", "1"], "--basic-pieri is only supported"),
+    ],
+)
+def test_quantum_classical_cli_rejects_invalid_rank_options(capsys, args, message):
+    from schubmult._scripts.schubmult_q import main
+
+    with pytest.raises(SystemExit) as exc_info:
+        main(["schubmult_q", *args])
+    assert exc_info.value.code == 2
+    assert message in capsys.readouterr().err
+
+
 def test_full_flag_quantum_k_power_stays_in_rank_two():
     from schubmult import Permutation
     from schubmult._scripts.grothmult_q import main

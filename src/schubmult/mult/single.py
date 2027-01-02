@@ -109,7 +109,7 @@ def mult_poly_py(coeff_dict, poly, var_x=None):
         for a in poly.args:
             ret = mult_poly_py(ret, a, var_x)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict

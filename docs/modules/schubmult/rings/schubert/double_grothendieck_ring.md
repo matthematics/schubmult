@@ -50,11 +50,13 @@ Localize at the torus fixed point ``perm``: substitute ``x_i -> (-) y_{perm(i)}`
 def simplify(factor=True)
 ```
 
-Return a copy with each coefficient put in cancelled (and, by default, factored) rational
-normal form in ``y`` and ``beta``, dropping terms whose coefficient simplifies to zero.
+Return a copy with each coefficient in cancelled normal form ``numer / prod (1 + beta*y_i)**e``,
+dropping terms whose coefficient is zero; with ``factor=True`` the numerator is also factored.
 
 Products in this ring leave coefficients as unsimplified rational expressions; this
-makes them readable, e.g. ``(y_1 - y_2)/(1 + beta*y_2)``.
+makes them readable, e.g. ``(y_1 - y_2)/(1 + beta*y_2)``. Cancellation is done in the
+multiplicative variables ``1 + beta*y_i`` (`schubmult.mult.groth_double.normalize_coeff`),
+where it is a plain expansion; only the optional factoring of the numerator uses sympy.
 
 <a id="schubmult.rings.schubert.double_grothendieck_ring.DoubleGrothendieckRing"></a>
 
@@ -226,7 +228,7 @@ non-exact factors in the denominator (so the result may be a rational function).
 def mult_poly_double()
 ```
 
-`schubmult.mult.groth_double.mult_poly_groth_double`.
+`mult_poly_groth_double` with this ring's ``beta`` bound.
 
 <a id="schubmult.rings.schubert.double_grothendieck_ring.DoubleGrothendieckRing.mult_poly_single"></a>
 
@@ -237,7 +239,7 @@ def mult_poly_double()
 def mult_poly_single()
 ```
 
-`schubmult.mult.groth.mult_poly_groth`.
+`mult_poly_groth` with this ring's ``beta`` bound.
 
 <a id="schubmult.rings.schubert.double_grothendieck_ring.DoubleGrothendieckRing.schub_as_groth"></a>
 
@@ -279,7 +281,7 @@ recursively, anything else as a coefficient.
 def mul(elem, other)
 ```
 
-Ring product via ``_best_effort_grothmult_double``.
+Multiply ring elements via ``_best_effort_grothmult_double``; use the base path for scalars and expressions.
 
 <a id="schubmult.rings.schubert.double_grothendieck_ring.DoubleGrothendieckRing.from_expr"></a>
 

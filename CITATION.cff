@@ -22,8 +22,9 @@ preferred-citation:
   authors:
     - family-names: Samuel
       given-names: Matthew J.
-  title: "schubmult: Symbolic algorithms and input-sensitive bounds for Schubert multiplication"
+  title: "Complexity bounds for classical and quantum Schubert multiplication"
   year: 2026
-  journal: "arXiv preprint arXiv:2611.14743"
+  journal: "arXiv preprint arXiv:2611.14743v2"
+  version: "v2"
   doi: 10.48550/arXiv.2611.14743
-  url: "https://arxiv.org/abs/2611.14743"
+  url: "https://arxiv.org/abs/2611.14743v2"

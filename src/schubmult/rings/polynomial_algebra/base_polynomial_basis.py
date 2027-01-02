@@ -6,19 +6,95 @@ into another basis. Products, coproducts, expansion, and parsing from expression
 all have default implementations that route through the `MonomialBasis`.
 """
 
-from abc import ABC, abstractmethod
+from abc import ABC, ABCMeta, abstractmethod
+from collections import defaultdict
+from functools import cached_property, lru_cache, wraps
+from inspect import signature
+from threading import RLock
+from weakref import WeakValueDictionary
 
 from schubmult.symbolic import S
 from schubmult.utils.perm_utils import add_perm_dict
 
+_BASIS_REGISTRY = WeakValueDictionary()
+_BASIS_LOCK = RLock()
 
-class PolynomialBasis(ABC):
+
+@lru_cache
+def _intern_basis(cls, args, keywords):
+    """Cache common call spellings without evicting the identity of a live basis."""
+    bound = cls.__signature__.bind(*args, **dict(keywords))
+    bound.apply_defaults()
+    cls._normalize_parameters(bound.arguments)
+    args, kwargs = bound.args, bound.kwargs
+    key = cls, args, tuple(kwargs.items())
+
+    # Concurrent misses can use different spellings. Most bases construct a monomial basis in turn.
+    with _BASIS_LOCK:
+        basis = _BASIS_REGISTRY.get(key)
+        if basis is None:
+            basis = type.__call__(cls, *args, **kwargs)
+            _BASIS_REGISTRY[key] = basis
+        return basis
+
+
+class _BasisMeta(ABCMeta):
+    def __init__(cls, name, bases, namespace, **kwargs):
+        super().__init__(name, bases, namespace, **kwargs)
+        init = signature(cls.__init__)
+        cls.__signature__ = init.replace(parameters=list(init.parameters.values())[1:])
+
+    def __call__(cls, *args, **kwargs):
+        keywords = tuple(kwargs.items()) if kwargs else ()
+        try:
+            hash(args)
+            if keywords:
+                hash(keywords)
+        except TypeError:
+            # Mutable alphabets such as lists are usable but cannot be shared by value.
+            return super().__call__(*args, **kwargs)
+        return _intern_basis(cls, args, keywords)
+
+
+def _cached_product(product):
+    """Keep the cached coefficients private, including on the first call."""
+
+    @wraps(product)
+    def get_product(self, key1, key2, coeff=S.One):
+        key = key1, key2, coeff
+        cache = self._product_cache
+        row = cache.get(key)
+        if row is None:
+            row = cache[key] = product(self, key1, key2, coeff)
+        return row.copy()
+
+    return get_product
+
+
+class PolynomialBasis(ABC, metaclass=_BasisMeta):
     """Abstract base class for polynomial algebra bases.
 
     Subclasses define how keys are represented, how to transition between
     bases, and how to expand elements into explicit polynomials. Default
     implementations delegate through the :class:`MonomialBasis`.
+
+    Equivalent constructions with hashable parameters share a basis and its
+    caches, even across distinct polynomial algebras. Treat basis parameters
+    as immutable. Returned coefficient dictionaries are safe to edit.
     """
+
+    @classmethod
+    def _normalize_parameters(cls, parameters):
+        """Resolve aliases in the bound constructor arguments before lookup and initialization."""
+
+    @cached_property
+    def _product_cache(self):
+        return {}
+
+    @cached_property
+    def _coproduct_cache(self):
+        return {}
+
     @property
     def genset(self):
         """The generating set (variable alphabet)."""
@@ -119,17 +195,26 @@ class PolynomialBasis(ABC):
 
     def product(self, key1, key2, coeff=S.One):
         """Multiply two keys by transitioning to the monomial basis and back."""
-        from .monomial_basis import MonomialBasis
+        monomial = self.monomial_basis
+        to_monomial = self.transition(monomial)
+        left = to_monomial({key1: coeff})
+        right = to_monomial({key2: S.One})
 
-        mnb = MonomialBasis(genset=self.genset)
-        left = self.transition(mnb)({key1: coeff})
-        right = self.transition(mnb)({key2: S.One})
+        # Some inverse transitions pad every key to the longest key in the batch.
+        by_length = defaultdict(dict)
+        for j, v in right.items():
+            for i, u in left.items():
+                for key, value in monomial.product(i, j, v * u).items():
+                    batch = by_length[len(key)]
+                    batch[key] = batch.get(key, 0) + value
+                    if batch[key] == 0:
+                        del batch[key]
 
+        from_monomial = monomial.transition(self)
         ret = {}
-
-        for key_schub_right, v in right.items():
-            for key_schub_left, v2 in left.items():
-                ret = add_perm_dict(ret, mnb.transition(self)(mnb.product(key_schub_left, key_schub_right, v * v2)))
+        for batch in by_length.values():
+            if batch:
+                ret = add_perm_dict(ret, from_monomial(batch))
         return ret
 
     def __init__(self, genset, *args, **kwargs):  # noqa: ARG002
@@ -138,3 +223,34 @@ class PolynomialBasis(ABC):
     @classmethod
     def dual_basis(cls):
         """Return the dual free algebra basis class."""
+
+
+class _SchubertRingBasis(PolynomialBasis):
+    """A basis defined by a Schubert-family ring, supplied directly or via its alphabet."""
+
+    @staticmethod
+    def _default_ring(genset):
+        from ..schubert.schubert_ring import SingleSchubertRing, Sx
+
+        return Sx if genset is None or genset is Sx.genset else SingleSchubertRing(genset)
+
+    @classmethod
+    def _resolve_ring(cls, genset, ring):
+        if ring is not None:
+            return ring
+        if hasattr(genset, "from_dict") and hasattr(genset, "genset"):
+            return genset
+        return cls._default_ring(genset)
+
+    @classmethod
+    def _normalize_parameters(cls, parameters):
+        if "genset" in parameters and "ring" in parameters:
+            ring = cls._resolve_ring(parameters["genset"], parameters["ring"])
+            parameters.update(genset=ring.genset, ring=ring)
+
+    def __init__(self, genset=None, ring=None):
+        from .monomial_basis import MonomialBasis
+
+        self.ring = self._resolve_ring(genset, ring)
+        super().__init__(self.ring.genset)
+        self._monomial_basis = MonomialBasis(self.genset)

@@ -7,7 +7,7 @@
 #### \_\_getattr\_\_
 
 ```python
-def __getattr__(name: str)
+def __getattr__(name: str) -> Any
 ```
 
 Lazy import exported names. This allows `import schubmult` to succeed
@@ -29,6 +29,12 @@ Include lazily-exported names in dir()
 
 Console and helper scripts shipped with schubmult.
 
+<a id="schubmult._scripts._classical_groth"></a>
+
+# schubmult.\_scripts.\_classical\_groth
+
+Shared signed-permutation product for the two non-quantum Grothendieck CLIs.
+
 <a id="schubmult._scripts.grothmult_double"></a>
 
 # schubmult.\_scripts.grothmult\_double
@@ -39,6 +45,7 @@ Console and helper scripts shipped with schubmult.
 
   grothmult_double 3 1 2 - 2 1 3 --display-positive
   grothmult_double --code 2 0 - 1 0 --mixed-var
+  grothmult_double --type C -1 - 2 1 --mixed-var
 
 <a id="schubmult._scripts.grothmult_double.main"></a>
 
@@ -54,7 +61,12 @@ Parses permutations (or, with ``--code``, Lehmer codes) from ``argv``, multiplie
 their double Grothendieck polynomials via `schubmult.mult.groth_double.grothmult_double`,
 and prints the resulting coefficient dictionary ``{Permutation: coefficient}`` in the
 ``y``/``z`` coefficient variables and the K-theory parameter ``beta``. With
-``--display-positive`` (only supported together with ``--mixed-var``), coefficients
+``--multiplicative-variables``, use ``beta=-1`` and ``1-1/y_i`` coefficient
+coordinates (also ``1-1/z_i`` for mixed variables). With
+``--type B/C/D``, signed inputs use the classical Grothendieck ring: all factors
+use ``y`` by default; with ``--mixed-var`` every factor after the first uses ``z``
+and the output stays in the ``y`` basis. With
+``--display-positive`` (type A only, together with ``--mixed-var``), coefficients
 are rewritten in the positive FGL basis of ``z_i - y_j``, ``(1 + y_j)^{-1}``, and
 ``(1 + z_i)^{-1}`` via an integer program (see `schubmult.mult.positivity.groth_posify`);
 the integer programs of different coefficients are solved concurrently, up to ``--jobs`` at
@@ -72,6 +84,7 @@ prints and returns ``None``.
 
   grothmult_py 3 1 2 - 2 1 3
   grothmult_py --code 2 0 - 1 0
+  grothmult_py --type B -1 - -1 --beta=-1
 
 <a id="schubmult._scripts.grothmult_py.main"></a>
 
@@ -84,7 +97,8 @@ def main(argv=None)
 Entry point for the ``grothmult_py`` console script.
 
 Parses permutations (or, with ``--code``, Lehmer codes) from ``argv``, multiplies
-their Grothendieck polynomials via `schubmult.mult.groth.grothmult_py`, and prints
+their Grothendieck polynomials via `schubmult.mult.groth.grothmult_py` (type A)
+or the classical Grothendieck ring (signed one-line notation, types B/C/D), and prints
 the resulting coefficient dictionary ``{Permutation: coefficient}`` (coefficients are
 Laurent polynomials in the K-theory parameter ``beta``). Returns the raw result dict
 when the caller passes a ``None`` formatter (e.g. from tests); otherwise prints and
@@ -155,7 +169,10 @@ their quantum double Grothendieck polynomials via
 `schubmult.mult.groth_quantum_double.grothmult_q_double`, and prints the resulting
 coefficient dictionary ``{Permutation: coefficient}`` in the ``y``/``z`` coefficient
 variables and quantum parameters ``q_i``. With ``--simplify`` coefficients are printed in
-cancelled form ``numer / prod (1 + beta*y_i)**e``. With ``--parabolic g1 g2 ...`` (block
+cancelled form ``numer / prod (1 + beta*y_i)**e``.
+``--multiplicative-variables`` selects ``beta=-1`` and ``1-1/y_i`` coefficient
+coordinates (also ``1-1/z_i`` with ``--mixed-var``).
+With ``--parabolic g1 g2 ...`` (block
 sizes of a parabolic subgroup) the result is projected to ``QK_T(G/P)`` by the
 ``beta``-homogeneous form of Kato's ring homomorphism
 (`schubmult.mult.groth_quantum_double.apply_kato`); inputs must be minimal coset
@@ -174,6 +191,23 @@ tests); otherwise prints and returns ``None``.
 
   schubmult_double 3 1 2 - 2 1 3 --display-positive
   schubmult_double --code 2 0 - 1 0 --mixed-var
+  schubmult_double --type C -1 - 2 1 --mixed-var
+
+<a id="schubmult._scripts.schubmult_double.sv_posify"></a>
+
+#### sv\_posify
+
+```python
+def sv_posify(val, typ="A", memo=None)
+```
+
+A same-variable coefficient as a polynomial in the negative simple roots ``r_i`` (Graham positivity).
+
+The roots are ``r_i = y_{i+1} - y_i`` for ``i >= 1`` and, in types B/C/D, ``r_0 = y_1``, ``2 y_1`` or ``y_1 + y_2``,
+so ``y_i = c + r_1 + ... + r_{i-1}`` with ``c = y_1`` (A, where it cancels), ``r_0``, ``r_0/2`` or ``(r_0 - r_1)/2``.
+The result is expanded in the roots and the halves from C/D are cleared; a denominator survives (as an overall
+factor) only if the coefficient is not in the integer span of the roots.  Share ``memo`` across the coefficients
+of one product (same ``typ``).
 
 <a id="schubmult._scripts.schubmult_double.main"></a>
 
@@ -185,16 +219,15 @@ def main(argv=None)
 
 Entry point for the ``schubmult_double`` console script.
 
-Parses permutations (or, with ``--code``, Lehmer codes) from ``argv``, multiplies
-their double Schubert polynomials via `schubmult.mult.double.schubmult_double`, and
-prints the resulting coefficient dictionary ``{Permutation: coefficient}`` in the
-``y``/``z`` coefficient variables. By default the two coefficient variable sets are
-the same (``y``); pass ``--mixed-var`` to use distinct ``y``/``z`` sets. With
-``--display-positive``, coefficients are rewritten as positive combinations of
-``y_i - z_j`` (or verified positive in the single-variable case) via an integer
-program (`schubmult.mult.positivity.posify`). Returns the raw result dict when the
-caller passes a ``None`` formatter (e.g. from tests); otherwise prints and returns
-``None``.
+Type A (default) accepts permutations or ``--code``; types B/C/D use the
+factorial Pieri kernel on signed permutations. All factors use ``y`` unless ``--mixed-var``
+selects ``z`` for every factor after the first. The output basis always uses ``y``.
+With ``--display-positive``, same-variable coefficients are written as polynomials in the
+negative simple roots ``r_i = y_{i+1} - y_i`` and, in types B/C/D, ``r_0 = y_1`` (B), ``2 y_1`` (C)
+or ``y_1 + y_2`` (D). Mixed-variable type A coefficients are written positively in ``y_i - z_j``;
+types B/C/D display each in ``Z_{>=0}[y][y_i - z_j]`` (type D: ``Z_{>=0}[y_i + y_j][y_i - z_j]``).
+In raw display mode return the coefficient dict (or positive forms); otherwise
+print the formatted result unless ``--no-print``.
 
 <a id="schubmult._scripts.schubmult_py"></a>
 
@@ -202,10 +235,11 @@ caller passes a ``None`` formatter (e.g. from tests); otherwise prints and retur
 
 ``schubmult_py`` console script: products of ordinary Schubert polynomials.
 
-**Example**:
+**Examples**:
 
   schubmult_py 3 1 2 - 2 1 3
   schubmult_py --code 2 0 - 1 0
+  schubmult_py --type B 3 -1 -2 - 2 3 -4 1
   schubmult_py --coprod --code 2 0 3 0 1 - 2 4
 
 <a id="schubmult._scripts.schubmult_py.main"></a>
@@ -218,12 +252,12 @@ def main(argv=None)
 
 Entry point for the ``schubmult_py`` console script.
 
-Parses permutations (or, with ``--code``, Lehmer codes) from ``argv``, multiplies
-their ordinary Schubert polynomials via `schubmult.mult.single.schubmult_py`, and
-prints the resulting coefficient dictionary ``{Permutation: coefficient}``. With
-``--coprod``, computes a coproduct instead (see `schub_coprod_py`). Returns the raw
-result dict when the caller passes a ``None`` formatter (e.g. from tests); otherwise
-prints and returns ``None``.
+Parses permutations (or, for type A with ``--code``, Lehmer codes) from ``argv``.
+Type A products use `schubmult.mult.single.schubmult_py`; types B/C/D use
+`schubmult.mult.classical_single.schubmult_classical_py` for single
+Billey–Haiman Schubert polynomials. With ``--coprod``, computes a type A
+coproduct instead (see `schub_coprod_py`). Returns the raw coefficient dict
+when the caller passes a ``None`` formatter; otherwise prints and returns ``None``.
 
 <a id="schubmult._scripts.schubmult_q"></a>
 
@@ -235,6 +269,7 @@ prints and returns ``None``.
 
   schubmult_q 3 1 2 - 2 1 3
   schubmult_q 2 1 - 2 1 --parabolic 1 1
+  schubmult_q --type C --rank 2 -1 - -1
 
 <a id="schubmult._scripts.schubmult_q.main"></a>
 
@@ -250,10 +285,13 @@ Parses permutations (or, with ``--code``, Lehmer codes) from ``argv``, multiplie
 their quantum Schubert polynomials via `schubmult.mult.quantum.schubmult_q_fast`
 (or the unoptimized `schubmult.mult.quantum.schubmult_q` with ``--basic-pieri``),
 and prints the resulting coefficient dictionary ``{Permutation: coefficient}``
-(coefficients are polynomials in the quantum parameters ``q_i``). With
+(coefficients are polynomials in the quantum parameters ``q_i``). Types B/C/D
+use signed one-line notation and the fixed-rank `schubmult_classical_q` kernel;
+``--rank`` specifies the ambient rank unless supplied by ``--parabolic``. With
 ``--parabolic g1 g2 ...`` (generator block sizes of a parabolic subgroup, exactly
-two input permutations required), the result is projected via the Peterson-Woodward
-theorem (`schubmult.mult.quantum_double.apply_peterson_woodward`). Returns the raw
+two input permutations required), type A is projected via the Peterson-Woodward
+theorem (`schubmult.mult.quantum_double.apply_peterson_woodward`), while the
+classical kernel handles B/C/D directly. Returns the raw
 result dict when the caller passes a ``None`` formatter (e.g. from tests); otherwise
 prints and returns ``None``.
 
@@ -289,8 +327,10 @@ prints the resulting coefficient dictionary ``{Permutation: coefficient}`` in th
 ``--parabolic``, the result is projected via the Peterson-Woodward theorem
 (`apply_peterson_woodward`) into ``S_n`` for ``n`` the sum of the block sizes. With
 ``--display-positive``, coefficients are rewritten positively via
-`schubmult.mult.quantum_double.q_posify`; with ``--parabolic``, each full-flag piece is
-posified before projection (`schubmult.mult.quantum_double.q_posify_monomial`). ``--nil-hecke N`` substitutes
+`schubmult.mult.quantum_double.q_posify`; multi-factor products are posified at each
+multiplication step. With ``--parabolic``, two-factor pieces are posified as full-flag
+coefficients before projection (`schubmult.mult.quantum_double.q_posify_monomial`).
+``--nil-hecke N`` substitutes
 up to ``N`` Fomin-Gelfand-Postnikov commuting difference operators
 (`schubmult.mult.quantum_double.nil_hecke`) instead of multiplying permutations.
 Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
@@ -408,6 +448,160 @@ split out of ``schub_lib``/``quantum_double``, kept for reference.
 
 Exploratory implementations, including hybrid pipe dreams and root tableaux,
 are available under ``schubmult.combinatorics.experimental``.
+
+<a id="schubmult.combinatorics.affine_signed_permutation"></a>
+
+# schubmult.combinatorics.affine\_signed\_permutation
+
+Untwisted affine Weyl groups B/C/D, as ``t_translation * finite``.
+
+Finite nodes are ``0, ..., rank-1`` in the package's signed-permutation convention:
+node 0 negates the first entry in B/C, and exchanges and negates the first two in D.
+The affine node is ``rank``. Translations are epsilon-coordinate vectors in the
+coroot lattice (integer vectors in C, even-sum integer vectors in B/D).
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation"></a>
+
+## AffineSignedPermutation Objects
+
+```python
+@dataclass(frozen=True, init=False)
+class AffineSignedPermutation()
+```
+
+An element ``t_lambda w`` of the affine Weyl group of a fixed type and rank.
+
+``finite`` is a signed permutation, ``translation`` is ``lambda`` in epsilon
+coordinates. Unlike a stable signed permutation, type and rank are part of
+the element's identity. No SageMath dependency is needed.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.simple"></a>
+
+#### simple
+
+```python
+@classmethod
+def simple(cls, typ: str, rank: int, i: int) -> AffineSignedPermutation
+```
+
+Simple reflection at node ``i``; node ``rank`` is the affine node.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.from_word"></a>
+
+#### from\_word
+
+```python
+@classmethod
+def from_word(cls, typ: str, rank: int,
+              word: Iterable[int]) -> AffineSignedPermutation
+```
+
+Multiply the indicated simple reflections in order.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.mul_simple"></a>
+
+#### mul\_simple
+
+```python
+def mul_simple(i: int) -> AffineSignedPermutation
+```
+
+Right multiply by the simple reflection at node ``i``.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.action"></a>
+
+#### action
+
+```python
+def action(root: AffineRoot) -> AffineRoot
+```
+
+Act on ``(beta, k)``, representing the real affine root ``beta + k*delta``.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.has_descent"></a>
+
+#### has\_descent
+
+```python
+def has_descent(i: int) -> bool
+```
+
+Whether right multiplication by node ``i`` decreases length.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.reduced_word"></a>
+
+#### reduced\_word
+
+```python
+def reduced_word() -> tuple[int, ...]
+```
+
+A reduced word in the finite nodes and affine node ``rank``.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.is_grassmannian"></a>
+
+#### is\_grassmannian
+
+```python
+@cached_property
+def is_grassmannian() -> bool
+```
+
+Whether this is the minimal representative modulo the finite Weyl group on the right.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.is_minimal"></a>
+
+#### is\_minimal
+
+```python
+def is_minimal(nodes: Iterable[int]) -> bool
+```
+
+Whether this is the minimal right-coset representative modulo the nodes.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.parabolic_reduce"></a>
+
+#### parabolic\_reduce
+
+```python
+def parabolic_reduce(nodes: Iterable[int]) -> AffineSignedPermutation
+```
+
+Return the minimal right-coset representative modulo the nodes.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.right_translation"></a>
+
+#### right\_translation
+
+```python
+@cached_property
+def right_translation() -> Vector
+```
+
+``nu`` in the alternative factorization ``self = w t_nu``.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.coroot_coordinates"></a>
+
+#### coroot\_coordinates
+
+```python
+def coroot_coordinates(translation: Sequence[int]) -> Vector
+```
+
+Convert an epsilon-coordinate coroot to finite simple-coroot coordinates, nodes 0..rank-1.
+
+<a id="schubmult.combinatorics.affine_signed_permutation.AffineSignedPermutation.peterson_lift"></a>
+
+#### peterson\_lift
+
+```python
+def peterson_lift() -> tuple[AffineSignedPermutation, Vector]
+```
+
+For a finite element, return ``(w t_lambda, lambda)`` with an antidominant coroot lift.
+
+Strict negativity is only needed at right descents of ``w``. Small lifts
+keep localization intervals substantially smaller than a regular shift.
 
 <a id="schubmult.combinatorics.anti_rc_graph"></a>
 
@@ -3325,8 +3519,13 @@ Convert this HPD to an RC-graph representation.
 
 # schubmult.combinatorics.experimental.inversions\_tableau
 
-Experimental inversions tableaux: a root -> label-set assignment on the positive roots ``(i, j)``
-(``i < j``) of a permutation, generalizing RC/WC graphs to a set-valued labeling.
+Inversions tableaux and their set-valued extension.
+
+Use the inversion coordinates, rectangle rule and row flags of Ilani Axelrod-Freed's
+[Inversions Tableaux](https://arxiv.org/abs/2507.11516v3) (Definition 3.12 and
+Lemma 3.15). In the set-valued case, record repeated 0-Hecke comparisons as
+additional labels on the same inversion, as in Yoo and Yun's
+[canonical set-valued labelling](https://arxiv.org/abs/1305.0129) (Definition 3.6).
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau"></a>
 
@@ -3358,7 +3557,7 @@ Build from a mapping ``{(i, j): label_or_label_set}`` (roots to integer or set/f
 def iter_keys(reverse=False)
 ```
 
-Iterates in word order
+Iterate over the inversion roots in word order, once per label.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.iter_items"></a>
 
@@ -3368,7 +3567,7 @@ Iterates in word order
 def iter_items(reverse=False)
 ```
 
-Iterates in word order
+Iterate over (inversion, row label) pairs in word order.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.from_rc_graph"></a>
 
@@ -3390,8 +3589,7 @@ Build from an `RCGraph`: each left-to-right inversion root gets the row it's cro
 def from_wc_graph(cls, wc)
 ```
 
-Build from a `WCGraph`: replays its perm word/compatible sequence, tracking transported
-roots and accumulating labels at each simple-root position.
+Record the rows of all comparisons of each pair of pipes, including repeated descents.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.perm_word"></a>
 
@@ -3402,8 +3600,7 @@ roots and accumulating labels at each simple-root position.
 def perm_word()
 ```
 
-A (not necessarily reduced) word recovering the tableau's permutation, built by repeatedly
-peeling the largest label off a simple root and transporting the remaining roots.
+The possibly non-reduced word of the tableau, with each row read right to left.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.is_valid"></a>
 
@@ -3414,10 +3611,11 @@ peeling the largest label off a simple root and transporting the remaining roots
 def is_valid()
 ```
 
-Whether the root/label assignment satisfies the three defining axioms:
-(1) simple-root labels are bounded by the smaller index, (2) roots sharing a second
-index have disjoint label sets, and (3) the label sets of ``(i,j)``, ``(j,k)``, ``(i,k)``
-interleave consistently whenever all three roots are present.
+Check the inversion shape, row flags, column strictness and rectangle rule.
+
+Unshaded boxes have label zero. For ``i < j < k``, the labels of ``(i, k)``
+lie between those of ``(i, j)`` and ``(j, k)``, strictly on the column side.
+Repetitions of the earlier arm after the later arm crosses do not bound the corner.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.set_leq"></a>
 
@@ -3452,11 +3650,9 @@ def all_set_valued_inversions_tableaux(cls, perm, max_value=None)
 
 Enumerate all set-valued inversions tableaux for ``perm``.
 
-This enumerates candidate root-label assignments directly from the
-defining axioms in :meth:`is_valid` (no WCGraph construction), then
-filters by validity and target permutation.
-
-The optional ``max_value`` bounds all labels by ``{1, ..., max_value}``.
+Fill only inversions, column by column from top to bottom, so the two
+arms of each rectangle are known before its corner. No graphs are
+constructed. The optional ``max_value`` bounds every label.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.perm"></a>
 
@@ -3478,8 +3674,7 @@ The permutation recovered from `perm_word` via the 0-Hecke (Demazure) product.
 def compatible_sequence()
 ```
 
-The compatible sequence paired with `perm_word`: labels in weakly increasing order,
-each repeated by the size of its label set.
+The row of each letter of `perm_word`, in weakly increasing order.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.is_reduced"></a>
 
@@ -3501,8 +3696,7 @@ Whether ``perm_word`` is a reduced word for ``perm``.
 def reduced_word()
 ```
 
-A reduced word for ``perm``, obtained from ``perm_word`` by dropping non-ascending steps
-and folding their compatible-sequence entries into the surviving root's label set.
+A reduced word for ``perm``, retaining only the first comparison of each pair of pipes.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.is_set_valued"></a>
 
@@ -3533,7 +3727,7 @@ Convert a reduced (non-set-valued) tableau to an `RCGraph` via ``RCGraph.from_re
 def to_wc_graph(length=None)
 ```
 
-Convert to a `WCGraph` built directly from the root/label-set dictionary.
+Convert to a `WCGraph` with one crossing per label.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.polyvalue"></a>
 
@@ -4136,6 +4330,59 @@ def lowering_operator_direct(i)
 
 Direct crystal lowering operator f_i using EG invariant tracking.
 
+<a id="schubmult.combinatorics.experimental.schubert_schur"></a>
+
+# schubmult.combinatorics.experimental.schubert\_schur
+
+Unsigned marginal counts for ordinary Schubert times Schur (not a fast multiplication kernel).
+
+coefficient(u, shape, k, w) computes one stable coefficient. product(u, shape, k)
+computes the stable product, not its truncation to the input symmetric group.
+The construction uses Pawlowski's positroid diagram theorem (arXiv:1612.00097,
+Theorem 1.6 and Proposition 7.10). See the companion note schubert-schur-margins.tex.
+
+<a id="schubmult.combinatorics.experimental.schubert_schur.hook_count"></a>
+
+#### hook\_count
+
+```python
+def hook_count(cells: Sequence[Cell], leg: int) -> int
+```
+
+Count subsets of non-root components of a forest for a complementary hook.
+
+<a id="schubmult.combinatorics.experimental.schubert_schur.diagram_count"></a>
+
+#### diagram\_count
+
+```python
+def diagram_count(cells: Sequence[Cell], mu: Sequence[int]) -> int
+```
+
+Multiplicity for a diagram and a partition of its size.
+
+<a id="schubmult.combinatorics.experimental.schubert_schur.coefficient"></a>
+
+#### coefficient
+
+```python
+def coefficient(u: Sequence[int], shape: Sequence[int], k: int,
+                w: Sequence[int]) -> int
+```
+
+Stable ordinary coefficient of S_w in S_u s_shape(x_1,...,x_k).
+
+<a id="schubmult.combinatorics.experimental.schubert_schur.product"></a>
+
+#### product
+
+```python
+def product(u: Sequence[int], shape: Sequence[int],
+            k: int) -> dict[Permutation, int]
+```
+
+Use the support of iterated column Pieri as a finite list of candidate endpoints.
+
 <a id="schubmult.combinatorics.increasing_tableau"></a>
 
 # schubmult.combinatorics.increasing\_tableau
@@ -4693,6 +4940,10 @@ class letterpair()
 A letter ``primary[secondary]`` (plain-object counterpart of `ParallelInjLetter`, used
 where a frozen dataclass isn't convenient).
 
+Both letter types compare by primary and then secondary. Use
+``letterpair(a, 0)`` for a bare letter. Ordering a letter against an
+integer raises ``TypeError``.
+
 <a id="schubmult.combinatorics.indexed_forests.LabeledForest"></a>
 
 ## LabeledForest Objects
@@ -4802,13 +5053,11 @@ Standardize a word into `ParallelInjLetter` biletters ``(letter, occurrence numb
 
 ```python
 def omega_insertion(
-        word_of_pairs: tuple[letterpair,
-                             ...]) -> tuple[LBS, DecLabeling] | None
+        word_of_pairs: tuple[letterpair, ...]) -> tuple[LBS, DecLabeling]
 ```
 
 Forest analogue of RSK: insert a word of biletters letter by letter, returning the insertion
-forest ``P`` (an `LBS`) and the recording forest ``Q`` (a `DecLabeling`), or ``None`` if the
-word is not insertable. Each new letter becomes a root that absorbs the neighboring trees
+forest ``P`` (an `LBS`) and the recording forest ``Q`` (a `DecLabeling`). Each new letter becomes a root that absorbs the neighboring trees
 at ``primary - 1`` / ``primary + 1`` as children.
 
 <a id="schubmult.combinatorics.indexed_forests.omega_reduced_word_from_labelings"></a>
@@ -4908,6 +5157,18 @@ Let j < i be maximal with ``word[j] in [a, b]``; if ``word[i] >= word[j]``
 the car parks at b+1, else at a-1.
 
 Returns the set of occupied spots after all cars have parked.
+
+<a id="schubmult.combinatorics.indexed_forests.grove_polynomial"></a>
+
+#### grove\_polynomial
+
+```python
+def grove_polynomial(comp, genset, beta=Symbol("beta"))
+```
+
+Return the grove polynomial of a weak composition, weighting each extra label by ``beta``.
+
+Grouping label sets by their maximum at each node keeps the contributions of optional labels factored.
 
 <a id="schubmult.combinatorics.mbpd"></a>
 
@@ -6438,6 +6699,16 @@ def rslice(start: int, stop: int) -> list[int]
 
 Window values at 0-indexed positions ``start`` (inclusive) to ``stop`` (exclusive), extended by fixed points.
 
+<a id="schubmult.combinatorics.permutation.Permutation.__getitem__"></a>
+
+#### \_\_getitem\_\_
+
+```python
+def __getitem__(i)
+```
+
+0-indexed values, extended by fixed points past the window (also for slices whose ``stop`` exceeds it).
+
 <a id="schubmult.combinatorics.permutation.Permutation.__matmul__"></a>
 
 #### \_\_matmul\_\_
@@ -6837,12 +7108,12 @@ Generate all semistandard tableaux of given shape (or skew shape) with entries <
 
 **Arguments**:
 
-
+  
 - `shape` - Sequence of row lengths (outer shape)
 - `max_entry` - Maximum entry value
 - `inner_shape` - Optional sequence of left offsets per row (for skew shapes).
   If provided, positions [row][0:inner_shape[row]] are marked as 0.
-
+  
 
 **Returns**:
 
@@ -7107,7 +7378,7 @@ up_jdt_slide to move the hole inward.
 
 **Notes**:
 
-
+  
   - Raises ValueError if outer_shape does not dominate the current shape
   (i.e. mu must contain the current occupied cells).
   - Raises RuntimeError if no suitable outer corner can be found or if an
@@ -8024,7 +8295,7 @@ Flat weight sequence: row index (1-indexed) repeated once per crossing in that r
 #### perm
 
 ```python
-@property
+@cached_property
 def perm() -> Permutation
 ```
 
@@ -9335,6 +9606,9 @@ class SetLetter(CrystalGraph, frozenset)
 
 A set of ints with a sqrt(gl_n) crystal structure.
 
+Labels range from 1 to the ambient rank ``length``. If omitted, the rank
+defaults to the largest label, or zero for an empty set.
+
 <a id="schubmult.combinatorics.set_word.SetLetter.crystal_length"></a>
 
 #### crystal\_length
@@ -9407,6 +9681,279 @@ def from_wc_graph(cls, wc)
 ```
 
 Inverse of ``to_wc_graph``: build a `SetWord` from a `WCGraph`, one `SetLetter` per column.
+
+<a id="schubmult.combinatorics.signed_permutation"></a>
+
+# schubmult.combinatorics.signed\_permutation
+
+Signed permutations: the hyperoctahedral group ``W_infinity`` of types B and C.
+
+A `SignedPermutation` ``w`` is a bijection of ``{..., -2, -1, 1, 2, ...}`` with
+``w(-i) = -w(i)`` that fixes all but finitely many ``i``. It is written in one-line
+notation ``(w(1), ..., w(n))``, e.g. ``SignedPermutation([-2, 1])``. The simple
+reflections are ``s_0``, which negates the first entry, and ``s_i = (i, i+1)(-i, -(i+1))``
+for ``i >= 1``; ``w * s_i`` acts on positions and ``s_i * w`` on values.
+
+The class subclasses `Permutation`. It stores the ordinary permutation ``pi`` obtained by
+relabelling ``i -> 2i - 1`` and ``-i -> 2i``, so ``s_0 = (1 2)`` and
+``s_i = (2i-1, 2i+1)(2i, 2i+2)``. This relabelling is the identity on fixed points past the
+window, so ``W_n`` sits inside ``W_{n+1}`` without re-encoding: ``[-1]`` and ``[-1, 2]`` are
+the same object, as for `Permutation`. Composition and inversion are those of ``pi``.
+
+The group-theoretic methods (length, descents, Bruhat order, printing, iteration) are
+overridden with their type B meanings. Type A combinatorics that is not overridden here
+(Lehmer codes, theta, patterns) acts on the encoded permutation `encoded`.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation"></a>
+
+## SignedPermutation Objects
+
+```python
+class SignedPermutation(Permutation)
+```
+
+A signed permutation, i.e. an element of the type B/C Weyl group ``W_infinity``.
+
+``w[i]`` is the 0-indexed one-line entry ``w(i + 1)`` and ``w(i)`` is 1-indexed, accepting
+negative ``i`` (``w(-i) = -w(i)``); both extend by fixed points past the window. ``len(w)``
+is the rank, the largest ``i`` with ``w(i) != i``. A signed permutation never equals a plain
+`Permutation`; use `from_permutation` to embed ``S_infinity``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.encoded"></a>
+
+#### encoded
+
+```python
+@property
+def encoded() -> Permutation
+```
+
+The ordinary permutation ``pi`` with ``pi(enc(i)) = enc(w(i))``, ``enc(i) = 2i - 1``, ``enc(-i) = 2i``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.rank"></a>
+
+#### rank
+
+```python
+@property
+def rank() -> int
+```
+
+The smallest ``n`` with ``self`` in ``W_n``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.from_permutation"></a>
+
+#### from\_permutation
+
+```python
+@classmethod
+def from_permutation(cls,
+                     perm: Permutation | Sequence[int]) -> SignedPermutation
+```
+
+The image of an ordinary permutation under ``S_infinity`` inside ``W_infinity``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.to_permutation"></a>
+
+#### to\_permutation
+
+```python
+def to_permutation() -> Permutation
+```
+
+The ordinary permutation equal to ``self``; raises if ``self`` has a negative entry.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.is_unsigned"></a>
+
+#### is\_unsigned
+
+```python
+@property
+def is_unsigned() -> bool
+```
+
+Whether ``self`` lies in ``S_infinity`` (no negative entries).
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.sign_changes"></a>
+
+#### sign\_changes
+
+```python
+@cached_property
+def sign_changes() -> int
+```
+
+The number of negative entries, which is the number of ``s_0`` in any reduced word.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.__call__"></a>
+
+#### \_\_call\_\_
+
+```python
+def __call__(*tup)
+```
+
+``w(i)`` for a nonzero integer ``i`` (``w(-i) = -w(i)``); several arguments or a sequence give a tuple.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.swap"></a>
+
+#### swap
+
+```python
+def swap(i: int, j: int) -> SignedPermutation
+```
+
+``self`` times the reflection exchanging 0-indexed positions ``i`` and ``j`` (and their negatives).
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.mul_simple"></a>
+
+#### mul\_simple
+
+```python
+def mul_simple(i: int, left: bool = False) -> SignedPermutation
+```
+
+``self * s_i``, or ``s_i * self`` if ``left``; ``s_0`` is the sign change of 1.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.simple"></a>
+
+#### simple
+
+```python
+@classmethod
+def simple(cls, i: int) -> SignedPermutation
+```
+
+The simple reflection ``s_i`` (``i >= 0``).
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.ref_product"></a>
+
+#### ref\_product
+
+```python
+@classmethod
+def ref_product(cls, *args: int) -> SignedPermutation
+```
+
+The product ``s_{a_1} s_{a_2} ...`` of the simple reflections in ``args``, applied left to right.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.w0"></a>
+
+#### w0
+
+```python
+@classmethod
+def w0(cls, n: int) -> SignedPermutation
+```
+
+The longest element ``(-1, -2, ..., -n)`` of ``W_n``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.all_permutations"></a>
+
+#### all\_permutations
+
+```python
+@classmethod
+def all_permutations(cls, n: int) -> list[SignedPermutation]
+```
+
+All ``2^n n!`` elements of ``W_n``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.grassmannian"></a>
+
+#### grassmannian
+
+```python
+@classmethod
+def grassmannian(cls, strict_partition: Sequence[int]) -> SignedPermutation
+```
+
+The Grassmannian element ``w_lambda``: increasing one-line notation with negative entries ``-lambda_i``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.type_d_grassmannian"></a>
+
+#### type\_d\_grassmannian
+
+```python
+@classmethod
+def type_d_grassmannian(cls,
+                        strict_partition: Sequence[int]) -> SignedPermutation
+```
+
+Type D Grassmannian permutation for a strict partition in Billey--Haiman coordinates.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.grassmannian_decomposition"></a>
+
+#### grassmannian\_decomposition
+
+```python
+def grassmannian_decomposition() -> tuple[tuple[int, ...], Permutation]
+```
+
+``(lambda, b)`` with ``self = w_lambda * b`` length-additively and ``b`` in ``S_infinity``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.inv"></a>
+
+#### inv
+
+```python
+@cached_property
+def inv() -> int
+```
+
+Type B length: ``inv(w(1), ..., w(n)) - sum of the negative entries``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.has_descent"></a>
+
+#### has\_descent
+
+```python
+def has_descent(i: int, left: bool = False) -> bool
+```
+
+Whether ``l(w s_i) < l(w)`` (or ``l(s_i w) < l(w)`` if ``left``).
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.descents"></a>
+
+#### descents
+
+```python
+def descents(zero_indexed: bool = True) -> set[int]
+```
+
+Right descents as Coxeter indices ``{i >= 0 : l(w s_i) < l(w)}``, where ``0`` labels ``s_0``.
+
+The ``zero_indexed`` flag of `Permutation.descents` does not apply, since ``s_0`` is a generator here.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.left_descents"></a>
+
+#### left\_descents
+
+```python
+def left_descents() -> set[int]
+```
+
+Coxeter indices ``i`` with ``l(s_i w) < l(w)``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.reduced_word"></a>
+
+#### reduced\_word
+
+```python
+def reduced_word() -> tuple[int, ...]
+```
+
+A reduced word ``(a_1, ..., a_l)`` with ``self = s_{a_1} ... s_{a_l}``.
+
+<a id="schubmult.combinatorics.signed_permutation.SignedPermutation.bruhat_leq"></a>
+
+#### bruhat\_leq
+
+```python
+def bruhat_leq(perm, perm2: Permutation) -> bool
+```
+
+Bruhat order of type B, which is induced from type A on ``-n..n`` (Björner–Brenti, Cor. 8.1.9).
 
 <a id="schubmult.combinatorics.wc_graph"></a>
 
@@ -10373,9 +10920,13 @@ in various settings:
 - schubmult_double: Double Schubert polynomial multiplication
 - schubmult_q: Quantum Schubert polynomial multiplication
 - schubmult_q_double: Quantum double Schubert polynomial multiplication
-- grothmult_double: Double Grothendieck multiplication by a degree-one class
-- grothmult_q_double: Quantum double Grothendieck multiplication (Molev--Sagan rule)
+- grothmult_double: Double Grothendieck multiplication
+- grothmult_q_double: Quantum double Grothendieck multiplication
 - grothmult_q: Quantum (single) Grothendieck multiplication
+- schubmult_classical_double: Type B/C/D (double) Schubert multiplication via Ikeda–Mihalcea–Naruse polynomials
+- schubmult_classical_py: Single type B/C/D Schubert multiplication from Pieri vehicles
+- schubmult_classical_q: Fixed-rank B/C/D quantum products via Sage-free Peterson localization
+- grothmult_classical: Type B/C/D K-theoretic (single and double Grothendieck) multiplication via Kirillov–Naruse polynomials
 
 Also includes positivity utilities (posify, compute_positive_rep, groth_posify, groth_posify_many) for root-based and FGL representations.
 Exports resolve lazily (PEP 562) so that importing one kernel does not load all the others.
@@ -10386,10 +10937,11 @@ Exports resolve lazily (PEP 562) so that importing one kernel does not load all 
 
 C++ multiplication kernels (the ``schubmult_cpp`` extension, built from ``cpp/`` by setup.py).
 
-``schubmult_py``, ``schubmult_double``, ``schubmult_q_fast``, ``schubmult_q_double_fast`` and the
-``*_from_elems`` kernels dispatch here. The extension is a required part of the package; the
-pure-Python kernels remain only as the fallback for permutations beyond the compiled MAXN (the
-wrappers return ``None`` in that case). Set ``SCHUBMULT_NO_CPP=1`` to force the Python kernels.
+``schubmult_py``, the classical B/C/D Pieri actions, ``schubmult_double``, ``schubmult_q_fast``,
+``schubmult_q_double_fast`` and the ``*_from_elems`` kernels dispatch here. The extension is a
+required part of the package; the pure-Python kernels remain as the fallback when a classical
+signed action exceeds the compiled MAXN or native integer range (the wrappers return ``None``).
+Set ``SCHUBMULT_NO_CPP=1`` to force the Python kernels.
 
 <a id="schubmult.mult._accel.schubmult_py"></a>
 
@@ -10421,6 +10973,56 @@ def schubmult_py_hybrid(perm_dict, v)
 
 C++ cost-model dispatch between the v-path and transition kernels; same contract as `schubmult_py`.
 
+<a id="schubmult.mult._accel.classical_theta_pieri"></a>
+
+#### classical\_theta\_pieri
+
+```python
+def classical_theta_pieri(v, k, p)
+```
+
+C++ type B/C increasing-label Bruhat-chain action as ``((perm, coeff), ...)``.
+
+<a id="schubmult.mult._accel.classical_elem_pieri"></a>
+
+#### classical\_elem\_pieri
+
+```python
+def classical_elem_pieri(v, k, p, typ)
+```
+
+C++ classical B/C/D elementary Pieri action as ``((perm, coeff), ...)``.
+
+<a id="schubmult.mult._accel.classical_d_chevalley"></a>
+
+#### classical\_d\_chevalley
+
+```python
+def classical_d_chevalley(v, a)
+```
+
+C++ type D Chevalley action; ``None`` outside the compiled rank.
+
+<a id="schubmult.mult._accel.classical_d_qrow"></a>
+
+#### classical\_d\_qrow
+
+```python
+def classical_d_qrow(v, p)
+```
+
+C++ type D Schur Q row action as ``((perm, coeff), ...)``.
+
+<a id="schubmult.mult._accel.classical_row_pieri"></a>
+
+#### classical\_row\_pieri
+
+```python
+def classical_row_pieri(state, p, typ)
+```
+
+Apply a C/D row to a whole integer state, merging terms before each step; ``((perm, coeff), ...)``.
+
 <a id="schubmult.mult._accel.pipe_dream_count"></a>
 
 #### pipe\_dream\_count
@@ -10429,7 +11031,7 @@ C++ cost-model dispatch between the v-path and transition kernels; same contract
 def pipe_dream_count(v)
 ```
 
-C++ ``S_v(1, ..., 1)``; returns ``None`` if ``v`` exceeds ``MAXN``.
+C++ ``S_v(1, ..., 1)``; returns ``None`` if the size or count exceeds the native range.
 
 <a id="schubmult.mult._accel.schubmult_double"></a>
 
@@ -10491,6 +11093,116 @@ def schubmult_double_alt_from_elems(perm_dict, v, var2, var3, elem_func)
 
 C++ ``schubmult_double_alt_from_elems``; ``None`` if size exceeds ``MAXN``.
 
+<a id="schubmult.mult._classical_double_pieri"></a>
+
+# schubmult.mult.\_classical\_double\_pieri
+
+Double B/C/D multiplication by factorial Pieri operators.
+
+Write x for the flag variables. Type A Cauchy splitting on the right of
+the IMN factorization gives, over length-additive v = a b with b unsigned,
+
+    X_v(x;z) = sum X_a(z;z) S_b(x;z).
+
+Only the flag variables are specialized in X_a(z;z); its auxiliary P/Q
+alphabet remains free. Its P/Q coefficients are scalars in z. On S_b
+use the Leibniz v-paths: an edge of length j from a column of height k
+acts by the factorial elementary E_{k-j}(x_1,...,x_k | call_zvars(...)).
+The z coefficients of X_a(z;z) are outside that action.
+
+For the auxiliary part let R_p denote an ordinary Q row in C or P row
+in B/D, and F_p the corresponding factorial row. Newton interpolation
+inverts F_s = sum_{j=0}^{s-1} (-1)^j e_j(z_1,...,z_{s-1+delta}) R_{s-j}:
+
+    R_p = sum_{s=1}^p h_{p-s}(z_1,...,z_{s+delta}) F_s,
+
+where delta=1 at the D spinor node and 0 in B/C. Substitution in the
+ordinary P/Q Pfaffian is a representation in products of factorial Pieri
+vehicles. Explicitly, in a finite flag containing the term, the C row
+is E_s(-x_1,...,-x_n,-z_1,...,-z_{s-1} | -y_1,...,-y_n), and the B row
+is half of it. For twice the D row append -z_s to the variables and 0
+to the shifts, and subtract e_s(-z_1,...,-z_s). This follows from
+Q(t) = prod(1-x_i t)/prod(1-y_i t) on the flag. The row action evaluates
+these lifts stably by triple Pieri, without choosing n. The full
+decomposition is signed.
+
+<a id="schubmult.mult._classical_double_pieri.pieri_product"></a>
+
+#### pieri\_product
+
+```python
+@lru_cache(maxsize=128)
+def pieri_product(u, v, y, z, typ)
+```
+
+X_u(x;y) X_v(x;z), in the y basis; y and z are explicit alphabets.
+
+<a id="schubmult.mult._classical_parabolic"></a>
+
+# schubmult.mult.\_classical\_parabolic
+
+Finite parabolic comparisons for non-equivariant quantum Schubert products.
+
+<a id="schubmult.mult._classical_parabolic.parabolic_nodes"></a>
+
+#### parabolic\_nodes
+
+```python
+def parabolic_nodes(rank, nodes)
+```
+
+Canonical finite simple nodes generating the Levi Weyl group.
+
+<a id="schubmult.mult._classical_parabolic.peterson_woodward"></a>
+
+#### peterson\_woodward
+
+```python
+def peterson_woodward(terms, typ, rank, nodes)
+```
+
+Select the full-flag coefficients with Woodward's lifted degree and output index.
+
+<a id="schubmult.mult._classical_parabolic.maximal_isotropic_product"></a>
+
+#### maximal\_isotropic\_product
+
+```python
+def maximal_isotropic_product(u, v, nodes)
+```
+
+Buch--Kresch--Tamvakis (arXiv:math/0306388, symplectic and orthogonal kernel theorems).
+
+Degree d counts a classical triple intersection on the Grassmannian of
+kernels: isotropic (r-d)-planes in C, (r-2d)-planes on a D spinor variety.
+The odd orthogonal maximal Grassmannian is the spinor variety of type D_{r+1}.
+
+<a id="schubmult.mult._classical_pieri_rows"></a>
+
+# schubmult.mult.\_classical\_pieri\_rows
+
+Factorial one-row actions on the B/C/D double Schubert basis.
+
+The ordinary row of degree d supplies the endpoints of length difference d.
+The triple Pieri weights use moved and fixed-negative values in B/C and
+marked deletions for the spinor column in D (``triple_classical.tex``).
+All variable lists below are in values, not positions. A path weight is
+the factorial complete function in its nodes and shifts.
+
+<a id="schubmult.mult._classical_pieri_rows.factorial_row"></a>
+
+#### factorial\_row
+
+```python
+@lru_cache(maxsize=2048)
+def factorial_row(u: SP, p: int, y, zs: tuple, typ: str) -> dict
+```
+
+Action of the factorial Q row (C) or P row (B/D), p > 0.
+
+``zs`` has p-1 entries in B/C and p in D. ``y`` is the output alphabet,
+including an explicit zero generating set for a single output basis.
+
 <a id="schubmult.mult._shadow"></a>
 
 # schubmult.mult.\_shadow
@@ -10528,6 +11240,312 @@ Calling it returns a tuple of ``points`` integers. Symbols get their random valu
 sight and keep them for the lifetime of the evaluator; expressions must be built from integers,
 rationals, symbols, ``+``, ``*`` and integer powers (a negative power whose base vanishes at a
 sample point raises ``ZeroDivisionError``).
+
+<a id="schubmult.mult.classical_double"></a>
+
+# schubmult.mult.classical\_double
+
+Equivariant Schubert calculus of types B, C and D from Ikeda–Mihalcea–Naruse double Schubert polynomials.
+
+Ikeda, Mihalcea and Naruse ("Double Schubert polynomials for the classical groups", Adv. Math. 226
+(2011), arXiv:0810.1348) construct double Schubert polynomials ``C_w(z, t; x)`` for ``w`` a signed
+permutation, in the ring ``R_infinity = Z[t] (x) Gamma (x) Z[z]`` with ``Gamma`` spanned by the Schur
+``Q``-functions ``Q_lambda(x)``. They form a ``Z[t]``-basis whose structure constants are the
+equivariant Schubert structure constants of the type C flag varieties ``Sp_{2n}/B`` (for every ``n``
+large enough), and ``B_w = 2^{-s(w)} C_w``, with ``s(w)`` the number of negative entries, does the same
+for type B (``SO_{2n+1}/B``).
+
+In the *mixed basis* ``Q_lambda(x) S_b(z)`` (``b`` an ordinary permutation, ``S_b`` its type A
+Schubert polynomial), IMN give the explicit expansion (Cor. 8.10 and Lemma 8.11)
+
+    C_w(z, t; x) = sum_{w = a v b} S_{a^{-1}}(-t) F_v(x) S_b(z),
+
+over length-additive factorizations with ``a, b`` in ``S_infinity``, where ``F_v = C_v(0, 0; x)`` is the
+type C Stanley symmetric function. Equivalently ``C_w(z, t; x) = sum_{w = a v} S_{a^{-1}}(-t) C_v(z, 0; x)``,
+a unitriangular change of basis to the single (Billey–Haiman) polynomials. Single products use the
+integer Pieri kernel in `classical_single`. In the independent reference calculation, the mixed
+expansions are multiplied with the shifted Littlewood–Richardson rule of
+`schur_q` and the type A kernel `schubmult_py`, and the result is converted back to the ``C_w`` basis by
+peeling leading terms: writing ``w = w_lambda b`` with ``w_lambda`` Grassmannian, ``Q_lambda S_b`` is the
+unique term of ``C_w`` maximizing ``(l(b), |lambda|)``, with coefficient ``1``. For double and mixed-alphabet
+products, `_classical_double_pieri` splits just the right factor into type A double Schuberts and factorial
+Pieri rows and applies them directly to the left double basis.
+
+For type D (``SO_{2n}/B``) the same factorization uses even signed permutations, the type D
+Stanley function ``E_v`` and the Schur ``P_lambda`` basis. The fork generator exchanges the
+first two entries and negates both; it is not the type B/C sign change.
+
+Variables: ``z`` is the ring generating set (``x`` in schubmult conventions), ``t`` is ``coeff_genset``.
+
+<a id="schubmult.mult.classical_double.stanley_q_expansion"></a>
+
+#### stanley\_q\_expansion
+
+```python
+@cache
+def stanley_q_expansion(v: SignedPermutation) -> dict[tuple[int, ...], int]
+```
+
+The type C Stanley symmetric function ``F_v = C_v(0, 0; x)`` in the ``Q_lambda`` basis.
+
+Its monomial coefficients are read off ``A(x_1) A(x_2) ...`` (Fomin–Kirillov, Billey–Haiman), which
+generates the type B Stanley function ``2^{-s(v)} F_v``.
+
+<a id="schubmult.mult.classical_double.stanley_d_expansion"></a>
+
+#### stanley\_d\_expansion
+
+```python
+@cache
+def stanley_d_expansion(v: SignedPermutation) -> dict[tuple[int, ...], int]
+```
+
+Type D Stanley symmetric function ``E_v`` in Schur P-functions (Billey–Haiman).
+
+<a id="schubmult.mult.classical_double.classical_mixed_expansion"></a>
+
+#### classical\_mixed\_expansion
+
+```python
+def classical_mixed_expansion(
+        w: SignedPermutation,
+        coeff_genset=None,
+        typ: str = "C") -> dict[tuple[tuple[int, ...], Permutation], object]
+```
+
+``X_w(z, t; x)`` in the mixed basis ``F_lambda(x) S_b(z)`` (Q in C, P in B/D).
+
+With ``coeff_genset=None`` this is the single polynomial ``C_w(z, 0; x)`` (Billey–Haiman).
+
+<a id="schubmult.mult.classical_double.mixed_to_classical"></a>
+
+#### mixed\_to\_classical
+
+```python
+def mixed_to_classical(f: Mapping,
+                       coeff_genset=None,
+                       typ: str = "C") -> dict[SignedPermutation, object]
+```
+
+Inverse of the mixed-basis expansion (Q in C, P in B/D).
+
+<a id="schubmult.mult.classical_double.schubmult_classical_double"></a>
+
+#### schubmult\_classical\_double
+
+```python
+def schubmult_classical_double(
+        perm_dict: Mapping,
+        v: SignedPermutation,
+        coeff_genset=None,
+        typ: str = "C",
+        *,
+        coeff_genset2=None) -> dict[SignedPermutation, object]
+```
+
+Multiply ``sum_u perm_dict[u] X_u`` by ``X_v``, where ``X`` is ``B``, ``C`` or ``D``.
+
+``perm_dict`` and the result use ``coeff_genset``; the right factor uses ``coeff_genset2``,
+which defaults to ``coeff_genset``. Both factors share the primary and auxiliary alphabets.
+``coeff_genset=None`` selects a single (Billey–Haiman) basis; use ``ZeroGeneratingSet()`` for
+an explicitly single right factor. Coefficients remain unexpanded polynomials in both
+coefficient alphabets, or integers when both are single. Type B uses ``B_w = 2^{-s(w)} C_w``.
+
+<a id="schubmult.mult.classical_double.classical_localization"></a>
+
+#### classical\_localization
+
+```python
+def classical_localization(w: SignedPermutation,
+                           v: SignedPermutation,
+                           coeff_genset,
+                           typ: str = "C") -> object
+```
+
+The restriction ``Phi_v(X_w)`` of the B/C/D class to the torus-fixed point ``v`` (IMN §6).
+
+``Phi_v`` sends ``z_i -> t_{v(i)}`` and ``Q_lambda(x) -> Q_lambda(t_{|v(i)|} : v(i) < 0)``, where
+``t_{-i} = -t_i``. The result is ``0`` unless ``w <= v`` in Bruhat order.
+
+<a id="schubmult.mult.classical_groth"></a>
+
+# schubmult.mult.classical\_groth
+
+K-theoretic Schubert calculus of types B, C and D: Grothendieck polynomials from type A ingredients.
+
+Kirillov and Naruse ("Construction of double Grothendieck polynomials of classical types using
+IdCoxeter algebras", arXiv:1504.08089, Def. 9 and Prop. 2) build the Grothendieck classes
+``G_w^X(a, b; x)`` of the flag varieties ``X = B, C, D`` as the K-theoretic version of the
+Ikeda–Mihalcea–Naruse construction used in `classical_double`. With ``x (+) y = x + y + beta*x*y``
+and the 0-Hecke relations ``u_i^2 = beta*u_i`` (the ``s_0`` generator included),
+
+    G_w(a, b; x) = sum_{v1 * u * v2 = w} beta^{l(v1) + l(u) + l(v2) - l(w)} G_{v1^{-1}}(b) F_u(x) G_{v2}(a),
+
+summed over *Demazure products* ``v1 * u * v2 = w`` with ``v1, v2`` in ``S_infinity`` and ``u`` a signed
+permutation, where ``G`` is the type A Grothendieck polynomial and ``F_u`` is the K-theoretic Stanley
+function, the coefficient of ``u`` in ``prod_i F_n(x_i)`` for the 0-Hecke row
+
+    F_n(x) = h_{n-1}(x) ... h_1(x) h_0(x) h_1(x) ... h_{n-1}(x),    h_i(x) = 1 + x u_i
+
+(``h_0`` squared in type C, that is ``h_0(x (+) x)``; the fork generator in place of ``h_0`` and no ``h_1`` on
+the right in type D). For Grassmannian ``w_lambda`` the Stanley function ``F_{w_lambda}`` is the
+K-theoretic Schur function ``GP_lambda`` (types B and D) or ``GQ_lambda`` (type C) of Ikeda–Naruse.
+
+Everything is computed at ``beta = 1`` with integer arithmetic and homogeneity (``deg beta = -1``, every
+other variable of degree 1) restores the powers of ``beta``: a term ``GQ_nu(x) G_b(z)`` in ``G_w`` carries
+``beta^{|nu| + l(b) - l(w)}``. The mixed basis ``GQ_nu(x) G_b(z)`` mirrors that of `classical_double`:
+single products multiply the ``GQ`` (or ``GP``) factor with a shifted-tableau-free convolution of monomial
+coefficients and the ``G`` factor with the type A kernel `grothmult_py`, then peel leading terms. The
+leading term of ``G_w`` in the order (lowest degree, then largest ``l(b)``) is ``GQ_lambda G_b`` with
+``w = w_lambda b``, exactly as in cohomology.
+
+Single products (no coefficient alphabet) have integer structure constants times powers of ``beta``; at
+``beta = 0`` they are those of ``schubmult_classical_double(..., coeff_genset=None)``.
+
+Equivariant products (a coefficient alphabet ``y``, the ``b`` of the formula above) have coefficients rational
+in ``y``. They come from the single products by a change of basis: with the 0-Hecke algebra of ``S_infinity``,
+
+    sum_w G_w(y; x) T_w = Psi(y) * sum_w G_w(0; x) T_w,    Psi(y) = prod_{i = n-1, ..., 1} h_i(y_i) ... h_{n-1}(y_i),
+
+so ``G_w(y) = sum_s M_{ws} G_s(0)`` for the matrix ``M`` of left multiplication by ``Psi(y)``. Both factors
+are sent to the single basis, multiplied there, and sent back by ``Psi(y)^{-1}`` (``h_i(y)^{-1} = h_i(ybar)``,
+``ybar = -y / (1 + beta*y)``). The coefficients are kept as exact Laurent polynomials in ``beta`` and
+``1 + beta*y_i``, so there is no gcd, zero test or symbolic expansion. At ``beta = 0`` the result is
+``schubmult_classical_double`` with ``t_i = -y_i``, just as ``grothmult_double`` relates to ``schubmult_double``
+in type A.
+
+<a id="schubmult.mult.classical_groth.k_stanley_expansion"></a>
+
+#### k\_stanley\_expansion
+
+```python
+@cache
+def k_stanley_expansion(v: SignedPermutation,
+                        typ: str = "C") -> dict[tuple[int, ...], int]
+```
+
+The K-theoretic Stanley function ``F_v`` at ``beta = 1`` in the ``GP_nu`` (B, D) or ``GQ_nu`` (C) basis.
+
+The coefficient of ``GQ_nu`` carries ``beta^{|nu| - l(v)}``.
+
+<a id="schubmult.mult.classical_groth.grothmult_classical"></a>
+
+#### grothmult\_classical
+
+```python
+def grothmult_classical(perm_dict: Mapping,
+                        v: SignedPermutation,
+                        coeff_genset=None,
+                        typ: str = "C",
+                        beta=None,
+                        *,
+                        coeff_genset2=None) -> dict[SignedPermutation, object]
+```
+
+Multiply ``sum_u perm_dict[u] G_u`` by ``G_v``, where ``G`` is the K-theoretic class of type ``B``, ``C`` or ``D``.
+
+The K-theoretic counterpart of `schubmult_classical_double`, with the same arguments: ``perm_dict`` and the
+result use ``coeff_genset``, the right factor uses ``coeff_genset2`` (default ``coeff_genset``), and
+``coeff_genset=None`` (or ``ZeroGeneratingSet()`` for the right factor alone) selects the single class.
+
+* Single products have integer structure constants times powers of ``beta`` (default `schubmult.abc.beta`);
+  at ``beta = 0`` they equal ``schubmult_classical_double(..., coeff_genset=None)``.
+* With a coefficient alphabet ``y`` the coefficients are rational in ``y``: a polynomial in ``y`` and
+  ``beta`` over a product of powers of ``1 + beta*y_i``, the form of `grothmult_double`. The alphabet is
+  the ``b`` of Kirillov–Naruse, so the type A part of ``G_w`` is the double Grothendieck polynomial of
+  `grothmult_double` in the same ``y``. At ``beta = 0`` the product is ``schubmult_classical_double``
+  with ``t_i = -y_i``, as ``grothmult_double`` is to ``schubmult_double``.
+
+<a id="schubmult.mult.classical_single"></a>
+
+# schubmult.mult.classical\_single
+
+Single type B/C/D Schubert multiplication from Pieri vehicles.
+
+The mixed expansion ``C_v = sum_{lambda, b} c_{lambda b} Q_lambda S_b(x)`` of `classical_double` (``Q_lambda`` in
+the auxiliary alphabet, ``S_b`` the type A Schubert polynomial in the ring variables) gives
+
+    C_u C_v = sum_lambda Q_lambda * sum_b c_{lambda b} (C_u S_b(x)).
+
+``C_u S_b(x)`` is computed with the v-path recursion of `schubmult_py`, which writes ``S_b`` through the
+elementary symmetric polynomials ``e_p(x_1, ..., x_k)``, and ``Q_lambda`` is applied as the Pfaffian in the
+rows ``Q_p``. Both reduce to the vehicles ``theta^{(k)}_p = [t^p] Q(t) prod_{i <= k} (1 + x_i t)``, where
+``Q(t) = sum_p Q_p t^p``. With ``A_k(v) = {-v(i) : i > k}``, ``theta^{(k)}_p C_v`` is the sum of ``C_w`` over
+chains of Bruhat covers ``v = v_0 < v_1 < ... < v_p = w`` with incoming letters
+``b_j in A_k(v_j) - A_k(v_{j-1})`` and ``b_1 < ... < b_p``. ``Q_p = theta^{(0)}_p``, and ``Q(t) Q(-t) = 1`` gives
+``e_p(x_1, ..., x_k) = sum_j (-1)^j Q_j theta^{(k)}_{p-j}``.
+
+The decomposition is signed, so the products are not manifestly positive, but all arithmetic is integer
+Pieri arithmetic in the stable group: a cover changing ``A_k(v)`` moves no position past
+``max(rank(v), k) + 1``, so no truncation rank is needed. Type B uses ``B_w = 2^{-s(w)} C_w``.
+
+Type D expands ``D_v = sum c_{lambda b} P_lambda S_b(x)`` in Schur ``P``-functions and applies
+``P_lambda = 2^{-l(lambda)} Q_lambda`` by the same Pfaffian, dividing exactly. There is no incoming-letter rule
+in type D, so the vehicles come from the Chevalley formula over type D covers,
+
+    x_a D_w = sum_{w < w t_ij} ([a = i] - [a = j]) D_{w t_ij} - sum_{w < w r_ij} [a in {i, j}] D_{w r_ij},
+
+where ``t_ij`` exchanges the entries in positions ``i < j`` and ``r_ij`` replaces them by ``(-w(j), -w(i))``.
+A cover involving position ``a`` moves no position past ``max(rank(w), a) + 1``, and iterating gives
+``e_p(x_1, ..., x_k)``. The rows are truncated columns: ``Q_p D_w`` is the part of ``(-1)^p e_p(x_1, ..., x_m) D_w``
+of rank at most ``m = max(rank(w), 1) + p``. Indeed, the projection to ``D_m/B`` is a ring map sending
+``Q(t)`` to ``prod_{i <= m} (1 - x_i t)`` and ``D_y`` to zero exactly when ``rank(y) > m``, so the two sides
+agree in rank at most ``m``, and ``Q_p D_w`` has no terms of larger rank: they would occur in ``P_1^p D_w``,
+whose Chevalley moves are the signed exchanges ``r_ij``, and each of these raises the rank by at most one
+(two from the identity). Since ``W_{D_m}`` is a Bruhat order ideal, terms of larger rank are dropped at every
+step of the column.
+
+The integer coefficients are pruned at every step, but nonzero intermediate terms that cancel later are the
+real cost, so cancellation is brought forward. The rows commute, so ``sum_lambda Q_lambda acc_lambda`` is
+regrouped as ``sum_R Q_R (sum_lambda d_{lambda R} acc_lambda)`` over row products ``Q_R = Q_{r_1} ... Q_{r_l}``
+(``r_1 >= ... >= r_l``), where ``d_{lambda R}`` are the Pfaffian coefficients. The products are evaluated in
+Horner form, innermost row first, merging the states that share an outer row before it is applied. Each row
+acts on a whole state: type C merges chains from all terms by ``(permutation, last letter)``, and type D merges
+the columns of terms sharing ``m``. In type D every term is scaled to a common power of two and divided once.
+
+<a id="schubmult.mult.classical_single.classical_theta_pieri"></a>
+
+#### classical\_theta\_pieri
+
+```python
+def classical_theta_pieri(v: SignedPermutation, k: int,
+                          p: int) -> dict[SignedPermutation, int]
+```
+
+``theta^{(k)}_p C_v`` in the single type C basis, ``theta^{(k)}_p = [t^p] Q(t) prod_{i <= k} (1 + x_i t)``.
+
+The coefficient of ``C_w`` counts chains of Bruhat covers from ``v`` to ``w`` with strictly increasing
+incoming letters in ``A_k = {-w(i) : i > k}``. ``k`` must be nonnegative; ``k = 0`` gives ``Q_p C_v``.
+
+<a id="schubmult.mult.classical_single.classical_elem_sym_pieri"></a>
+
+#### classical\_elem\_sym\_pieri
+
+```python
+def classical_elem_sym_pieri(v: SignedPermutation,
+                             k: int,
+                             p: int,
+                             typ: str = "C") -> dict[SignedPermutation, int]
+```
+
+``e_p(x_1, ..., x_k) X_v`` in the single type ``typ`` basis.
+
+In types B and C this is a signed sum of `classical_theta_pieri` moves; in type D it iterates the
+Chevalley formula. ``k`` must be nonnegative.
+
+<a id="schubmult.mult.classical_single.schubmult_classical_py"></a>
+
+#### schubmult\_classical\_py
+
+```python
+def schubmult_classical_py(perm_dict: Mapping,
+                           v: SignedPermutation,
+                           typ: str = "C") -> dict[SignedPermutation, object]
+```
+
+Multiply ``sum_u perm_dict[u] X_u`` by ``X_v`` for single (Billey–Haiman) ``X = B``, ``C`` or ``D``.
+
+Uses the same Pieri structure constants as the single specialization of ``schubmult_classical_double``.
 
 <a id="schubmult.mult.double"></a>
 
@@ -10708,17 +11726,16 @@ def schubmult_double(perm_dict, v, var2=None, var3=None, probabilistic=False)
 
 Multiply ``sum_u coeff_u S_u(x, var2)`` by the double Schubert polynomial ``S_v(x, var3)``.
 
-Dispatches to the compiled ``schubmult_cpp`` kernel when available (and both
-secondary alphabets are given), falling back to the pure-Python
-implementation ``_schubmult_double_python`` otherwise.
+Dispatches to the compiled ``schubmult_cpp`` kernel when available, falling
+back to the pure-Python implementation ``_schubmult_double_python`` otherwise.
 
 **Arguments**:
 
 - `perm_dict` - Mapping ``{Permutation: coeff}``.
 - `v` - Permutation (or array-form list) indexing the Schubert polynomial to
   multiply by.
-- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
-- `var3` - Secondary alphabet attached to ``v``.
+- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+- `var3` - Secondary alphabet attached to ``v`` (default ``z``).
 - `probabilistic` - Drop intermediate states (and output terms) whose coefficient
   vanishes at two random points of a prime field -- zero as a polynomial up to a
   probability of error around ``1e-26`` (see :mod:`schubmult.mult._shadow`). The
@@ -11889,7 +12906,7 @@ positivity theorem). This module computes that manifestly positive form:
 #### cbc\_solver
 
 ```python
-def cbc_solver(msg=False)
+def cbc_solver(msg: bool = False)
 ```
 
 PuLP ``COIN_CMD`` using the CBC binary bundled by ``pulp[cbc]``, falling back to ``cbc`` on PATH.
@@ -11972,10 +12989,20 @@ Closing the generator early, or interrupting it, stops the solver processes and 
 #### compute\_positive\_rep
 
 ```python
-def compute_positive_rep(val, var2=None, var3=None, msg=False)
+def compute_positive_rep(val: Add,
+                         var2: Alphabet,
+                         var3: Alphabet,
+                         msg: bool = False,
+                         schubert_type: str = "A",
+                         as_terms: bool = False)
 ```
 
 Express ``val`` as a nonnegative-integer combination of product-of-differences monomials.
+
+Types B/C/D (mixed variables) instead use the conjectured positive forms of `_classical_positive_terms`:
+``Z_{>=0}[y_i][y_i - z_j]`` for B/C and ``Z_{>=0}[y_i + y_j : i < j][y_i - z_j]`` for D, with the number of distinct
+difference products minimal.  ``as_terms`` (B/C/D only) returns ``{prod_b: [(count, y_factors), ...]}`` so that
+sums of ``y`` generators can be displayed unflattened.
 
 ``val`` must be a polynomial in ``var2``/``var3`` known (by positivity of
 double Schubert structure constants) to admit an expansion
@@ -11990,6 +13017,8 @@ integer coefficients ``n_b`` matching ``val`` exactly.
 - `var2` - First secondary alphabet (``y``).
 - `var3` - Second secondary alphabet (``z``).
 - `msg` - Passed through to the LP solver as its ``msg`` (verbosity) option.
+- `schubert_type` - ``"A"`` (default), ``"B"``, ``"C"`` or ``"D"``.
+- `as_terms` - Return the structured terms (types B/C/D only).
   
 
 **Returns**:
@@ -12000,8 +13029,8 @@ integer coefficients ``n_b`` matching ``val`` exactly.
 
 **Raises**:
 
-- `Exception` - If the reconstructed expression does not equal ``val``
-  (i.e. no valid nonnegative integer solution reproduces it exactly).
+- `ValueError` - If no nonnegative integer solution reproduces ``val`` exactly.
+- `RuntimeError` - Types B/C/D, if the candidate set is too large to decide.
 
 <a id="schubmult.mult.positivity.posify"></a>
 
@@ -12010,16 +13039,15 @@ integer coefficients ``n_b`` matching ``val`` exactly.
 ```python
 @cached(
     cache={},
-    key=lambda val, u2, v2, w2, var2=None, var3=
-    None, msg=False, optimize=True, n=_vars.n: hashkey(
-        val, u2, v2, w2, var2, var3, msg, optimize, n),
+    key=lambda val, u2, v2, w2, var2=None, var3=None, msg=False, optimize=True,
+    n=_vars.n: hashkey(val, u2, v2, w2, var2, var3, msg, optimize, n),
 )
 def posify(val,
-           u2,
-           v2,
-           w2,
-           var2=None,
-           var3=None,
+           u2: Permutation,
+           v2: Permutation,
+           w2: Permutation,
+           var2: Alphabet,
+           var3: Alphabet,
            msg=False,
            optimize=True,
            n=_vars.n)
@@ -12066,7 +13094,7 @@ Results are cached by all arguments.
 #### shiftsub
 
 ```python
-def shiftsub(pol, var2=None)
+def shiftsub(pol, var2)
 ```
 
 Shift every ``var2[i]`` in ``pol`` up to ``var2[i + 1]`` (for ``i`` in ``0..98``).
@@ -12076,7 +13104,8 @@ Shift every ``var2[i]`` in ``pol`` up to ``var2[i + 1]`` (for ``i`` in ``0..98``
 #### posify\_generic\_partial
 
 ```python
-def posify_generic_partial(val, u2, v2, w2)
+def posify_generic_partial(val, u2: Permutation, v2: Permutation,
+                           w2: Permutation)
 ```
 
 ``posify`` specialized to the fixed generic alphabets ``_vars.var_g1``/``_vars.var_g2``.
@@ -12090,7 +13119,7 @@ the input ``val``, as a consistency check.
 
 ```python
 @cache
-def schubmult_generic_partial_posify(u2, v2)
+def schubmult_generic_partial_posify(u2: Permutation, v2: Permutation)
 ```
 
 Manifestly positive expansion of ``S_{u2}(x, var_g1) * S_{v2}(x, var_g2)``.
@@ -12104,7 +13133,8 @@ Returns ``{w2: coeff}`` where each ``coeff`` is the positive representation
 #### forwardcoeff
 
 ```python
-def forwardcoeff(u, v, perm, var2=None, var3=None)
+def forwardcoeff(u: Permutation, v: Permutation, perm: Permutation,
+                 var2: Alphabet, var3: Alphabet)
 ```
 
 Closed-form structure constant ``c^{perm}_{u,v}(var2, var3)`` for the "forward" case
@@ -12119,7 +13149,8 @@ Writes ``muv = uncode(v.theta())`` and reduces to a lookup in
 #### dualcoeff
 
 ```python
-def dualcoeff(u, v, perm, var2=None, var3=None)
+def dualcoeff(u: Permutation, v: Permutation, perm: Permutation,
+              var2: Alphabet, var3: Alphabet)
 ```
 
 Closed-form structure constant ``c^{perm}_{u,v}(var2, var3)`` for the "dual" case
@@ -12244,6 +13275,79 @@ is simpler but slower than ``schubmult_q_fast``. Results agree with
 
 - `dict` - Coefficient dict ``{Permutation: coeff}``, polynomial in the
   default quantum parameters ``q``.
+
+<a id="schubmult.mult.quantum_classical"></a>
+
+# schubmult.mult.quantum\_classical
+
+Sage-free, non-equivariant quantum products for flags of types B/C/D.
+
+Peterson's isomorphism (Lam--Shimozono, arXiv:0705.1386) turns a product into
+affine Grassmannian homology. Billey's subword localization formula and a
+triangular solve express homology classes in the fixed-point basis, where
+Pontryagin multiplication adds translations. For a divisor factor, the quantum
+Chevalley formula gives the product directly from finite positive roots.
+
+Only coefficients of homological degree zero are retained. They are constants,
+so evaluating the torus at the regular point epsilon_i = i is exact, not random
+interpolation. Intermediate coefficients use rational arithmetic. This reference
+algorithm is intended for small ranks; its Bruhat intervals can grow rapidly.
+
+<a id="schubmult.mult.quantum_classical._PetersonLocalization"></a>
+
+## \_PetersonLocalization Objects
+
+```python
+class _PetersonLocalization()
+```
+
+<a id="schubmult.mult.quantum_classical._PetersonLocalization.row"></a>
+
+#### row
+
+```python
+@lru_cache(maxsize=256)
+def row(y: AffineSignedPermutation) -> dict[AffineSignedPermutation, int]
+```
+
+Billey localizations for Grassmannian indices only (including vanishing evaluations).
+
+<a id="schubmult.mult.quantum_classical.quantum_classical_structure_constants"></a>
+
+#### quantum\_classical\_structure\_constants
+
+```python
+def quantum_classical_structure_constants(
+    u,
+    v,
+    rank: int,
+    typ: str = "C",
+    *,
+    parabolic=()) -> dict[tuple[SignedPermutation, Vector], int]
+```
+
+Return ``{(w, d): c}`` for ``sigma_u * sigma_v = sum c q^d sigma_w`` in ``QH*(G/P)``.
+
+Inputs use signed one-line notation in finite rank ``rank``. The exponent
+tuple ``d`` is ordered by the package's finite nodes ``0, ..., rank-1`` outside ``parabolic``;
+entry ``i`` is the exponent of ``q[i+1]`` in :func:`schubmult_classical_q`.
+In D the fork nodes 0 and 1 are ``[-2, -1]`` and ``[2, 1]``.
+
+<a id="schubmult.mult.quantum_classical.schubmult_classical_q"></a>
+
+#### schubmult\_classical\_q
+
+```python
+def schubmult_classical_q(perm_dict: Mapping,
+                          v,
+                          rank: int,
+                          typ: str = "C",
+                          q_var=None,
+                          *,
+                          parabolic=()) -> dict[SignedPermutation, object]
+```
+
+Multiply a coefficient dict by one Schubert class in finite-rank B/C/D quantum cohomology.
 
 <a id="schubmult.mult.quantum_double"></a>
 
@@ -12487,9 +13591,9 @@ individually. Results agree with ``schubmult_q_double_fast``.
 **Arguments**:
 
 - `perm_dict` - Mapping ``{Permutation: coeff}``.
-- `v` - Permutation to multiply by.
-- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
-- `var3` - Secondary alphabet attached to ``v``.
+- `v` - Permutation (or array-form list) to multiply by.
+- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+- `var3` - Secondary alphabet attached to ``v`` (default ``z``).
 - `q_var` - Quantum parameter generating set.
   
 
@@ -12528,16 +13632,16 @@ def schubmult_q_double_fast(perm_dict,
 
 Multiply ``sum_u coeff_u S_u(x, var2)`` by the quantum double Schubert polynomial ``S_v(x, var3)``.
 
-Dispatches to the compiled ``schubmult_cpp`` kernel when available (and both secondary
-alphabets are given), falling back to ``_schubmult_q_double_fast_python`` (the
+Dispatches to the compiled ``schubmult_cpp`` kernel when available,
+falling back to ``_schubmult_q_double_fast_python`` (the
 ``medium_theta``-based recursion with merged equal-length layers) otherwise.
 
 **Arguments**:
 
 - `perm_dict` - Mapping ``{Permutation: coeff}``.
-- `v` - Permutation to multiply by.
-- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
-- `var3` - Secondary alphabet attached to ``v``.
+- `v` - Permutation (or array-form list) to multiply by.
+- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+- `var3` - Secondary alphabet attached to ``v`` (default ``z``).
 - `q_var` - Quantum parameter generating set.
 - `probabilistic` - Drop intermediate states (and output terms) whose coefficient
   vanishes at two random points of a prime field -- zero as a polynomial up to a
@@ -12580,6 +13684,113 @@ def factor_out_q(poly, q_var: "Alphabet" = _vars.q_var)
 Split ``poly`` by its ``q``-monomials: return ``{q_monomial: coefficient}`` with coefficients
 free of ``q_var`` variables. Recurses over the ``Add``/``Mul``/``Pow`` structure; a polynomial
 with no ``q`` variables maps to ``{1: poly}``.
+
+<a id="schubmult.mult.schur_q"></a>
+
+# schubmult.mult.schur\_q
+
+Schur P- and Q-functions, the symmetric-function part of type B/C/D Schubert calculus.
+
+``Gamma = Z[Q_1, Q_2, ...]`` has Z-basis ``Q_lambda`` over strict partitions ``lambda``, and
+``Q_lambda = 2^{len(lambda)} P_lambda``. Both are generating functions of marked shifted tableaux
+(Macdonald, *Symmetric Functions and Hall Polynomials*, III.8); for ``P_lambda`` the diagonal is
+unmarked. Monomial coefficients are computed one variable at a time from the shapes a single
+letter can fill. An element of ``Gamma`` is recovered from its coefficients on ``x^mu`` for strict
+``mu`` by peeling leading terms in lexicographic order, since the leading monomial of
+``P_lambda`` is ``x^lambda`` with coefficient 1.
+
+Strict partitions are tuples of strictly decreasing positive integers, and elements of
+``Gamma`` are dicts ``{lambda: coefficient}`` in the ``Q`` (or ``P``) basis.
+
+<a id="schubmult.mult.schur_q.strict_partitions"></a>
+
+#### strict\_partitions
+
+```python
+def strict_partitions(n: int) -> Iterator[tuple[int, ...]]
+```
+
+Strict partitions of ``n`` in decreasing lexicographic order.
+
+<a id="schubmult.mult.schur_q.p_monomial_coefficient"></a>
+
+#### p\_monomial\_coefficient
+
+```python
+@cache
+def p_monomial_coefficient(lam: tuple[int, ...], mu: tuple[int, ...]) -> int
+```
+
+Coefficient of ``x_1^{mu_1} x_2^{mu_2} ...`` in ``P_lambda`` (``mu`` a weakly decreasing tuple).
+
+<a id="schubmult.mult.schur_q.q_monomial_coefficient"></a>
+
+#### q\_monomial\_coefficient
+
+```python
+def q_monomial_coefficient(lam: tuple[int, ...], mu: tuple[int, ...]) -> int
+```
+
+Coefficient of ``x^mu`` in ``Q_lambda = 2^{len(lambda)} P_lambda``.
+
+<a id="schubmult.mult.schur_q.to_q_basis"></a>
+
+#### to\_q\_basis
+
+```python
+def to_q_basis(monomial_coefficient: Callable[[tuple[int, ...]], int],
+               degree: int,
+               basis: str = "Q") -> dict[tuple[int, ...], int]
+```
+
+Expand a homogeneous element of ``Gamma`` in the ``Q`` (or ``P``) basis.
+
+``monomial_coefficient(mu)`` must return the coefficient of ``x^mu`` for strict partitions ``mu``
+of ``degree``. Raises ``ValueError`` if the coefficients are not those of an integral element.
+
+<a id="schubmult.mult.schur_q.q_product"></a>
+
+#### q\_product
+
+```python
+@cache
+def q_product(lam: tuple[int, ...],
+              mu: tuple[int, ...]) -> dict[tuple[int, ...], int]
+```
+
+``Q_lambda Q_mu`` in the ``Q`` basis (shifted Littlewood–Richardson coefficients).
+
+<a id="schubmult.mult.schur_q.p_product"></a>
+
+#### p\_product
+
+```python
+@cache
+def p_product(lam: tuple[int, ...],
+              mu: tuple[int, ...]) -> dict[tuple[int, ...], int]
+```
+
+Shifted LR coefficients for ``P_lam P_mu``, using ``Q_lam = 2^len(lam) P_lam``.
+
+<a id="schubmult.mult.schur_q.q_evaluate"></a>
+
+#### q\_evaluate
+
+```python
+def q_evaluate(lam: tuple[int, ...], values: Sequence) -> object
+```
+
+``Q_lambda(values[0], ..., values[k-1])``, the specialization to finitely many variables.
+
+<a id="schubmult.mult.schur_q.p_evaluate"></a>
+
+#### p\_evaluate
+
+```python
+def p_evaluate(lam: tuple[int, ...], values: Sequence) -> object
+```
+
+Finite-alphabet specialization of ``P_lambda`` (unmarked diagonal).
 
 <a id="schubmult.mult.separated_descents"></a>
 
@@ -12940,7 +14151,7 @@ Subpackages:
 
 Modules here: `base_ring` (the shared dict-based ring/element machinery), `tensor_ring`,
 `product_ring`, `direct_product_ring`, `printing` (display symbols), `nsym`,
-`quasisymmetric_functions`, `thompson_algebra`.
+`quasisymmetric_functions`, `schur_q_functions`, `thompson_algebra`.
 
 This ``__init__`` re-exports nothing (the commented-out block below is legacy);
 import from the subpackages directly.
@@ -12990,6 +14201,16 @@ def parent()
 
 The ring this element belongs to (sympy domain protocol).
 
+<a id="schubmult.rings.base_ring.BaseRingElement.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(**options)
+```
+
+Convert to the corresponding Sage element, if this ring implements the conversion.
+
 <a id="schubmult.rings.base_ring.BaseRingElement.has_free"></a>
 
 #### has\_free
@@ -13018,7 +14239,7 @@ Map each basis key through ``func`` (dropping keys where it returns ``None``), k
 def simplify()
 ```
 
-Simplify the coefficients of the elements of this ring.
+Return a copy in the same ring, simplifying coefficients that support ``simplify()``.
 
 <a id="schubmult.rings.base_ring.BaseRingElement.as_terms"></a>
 
@@ -13039,6 +14260,19 @@ def as_ordered_terms(*_, **__)
 ```
 
 Terms sorted by basis key (sympy printing hook).
+
+<a id="schubmult.rings.base_ring.BaseRingElement.__truediv__"></a>
+
+#### \_\_truediv\_\_
+
+```python
+def __truediv__(other)
+```
+
+Divide by a nonzero coefficient scalar, retaining this ring and basis.
+
+Integer and rational divisors preserve exact arithmetic. Ring elements and
+expressions outside the coefficient domain are not supported as divisors.
 
 <a id="schubmult.rings.base_ring.BaseRingElement.coproduct"></a>
 
@@ -13134,10 +14368,41 @@ Tensor product ``self (x) other`` in the `TensorRing` of the two rings.
 ## BaseRing Objects
 
 ```python
-class BaseRing(Ring, CompositeDomain)
+class BaseRing(Ring, CompositeDomain, metaclass=_RingMeta)
 ```
 
 Abstract base ring over a sympy coefficient domain (default ``EXRAW``); see the module docstring.
+
+Equality and hashing compare the ring type and ``_ring_key()``, a hashable tuple of the
+parameters that determine the ring (``()`` by default). A ring with ``_interned`` true
+is canonical: constructing an equal ring returns the existing object. Only set it when
+equal keys mean interchangeable rings; rings built from other rings should require the
+factors to be interned too. A subclass that overrides ``__init__`` must define or
+restate an inherited non-default ``_ring_key``, and a keyed ring must not define
+``__eq__`` or ``__hash__``.
+
+<a id="schubmult.rings.base_ring.BaseRing.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(elem=None, **options)
+```
+
+Return the corresponding Sage parent, or convert ``elem`` of this ring to Sage.
+
+Rings without a Sage counterpart raise ``NotImplementedError``. Supported rings load
+Sage only on request; the Sage parent may extend its scalars to represent coefficients.
+
+<a id="schubmult.rings.base_ring.BaseRing.from_sage"></a>
+
+#### from\_sage
+
+```python
+def from_sage(elem, **options)
+```
+
+Read a Sage element in a compatible basis into this ring, if implemented.
 
 <a id="schubmult.rings.base_ring.BaseRing.__matmul__"></a>
 
@@ -13600,6 +14865,20 @@ Tensor-like algebra on tuples of full Grassmannian RC graphs.
 Basis keys are tuples (g1, ..., gk) where each gi is a full Grassmannian
 RC graph. Simplification rules
 
+<a id="schubmult.rings.combinatorial.bounded_rc_factor_algebra.BoundedRCFactorAlgebra.full_schub_elem"></a>
+
+#### full\_schub\_elem
+
+```python
+def full_schub_elem(perm, size, dominant=None)
+```
+
+Signed elementary-factor lift of ``S_perm`` in ``size`` variables.
+
+By default the ``ElemSymPolyBasis`` expansion is used. If ``dominant`` is given, it must be a dominant permutation
+``L`` with ``(perm * ~L).inv == L.inv - perm.inv`` (for example ``perm.mul_dominant()``), and the v-path expansion
+against ``L`` is used instead. Factors in more than ``size`` variables are truncated to ``size`` variables.
+
 <a id="schubmult.rings.combinatorial.bounded_rc_factor_algebra.BoundedRCFactorAlgebra.dual_product_on_basis"></a>
 
 #### dual\_product\_on\_basis
@@ -13719,6 +14998,16 @@ Tensor-like algebra on tuples of full Grassmannian WC graphs.
 
 Basis keys are tuples (g1, ..., gk) where each gi is a full Grassmannian
 WC graph. Simplification rules
+
+<a id="schubmult.rings.combinatorial.bounded_wc_factor_algebra.BoundedWCFactorAlgebra.from_wc_graph"></a>
+
+#### from\_wc\_graph
+
+```python
+def from_wc_graph(rc, size)
+```
+
+The K-theoretic lift of ``rc`` (reduced or set-valued) as a basis element; see ``_elem_factor_from_rc``.
 
 <a id="schubmult.rings.combinatorial.bounded_wc_factor_algebra.BoundedWCFactorAlgebra.groth_elem_factor"></a>
 
@@ -15502,7 +16791,7 @@ def mul(elem1, elem2)
 Componentwise multiplication.
 
 Only terms in the same component interact; cross-component products
-are zero.
+are zero. Scalars scale every coefficient via ``rmul``.
 
 <a id="schubmult.rings.direct_product_ring.DirectProductRing.__call__"></a>
 
@@ -19071,11 +20360,10 @@ The basis's generating set.
 #### coproduct\_on\_basis
 
 ```python
-@cache
 def coproduct_on_basis(key)
 ```
 
-Compute the coproduct of a single basis key in the tensor ring.
+Return a fresh coproduct element in this parent's tensor square.
 
 <a id="schubmult.rings.polynomial_algebra._core.PolynomialAlgebra.mul"></a>
 
@@ -19160,7 +20448,7 @@ Coerce a raw value into the coefficient domain.
 ## AntiSchubertPolyBasis Objects
 
 ```python
-class AntiSchubertPolyBasis(PolynomialBasis)
+class AntiSchubertPolyBasis(_SchubertRingBasis)
 ```
 
 Anti-Schubert polynomial basis.
@@ -19255,7 +20543,7 @@ all have default implementations that route through the `MonomialBasis`.
 ## PolynomialBasis Objects
 
 ```python
-class PolynomialBasis(ABC)
+class PolynomialBasis(ABC, metaclass=_BasisMeta)
 ```
 
 Abstract base class for polynomial algebra bases.
@@ -19263,6 +20551,10 @@ Abstract base class for polynomial algebra bases.
 Subclasses define how keys are represented, how to transition between
 bases, and how to expand elements into explicit polynomials. Default
 implementations delegate through the :class:`MonomialBasis`.
+
+Equivalent constructions with hashable parameters share a basis and its
+caches, even across distinct polynomial algebras. Treat basis parameters
+as immutable. Returned coefficient dictionaries are safe to edit.
 
 <a id="schubmult.rings.polynomial_algebra.base_polynomial_basis.PolynomialBasis.genset"></a>
 
@@ -19495,7 +20787,7 @@ Expand one double-forest basis key as a polynomial in x,t.
 def basis_forest_expansion(key, length)
 ```
 
-Expand one double-forest basis key into ForestPolyBasis in x.
+Return a fresh dict expanding one double-forest key into ForestPolyBasis in x.
 
 <a id="schubmult.rings.polynomial_algebra.elem_sym_poly_basis"></a>
 
@@ -19900,7 +21192,7 @@ Return a transition function from glide basis to *other_basis*.
 #### product
 
 ```python
-@cache
+@_cached_product
 def product(key1, key2, coeff=S.One)
 ```
 
@@ -19919,7 +21211,7 @@ since the degree ``inv(w) + d`` part of ``G_w`` carries ``beta^d``).
 ## GrothendieckPolyBasis Objects
 
 ```python
-class GrothendieckPolyBasis(PolynomialBasis)
+class GrothendieckPolyBasis(_SchubertRingBasis)
 ```
 
 Grothendieck polynomial basis at ``beta = 1``.
@@ -20095,7 +21387,7 @@ Transition from grove basis to monomial basis.
 #### product
 
 ```python
-@cache
+@_cached_product
 def product(key1, key2, coeff=S.One)
 ```
 
@@ -20301,7 +21593,7 @@ Return a transition function from Lascoux basis to *other_basis*.
 #### product
 
 ```python
-@cache
+@_cached_product
 def product(key1, key2, coeff=S.One)
 ```
 
@@ -20538,7 +21830,7 @@ Re-export hub for all polynomial basis classes.
 ## SchubertPolyBasis Objects
 
 ```python
-class SchubertPolyBasis(PolynomialBasis)
+class SchubertPolyBasis(_SchubertRingBasis)
 ```
 
 Schubert polynomial basis.
@@ -20796,6 +22088,46 @@ class DSchubPoly(PrintingTerm)
 
 Schubert polynomial term: ``S<genset>(perm)`` or ``DS<genset>(perm, <coeff_genset>)``.
 
+<a id="schubmult.rings.printing.ClassicalSchubPoly"></a>
+
+## ClassicalSchubPoly Objects
+
+```python
+class ClassicalSchubPoly(PrintingTerm)
+```
+
+Single or double Schubert term indexed by a signed permutation (B/C/D).
+
+<a id="schubmult.rings.printing.QuantumClassicalSchubPoly"></a>
+
+## QuantumClassicalSchubPoly Objects
+
+```python
+class QuantumClassicalSchubPoly(PrintingTerm)
+```
+
+Fixed-rank B/C/D quantum Schubert class, displayed as ``QSCx((-2, 1), 2)``.
+
+<a id="schubmult.rings.printing.ClassicalGrothendieckPoly"></a>
+
+## ClassicalGrothendieckPoly Objects
+
+```python
+class ClassicalGrothendieckPoly(ClassicalSchubPoly)
+```
+
+Single or double Grothendieck display atom indexed by a signed permutation.
+
+<a id="schubmult.rings.printing.SchurQFunctionTerm"></a>
+
+## SchurQFunctionTerm Objects
+
+```python
+class SchurQFunctionTerm(PrintingTerm)
+```
+
+Schur ``Q``- or ``P``-function of a strict partition, displayed as ``Q[2, 1]``.
+
 <a id="schubmult.rings.printing.SepDescSchubPoly"></a>
 
 ## SepDescSchubPoly Objects
@@ -20846,6 +22178,16 @@ class DoubleGrothendieckPoly(PrintingTerm)
 ```
 
 Double Grothendieck term ``DG<genset>(perm, <coeff_genset>)``.
+
+<a id="schubmult.rings.printing.QuantumDoubleGrothendieckPoly"></a>
+
+## QuantumDoubleGrothendieckPoly Objects
+
+```python
+class QuantumDoubleGrothendieckPoly(DoubleGrothendieckPoly)
+```
+
+Quantum Grothendieck display atom, distinct from the classical basis.
 
 <a id="schubmult.rings.product_ring"></a>
 
@@ -20950,7 +22292,8 @@ def monomial_quasisym(comp, length, genset)
 
 The monomial quasisymmetric polynomial ``M_comp(x_1, ..., x_length)``: the sum of
 ``x_{i_1}^{c_1} ... x_{i_k}^{c_k}`` over ``i_1 < ... < i_k <= length``, built by recursion on
-whether ``x_length`` is used. Zero if ``comp`` contains a zero part.
+whether ``x_length`` is used. Zero if ``comp`` contains a zero part or has more parts
+than there are variables.
 
 <a id="schubmult.rings.quasisymmetric_functions.stuffle"></a>
 
@@ -20995,7 +22338,7 @@ Element of `QSym`: a dict from compositions to coefficients in the monomial basi
 def expand(num_vars)
 ```
 
-The quasisymmetric polynomial in ``num_vars`` variables of the ring's generating set.
+Expand in a nonnegative integer number of variables from the ring's generating set.
 
 <a id="schubmult.rings.quasisymmetric_functions.QSym"></a>
 
@@ -21071,7 +22414,12 @@ The most commonly used entry points are the ring *instances*:
 - ``Sx``: ordinary (single) Schubert polynomials, ``Sx([3, 1, 2]) * Sx([2, 1, 3])``.
 - ``DSx``: double Schubert polynomials (second alphabet ``y``).
 - ``Gx`` / ``DGx``: (double) Grothendieck polynomials.
+- ``GBx``/``GCx``/``GDx`` and ``DGBx``/``DGCx``/``DGDx``: single/double B/C/D
+  Grothendieck classes (multiplication API; polynomial expansion is not implemented).
+- ``QDGx``: quantum double Grothendieck polynomials.
 - ``QSx`` / ``QDSx``: quantum (double) Schubert polynomials.
+- ``QuantumClassicalSchubertRing(rank, typ, parabolic=())``: Sage-free B/C/D quantum classes for complete or partial flags.
+- ``QSBx(w, rank)``, ``QSCx(w, rank)``, ``QSDx(w, rank)``: B/C/D quantum Schubert classes of a signed permutation ``w`` in fixed rank.
 - ``QPSx`` / ``QPDSx``: parabolic quantum (double) Schubert polynomials.
 
 Each instance is an object of the corresponding ``*Ring`` class; calling it with
@@ -21239,6 +22587,26 @@ def almosteq(other)
 
 Equality up to coefficient expansion (handles elements of different but compatible rings).
 
+<a id="schubmult.rings.schubert.base_schubert_ring.FormalSchubertClassElement"></a>
+
+## FormalSchubertClassElement Objects
+
+```python
+class FormalSchubertClassElement(BaseSchubertElement)
+```
+
+A Schubert-class basis element whose coefficients are not polynomial representatives.
+
+<a id="schubmult.rings.schubert.base_schubert_ring.FormalSchubertClassElement.mult_poly"></a>
+
+#### mult\_poly
+
+```python
+def mult_poly(poly)
+```
+
+Multiply by a coefficient; polynomial-basis conversion is ring-specific.
+
 <a id="schubmult.rings.schubert.base_schubert_ring.BaseSchubertRing"></a>
 
 ## BaseSchubertRing Objects
@@ -21252,7 +22620,9 @@ Abstract base ring for Schubert-family polynomials.
 Concrete subclasses supply the multiplication kernels (``double_mul``/``single_mul``,
 ``mult_poly_single``/``mult_poly_double``), the basis-element expansion
 (``cached_schubpoly``), printing (``printing_term``), coercion, and basis changes.
-Two rings compare equal iff they have the same type and generating sets.
+Rings are interned: equality compares the ring type, generating sets and domain, and
+constructing an equal ring returns the existing instance. Subclasses extend
+``_ring_key`` with additional parameters such as parabolic block sizes.
 
 <a id="schubmult.rings.schubert.base_schubert_ring.BaseSchubertRing.__init__"></a>
 
@@ -21612,6 +22982,361 @@ Chevalley coefficients for ``e^weight . [O_u]``.
 
 Returns ``{(w, mu): coefficient}`` with ``mu`` an integer weight vector.
 
+<a id="schubmult.rings.schubert.classical_grothendieck_ring"></a>
+
+# schubmult.rings.schubert.classical\_grothendieck\_ring
+
+Single and double Grothendieck rings of types B, C and D (Kirillov--Naruse).
+
+Products use ``grothmult_classical`` directly, including distinct coefficient alphabets
+and single/double factors, with output in the left operand's basis. The primary and
+auxiliary alphabets are shared. No polynomial expansion or simplification is used.
+
+This module supplies the multiplication API, not explicit polynomial expansion,
+localization, mixed-basis conversion, or conversion of primary-variable polynomials.
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.ClassicalGrothendieckElement"></a>
+
+## ClassicalGrothendieckElement Objects
+
+```python
+class ClassicalGrothendieckElement(FormalSchubertClassElement)
+```
+
+A linear combination ``{SignedPermutation: coefficient}`` of B/C/D Grothendieck classes.
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.ClassicalGrothendieckRing"></a>
+
+## ClassicalGrothendieckRing Objects
+
+```python
+class ClassicalGrothendieckRing(BaseSchubertRing)
+```
+
+Grothendieck classes of type ``typ`` with deformation parameter ``beta``.
+
+``genset`` is the primary alphabet. ``coeff_genset`` is the equivariant alphabet
+(a generating set or label); ``None``, ``"0"`` and ``ZeroGeneratingSet()`` select
+single classes. ``beta=-1`` is ordinary K-theory. At ``beta=0`` the product agrees
+with ``ClassicalSchubertRing`` after negating its coefficient alphabet.
+
+Construct elements from signed permutations, one-line lists/tuples, ordinary
+permutations, or scalar coefficients. Multiplication allows different coefficient
+alphabets, but requires equal types, primary alphabets and beta. Addition and
+subtraction require the same basis; use ``ring.one * element`` to change alphabets.
+``expand(deep=False)`` expands coefficients only; full expansion is not implemented.
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.ClassicalGrothendieckRing.beta"></a>
+
+#### beta
+
+```python
+@property
+def beta()
+```
+
+The K-theoretic deformation parameter.
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.ClassicalGrothendieckRing.new"></a>
+
+#### new
+
+```python
+def new(value)
+```
+
+Construct from a permutation, an element of this ring, or a coefficient.
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.ClassicalGrothendieckRing.from_dict"></a>
+
+#### from\_dict
+
+```python
+def from_dict(coefficients)
+```
+
+Normalize signed indices, enforce type D parity, and drop exact zeros.
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.ClassicalGrothendieckRing.mul"></a>
+
+#### mul
+
+```python
+def mul(elem, other)
+```
+
+Multiply in the left basis, passing both coefficient alphabets to the kernel.
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.ClassicalGrothendieckRing.mul_expr"></a>
+
+#### mul\_expr
+
+```python
+def mul_expr(elem, expr)
+```
+
+Multiply by a scalar coefficient, refusing primary-variable polynomial conversion.
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.DGBx"></a>
+
+#### DGBx
+
+```python
+def DGBx(w, genset=GeneratingSet("y"), beta=None)
+```
+
+Type B double Grothendieck class; ``genset`` selects the coefficient alphabet (``"0"`` for single).
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.DGCx"></a>
+
+#### DGCx
+
+```python
+def DGCx(w, genset=GeneratingSet("y"), beta=None)
+```
+
+Type C double Grothendieck class; ``genset`` selects the coefficient alphabet (``"0"`` for single).
+
+<a id="schubmult.rings.schubert.classical_grothendieck_ring.DGDx"></a>
+
+#### DGDx
+
+```python
+def DGDx(w, genset=GeneratingSet("y"), beta=None)
+```
+
+Type D double Grothendieck class indexed by an even signed permutation.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring"></a>
+
+# schubmult.rings.schubert.classical\_schubert\_ring
+
+Double Schubert polynomials of types B, C and D (Ikeda–Mihalcea–Naruse).
+
+`ClassicalSchubertRing` has basis ``C_w(z, t; x)`` (type C) or ``B_w = 2^{-s(w)} C_w`` (type B), indexed by
+signed permutations ``w``. Here ``z`` is ``genset`` (``x`` by default), ``t`` is ``coeff_genset`` (``y`` by
+default, or zero for the single Billey–Haiman polynomials), and ``x`` is the alphabet of the Schur ``Q``- and
+``P``-functions. In type D the basis ``D_w`` uses even signed permutations and Schur ``P``-functions.
+The structure constants are those of torus-equivariant cohomology of the corresponding complete flag
+varieties; see `schubmult.mult.classical_double` for the algorithm.
+
+``expand()`` is Sage-free: it returns an element of `schubmult.rings.schur_q_functions.SchurQFunctionRing`,
+whose Schur ``Q``/``P``-functions multiply correctly. ``to_sage()`` converts to Sage's symmetric functions
+when SageMath is installed.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertElement"></a>
+
+## ClassicalSchubertElement Objects
+
+```python
+class ClassicalSchubertElement(BaseSchubertElement)
+```
+
+A linear combination of type B/C/D Schubert polynomials, stored as ``{SignedPermutation: coeff}``.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertElement.as_mixed"></a>
+
+#### as\_mixed
+
+```python
+def as_mixed()
+```
+
+``{(lambda, b): f}`` with ``self = sum f(t) F_lambda(x) S_b(z)``, ``F = Q`` in C and ``P`` in B/D.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertElement.localize"></a>
+
+#### localize
+
+```python
+def localize(v)
+```
+
+The restriction to the torus-fixed point indexed by the signed permutation ``v``.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertElement.as_polynomial"></a>
+
+#### as\_polynomial
+
+```python
+def as_polynomial()
+```
+
+``sum_lambda c_lambda F_lambda`` in the ring of Schur ``Q``-functions (type C) or ``P``-functions
+(types B/D), with unexpanded coefficients ``c_lambda`` in ``genset`` and the coefficient alphabets.
+The ``F_lambda`` multiply as symmetric functions (``Q_1^2 = 2 Q_2``); no SageMath is needed.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertElement.expand"></a>
+
+#### expand
+
+```python
+def expand(deep=True, *args, **kwargs)
+```
+
+With ``deep=True`` (default) `as_polynomial` with expanded coefficients; with ``deep=False``
+only expand each coefficient, keeping the Schubert basis.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing"></a>
+
+## ClassicalSchubertRing Objects
+
+```python
+class ClassicalSchubertRing(BaseSchubertRing)
+```
+
+The ring of type ``typ`` (``"B"``, ``"C"`` or ``"D"``) double Schubert polynomials in ``genset`` and ``coeff_genset``.
+
+Call the ring with a signed permutation (a `SignedPermutation` or its one-line notation, e.g. ``[-2, 1]``) or
+with a polynomial in ``genset`` to construct an element. ``coeff_genset=None`` gives the single
+(Billey–Haiman) polynomials, with integer structure constants.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.printing_term"></a>
+
+#### printing\_term
+
+```python
+def printing_term(k)
+```
+
+The ``ClassicalSchubPoly`` display symbol for basis element ``k``.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.from_dict"></a>
+
+#### from\_dict
+
+```python
+def from_dict(element)
+```
+
+Construct from basis coefficients; in type D every index must have even sign parity.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.new"></a>
+
+#### new
+
+```python
+def new(x)
+```
+
+Build an element from a signed permutation (or its one-line notation), a `Permutation` (embedded via
+``S_infinity`` in ``W_infinity``), an element of this ring, or a polynomial expression in ``genset``.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.mul"></a>
+
+#### mul
+
+```python
+def mul(elem, other)
+```
+
+Multiply in the left operand's basis, allowing distinct ``coeff_genset`` alphabets.
+
+Both factors must have the same classical type and primary generating set; the auxiliary
+Schur Q/P alphabet is shared. Scalars and expressions go through `BaseRing.mul`.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.mul_expr"></a>
+
+#### mul\_expr
+
+```python
+def mul_expr(elem, x)
+```
+
+Multiply ``elem`` by a polynomial ``x`` in ``genset`` (the ``z`` variables) with coefficients in ``coeff_genset``.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.as_mixed"></a>
+
+#### as\_mixed
+
+```python
+def as_mixed(elem)
+```
+
+``{(lambda, b): f}`` with ``elem = sum f(t) F_lambda(x) S_b(z)``, ``F = Q`` in C and ``P`` in B/D.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.from_mixed"></a>
+
+#### from\_mixed
+
+```python
+def from_mixed(mixed)
+```
+
+The element ``sum f(t) F_lambda(x) S_b(z)`` for ``mixed = {(lambda, b): f}`` (inverse of `as_mixed`).
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.localize"></a>
+
+#### localize
+
+```python
+def localize(elem, v)
+```
+
+The torus-fixed-point restriction ``Phi_v(elem)``, a polynomial in ``coeff_genset`` (IMN §6).
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.schur_ring"></a>
+
+#### schur\_ring
+
+```python
+@property
+def schur_ring()
+```
+
+The `SchurQFunctionRing` of `as_polynomial`: ``Q``-functions in type C, ``P``-functions in types B/D.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.as_polynomial"></a>
+
+#### as\_polynomial
+
+```python
+def as_polynomial(elem)
+```
+
+``elem`` in `schur_ring`, with unexpanded polynomial coefficients (see `as_mixed`).
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.ClassicalSchubertRing.cached_schubpoly"></a>
+
+#### cached\_schubpoly
+
+```python
+@cache
+def cached_schubpoly(k)
+```
+
+``X_k`` expanded in `schur_ring`.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.DSCx"></a>
+
+#### DSCx
+
+```python
+def DSCx(w, genset=GeneratingSet("y"))
+```
+
+The type C double Schubert polynomial ``C_w(x, genset)``.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.DSBx"></a>
+
+#### DSBx
+
+```python
+def DSBx(w, genset=GeneratingSet("y"))
+```
+
+The type B double Schubert polynomial ``B_w(x, genset) = 2^{-s(w)} C_w``.
+
+<a id="schubmult.rings.schubert.classical_schubert_ring.DSDx"></a>
+
+#### DSDx
+
+```python
+def DSDx(w, genset=GeneratingSet("y"))
+```
+
+The type D double Schubert polynomial ``D_w(x, genset)`` for an even signed permutation.
+
 <a id="schubmult.rings.schubert.double_grothendieck_ring"></a>
 
 # schubmult.rings.schubert.double\_grothendieck\_ring
@@ -21842,7 +23567,7 @@ non-exact factors in the denominator (so the result may be a rational function).
 def mult_poly_double()
 ```
 
-`schubmult.mult.groth_double.mult_poly_groth_double`.
+`mult_poly_groth_double` with this ring's ``beta`` bound.
 
 <a id="schubmult.rings.schubert.double_grothendieck_ring.DoubleGrothendieckRing.mult_poly_single"></a>
 
@@ -21853,7 +23578,7 @@ def mult_poly_double()
 def mult_poly_single()
 ```
 
-`schubmult.mult.groth.mult_poly_groth`.
+`mult_poly_groth` with this ring's ``beta`` bound.
 
 <a id="schubmult.rings.schubert.double_grothendieck_ring.DoubleGrothendieckRing.schub_as_groth"></a>
 
@@ -21895,7 +23620,7 @@ recursively, anything else as a coefficient.
 def mul(elem, other)
 ```
 
-Ring product via ``_best_effort_grothmult_double``.
+Multiply ring elements via ``_best_effort_grothmult_double``; use the base path for scalars and expressions.
 
 <a id="schubmult.rings.schubert.double_grothendieck_ring.DoubleGrothendieckRing.from_expr"></a>
 
@@ -22100,7 +23825,8 @@ coefficient is itself a single such constant via `schubmult.utils.perm_utils.blo
 def isobaric_perm(perm, beta)
 ```
 
-Apply the beta-isobaric ``pi_w`` for ``w = perm``.
+Apply the beta-isobaric ``pi_w`` for ``w = perm``, peeling simple reflections from the last descent
+in the same order as ``divdiff_perm`` (so ``pi_w = partial_w`` at ``beta = 0``).
 
 <a id="schubmult.rings.schubert.double_schubert_ring.DoubleSchubertElement.isobaric_plus_beta"></a>
 
@@ -22547,16 +24273,6 @@ def quantum_elem_func()
 
 Elementary symmetric function valued in the quantum double Schubert ring, computed by a
 divide-and-conquer recursion on the variable set (used by ``quantum_schubpoly``).
-
-<a id="schubmult.rings.schubert.double_schubert_ring.DoubleSchubertRing.monomial_schub"></a>
-
-#### monomial\_schub
-
-```python
-def monomial_schub(monom)
-```
-
-The monomial ``x^monom`` expressed in the Schubert basis (trailing zeros in ``monom`` ignored).
 
 <a id="schubmult.rings.schubert.double_schubert_ring.DoubleSchubertRing.cached_schubpoly"></a>
 
@@ -23253,6 +24969,21 @@ def index_comp()
 
 The ring's block-size composition.
 
+<a id="schubmult.rings.schubert.parabolic_quantum_double_schubert_ring.ParabolicQuantumDoubleSchubertElement.mult_poly"></a>
+
+#### mult\_poly
+
+```python
+def mult_poly(poly)
+```
+
+Multiply by a polynomial ``poly`` that is symmetric within each block.
+
+``poly`` is first expanded in this parabolic basis (`ParabolicQuantumDoubleSchubertRing.from_expr`)
+and then multiplied in the parabolic quantum ring, exactly like ``self * poly``. The full-flag
+quantum kernels used by the base class would treat the full-flag product as parabolic coefficients
+and introduce spurious ``q`` terms.
+
 <a id="schubmult.rings.schubert.parabolic_quantum_double_schubert_ring.ParabolicQuantumDoubleSchubertElement.kill_ideal"></a>
 
 #### kill\_ideal
@@ -23700,6 +25431,254 @@ def QPSx(*args)
 
 Cached `ParabolicQuantumSingleSchubertRing` for block sizes ``args``, e.g. ``QPSx(2, 1)([2, 1, 3])``.
 
+<a id="schubmult.rings.schubert.quantum_classical_schubert_ring"></a>
+
+# schubmult.rings.schubert.quantum\_classical\_schubert\_ring
+
+Finite-rank quantum cohomology of flags in types B/C/D, without Sage.
+
+This is a Schubert-class multiplication API, not a quantum polynomial
+presentation. Full flags use quantum Chevalley for divisors and Peterson localization otherwise.
+Partial flags use Peterson--Woodward or, for maximal isotropic spaces, classical multiplication.
+
+<a id="schubmult.rings.schubert.quantum_classical_schubert_ring.QuantumClassicalSchubertElement"></a>
+
+## QuantumClassicalSchubertElement Objects
+
+```python
+class QuantumClassicalSchubertElement(FormalSchubertClassElement)
+```
+
+A dict ``{SignedPermutation: coefficient}`` in finite-rank quantum cohomology.
+
+<a id="schubmult.rings.schubert.quantum_classical_schubert_ring.QuantumClassicalSchubertRing"></a>
+
+## QuantumClassicalSchubertRing Objects
+
+```python
+class QuantumClassicalSchubertRing(BaseSchubertRing)
+```
+
+``QH*(G/P)`` for type ``typ`` and fixed ``rank``, in the Schubert basis.
+
+Indices are signed permutations (even sign parity in D). Quantum variables
+``q_var[1], ..., q_var[rank]`` correspond to finite nodes ``0, ..., rank-1``.
+Thus ``q_var[1]`` is the sign-change coroot in B/C, or the ``[-2, -1]`` fork
+coroot in D; ``q_var[2]`` is the ``[2, 1]`` coroot.
+
+For partial flags, give the Levi simple nodes as ``parabolic``. Indices must
+have no right descents there. Quantum variables are reindexed consecutively
+starting at 1 on the remaining nodes, in increasing order.
+
+Supports construction, addition, scalar multiplication and quantum products,
+all Sage-free. ``expand(deep=False)`` expands coefficients only; polynomial
+expansion is not implemented. Localization is best suited to small ranks.
+
+<a id="schubmult.rings.schubert.quantum_classical_schubert_ring.QSBx"></a>
+
+#### QSBx
+
+```python
+def QSBx(w, rank, q_var="q", *, parabolic=())
+```
+
+The type B quantum Schubert class of the signed permutation ``w`` in ``QH*(G/P)`` of rank ``rank``.
+
+For example ``QSBx(SignedPermutation([-2, 1]), 2)``; its ring is ``QSBx(w, rank).ring``.
+
+<a id="schubmult.rings.schubert.quantum_classical_schubert_ring.QSCx"></a>
+
+#### QSCx
+
+```python
+def QSCx(w, rank, q_var="q", *, parabolic=())
+```
+
+The type C quantum Schubert class of the signed permutation ``w`` in ``QH*(G/P)`` of rank ``rank``.
+
+<a id="schubmult.rings.schubert.quantum_classical_schubert_ring.QSDx"></a>
+
+#### QSDx
+
+```python
+def QSDx(w, rank, q_var="q", *, parabolic=())
+```
+
+The type D quantum Schubert class of the signed permutation ``w`` (even sign parity) in rank ``rank``.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring"></a>
+
+# schubmult.rings.schubert.quantum\_double\_grothendieck\_ring
+
+Quantum double Grothendieck polynomials: the ``QDGx`` interface.
+
+Multiplication uses the proved type A equivariant quantum K-Pieri kernel;
+explicit polynomial expansion uses Lenart--Maeno quantization. This is the
+stable polynomial ring: terms outside a chosen finite symmetric group are
+not discarded.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckElement"></a>
+
+## QuantumDoubleGrothendieckElement Objects
+
+```python
+class QuantumDoubleGrothendieckElement(BaseSchubertElement)
+```
+
+A linear combination of quantum double Grothendieck polynomials.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckElement.as_expr"></a>
+
+#### as\_expr
+
+```python
+def as_expr()
+```
+
+Return display atoms through SymPy, which supports the ring's printing terms.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckElement.simplify"></a>
+
+#### simplify
+
+```python
+def simplify(factor=True)
+```
+
+Cancel coefficients, optionally factoring their numerators.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckElement.mult_poly"></a>
+
+#### mult\_poly
+
+```python
+def mult_poly(poly)
+```
+
+Multiply by a coefficient; conversion of arbitrary x-polynomials is not implemented.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing"></a>
+
+## QuantumDoubleGrothendieckRing Objects
+
+```python
+class QuantumDoubleGrothendieckRing(BaseSchubertRing)
+```
+
+Stable quantum double Grothendieck polynomials with parameter ``beta``.
+
+Products, including mixed coefficient alphabets, use ``grothmult_q_double``
+directly. ``as_polynomial()`` and ``expand()`` use ``qgroth_poly``.
+Construction from arbitrary expressions involving x is not implemented;
+construct basis elements from permutations instead.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.beta"></a>
+
+#### beta
+
+```python
+@property
+def beta()
+```
+
+The K-theoretic deformation parameter.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.new"></a>
+
+#### new
+
+```python
+def new(value)
+```
+
+Construct from a permutation, an element of this ring, or a coefficient.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.from_dict"></a>
+
+#### from\_dict
+
+```python
+def from_dict(coefficients)
+```
+
+Construct from permutation coefficients, dropping exact zeros.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.mul"></a>
+
+#### mul
+
+```python
+def mul(elem, other)
+```
+
+Multiply through the quantum double Grothendieck kernel.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.cached_product"></a>
+
+#### cached\_product
+
+```python
+@cache
+def cached_product(u, v, basis2)
+```
+
+Kernel structure constants in the left factor's coefficient alphabet.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.cached_positive_product"></a>
+
+#### cached\_positive\_product
+
+```python
+@cache
+def cached_positive_product(u, v, basis2)
+```
+
+Use the same kernel, without a separate positivity transformation.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.cached_schubpoly"></a>
+
+#### cached\_schubpoly
+
+```python
+@cache
+def cached_schubpoly(perm)
+```
+
+The explicit Lenart--Maeno quantum double Grothendieck polynomial.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.mul_expr"></a>
+
+#### mul\_expr
+
+```python
+def mul_expr(elem, expr)
+```
+
+Multiply by a coefficient, refusing unsupported x-polynomial conversion.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QuantumDoubleGrothendieckRing.in_classical_basis"></a>
+
+#### in\_classical\_basis
+
+```python
+def in_classical_basis(elem)
+```
+
+Re-express the explicit polynomial in the classical double Grothendieck basis.
+
+<a id="schubmult.rings.schubert.quantum_double_grothendieck_ring.QDGx"></a>
+
+#### QDGx
+
+```python
+def QDGx(value, genset=GeneratingSet("y"), beta=None)
+```
+
+Construct a quantum double Grothendieck element; ``genset`` selects y (or z).
+
+``beta=-1`` uses the usual K-theory convention; ``genset="0"`` gives
+non-equivariant quantum Grothendieck polynomials.
+
 <a id="schubmult.rings.schubert.quantum_double_schubert_ring"></a>
 
 # schubmult.rings.schubert.quantum\_double\_schubert\_ring
@@ -23707,8 +25686,8 @@ Cached `ParabolicQuantumSingleSchubertRing` for block sizes ``args``, e.g. ``QPS
 Quantum double Schubert polynomial ring: the ``QDSx`` interface.
 
 `QuantumDoubleSchubertRing` represents quantum double Schubert polynomials
-``S^q_w(x; y)`` with quantum parameters ``q_1, q_2, ...`` (the module-level
-``q_var``), dispatching products to `schubmult.mult.quantum_double`. Elements
+``S^q_w(x; y)`` with quantum parameters from a configurable generating set
+(defaulting to the module-level ``q_var``), dispatching products to `schubmult.mult.quantum_double`. Elements
 can be converted to/from the classical basis via ``as_classical``/``as_quantum``.
 
 <a id="schubmult.rings.schubert.quantum_double_schubert_ring.is_fact_elem_sym"></a>
@@ -23739,7 +25718,7 @@ An element of a `QuantumDoubleSchubertRing`: ``{Permutation: coeff}`` in the bas
 def subs(old, new)
 ```
 
-Substitute by round-tripping through the classical basis.
+Substitute in the polynomial, retaining this ring's quantum alphabet.
 
 <a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing"></a>
 
@@ -23750,6 +25729,27 @@ class QuantumDoubleSchubertRing(BaseSchubertRing)
 ```
 
 The ring of quantum double Schubert polynomials; ``QDSx`` is the standard constructor.
+
+<a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing.__init__"></a>
+
+#### \_\_init\_\_
+
+```python
+def __init__(genset, coeff_genset, q_var=q_var)
+```
+
+Use ``q_var`` as the quantum alphabet (default: ``GeneratingSet("q")``).
+
+<a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing.q_var"></a>
+
+#### q\_var
+
+```python
+@property
+def q_var()
+```
+
+The generating set for the quantum parameters.
 
 <a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing.printing_term"></a>
 
@@ -23770,7 +25770,7 @@ The ``QDSchubPoly`` display symbol for basis element ``k``.
 def symbol_elem_func()
 ```
 
-`QFactorialElemSym`.
+`QFactorialElemSym` with this ring's primary and quantum alphabets.
 
 <a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing.elem_sym_subs"></a>
 
@@ -23791,7 +25791,7 @@ Substitution dict ``{e_p_k: elem_sym_poly_q(p, k, x)}`` for all ``1 <= p <= k <=
 def elem_sym()
 ```
 
-`QFactorialElemSym`.
+`QFactorialElemSym` with this ring's primary and quantum alphabets.
 
 <a id="schubmult.rings.schubert.quantum_double_schubert_ring.QuantumDoubleSchubertRing.is_elem_mul_type"></a>
 
@@ -24001,11 +26001,12 @@ Build an element from a permutation/Lehmer list or a polynomial expression.
 #### QDSx
 
 ```python
-def QDSx(x, genset=GeneratingSet("y"))
+def QDSx(x, genset=GeneratingSet("y"), q_var=q_var)
 ```
 
 Construct a quantum double Schubert element in ``x`` with coefficient alphabet ``genset``
 (a `GeneratingSet` or a label string); e.g. ``QDSx([3, 1, 2])`` is ``S^q_{312}(x; y)``.
+``q_var`` optionally overrides the quantum generating set.
 
 <a id="schubmult.rings.schubert.quantum_schubert_ring"></a>
 
@@ -24026,6 +26027,16 @@ class QuantumSingleSchubertRing(QuantumDoubleSchubertRing)
 ```
 
 The ring of quantum Schubert polynomials ``S^q_w(x)``; ``QSx`` is the standard instance.
+
+<a id="schubmult.rings.schubert.quantum_schubert_ring.QuantumSingleSchubertRing.__init__"></a>
+
+#### \_\_init\_\_
+
+```python
+def __init__(genset, q_var=q_var)
+```
+
+Use ``q_var`` as the quantum alphabet (default: ``GeneratingSet("q")``).
 
 <a id="schubmult.rings.schubert.quantum_schubert_ring.QuantumSingleSchubertRing.quantize"></a>
 
@@ -24145,6 +26156,16 @@ def new(x)
 ```
 
 Build an element from a permutation/Lehmer list or a polynomial expression.
+
+<a id="schubmult.rings.schubert.schubert_ring.SingleSchubertRing.monomial_schub"></a>
+
+#### monomial\_schub
+
+```python
+def monomial_schub(monom)
+```
+
+The monomial ``x^monom`` expressed in the Schubert basis (trailing zeros in ``monom`` ignored).
 
 <a id="schubmult.rings.schubert.schubert_ring.SingleSchubertRing.elem_func"></a>
 
@@ -24311,6 +26332,83 @@ def as_ordered_terms(*_, **__)
 
 Terms sorted by permutation length, permutation, then ``num_vars`` (sympy printing hook).
 
+<a id="schubmult.rings.schur_q_functions"></a>
+
+# schubmult.rings.schur\_q\_functions
+
+`SchurQFunctionRing`: Schur ``Q``- or ``P``-functions with symbolic coefficients, without Sage.
+
+``Gamma`` has bases ``Q_lambda`` and ``P_lambda = 2^{-len(lambda)} Q_lambda`` indexed by strict
+partitions ``lambda``. These functions are not algebraically independent (``Q_1^2 = 2 Q_2``), so they
+are basis keys rather than polynomial variables. Products use the shifted Littlewood--Richardson
+coefficients of `schubmult.mult.schur_q`. Coefficients may be any symbolic expressions, for example
+polynomials in the alphabets of the type B/C/D Schubert rings, whose ``expand()`` returns elements
+of this ring. ``specialize`` evaluates the Schur functions at finitely many values.
+
+<a id="schubmult.rings.schur_q_functions.SchurQFunctionElement"></a>
+
+## SchurQFunctionElement Objects
+
+```python
+class SchurQFunctionElement(BaseRingElement)
+```
+
+A dict ``{strict partition: coefficient}`` in the ``Q`` or ``P`` basis.
+
+<a id="schubmult.rings.schur_q_functions.SchurQFunctionElement.expand"></a>
+
+#### expand
+
+```python
+def expand(deep=True, *args, **kwargs)
+```
+
+Expand each coefficient and drop vanishing terms; the Schur functions remain basis elements.
+
+<a id="schubmult.rings.schur_q_functions.SchurQFunctionElement.specialize"></a>
+
+#### specialize
+
+```python
+def specialize(values)
+```
+
+``sum c_lambda F_lambda(values)``, substituting the finite sequence ``values`` for the variables of ``F``.
+
+<a id="schubmult.rings.schur_q_functions.SchurQFunctionRing"></a>
+
+## SchurQFunctionRing Objects
+
+```python
+class SchurQFunctionRing(BaseRing)
+```
+
+Schur ``Q``-functions (``basis="Q"``) or ``P``-functions (``basis="P"``) over symbolic coefficients.
+
+``ring[2, 1]`` or ``ring((2, 1))`` is ``F_(2,1)``; other arguments are coefficients. The ``Q`` and
+``P`` rings are separate parents, so their elements cannot be added or multiplied together.
+
+<a id="schubmult.rings.schur_q_functions.SchurQFunctionRing.new"></a>
+
+#### new
+
+```python
+def new(value)
+```
+
+A strict partition (tuple or list) gives its basis element; anything else is a coefficient.
+
+<a id="schubmult.rings.schur_q_functions.schur_q_function_ring"></a>
+
+#### schur\_q\_function\_ring
+
+```python
+@cache
+def schur_q_function_ring(basis="Q")
+```
+
+The shared `SchurQFunctionRing` for ``basis``.
+
 <a id="schubmult.rings.tensor_ring"></a>
 
 # schubmult.rings.tensor\_ring
@@ -24395,7 +26493,7 @@ def mul(elem1, elem2)
 ```
 
 Factorwise product: ``(a_1 (x) ... (x) a_n) * (b_1 (x) ... (x) b_n) = (a_1 b_1) (x) ... (x) (a_n b_n)``,
-expanding each factor product in its own ring.
+expanding each factor product in its own ring. Scalars scale every coefficient via ``rmul``.
 
 <a id="schubmult.rings.tensor_ring.TensorRing.cached_schubpoly"></a>
 
@@ -24558,8 +26656,54 @@ installed). Provides Sage parents whose arithmetic is delegated to the schubmult
 
 Rings: :func:`DoubleSchubertPolynomialRing`, :func:`QuantumSchubertPolynomialRing`,
 :func:`QuantumDoubleSchubertPolynomialRing` (both with ``parabolic=``), :func:`GrothendieckPolynomialRing`,
-:func:`DoubleGrothendieckPolynomialRing`, and :func:`PolynomialAlgebra` (the polynomial ring with its
-combinatorial bases -- Schubert, key, slide, forest, glide, Lascoux, grove -- as realizations).
+:func:`DoubleGrothendieckPolynomialRing`, :class:`PolynomialAlgebra` (the polynomial ring with its
+combinatorial bases as realizations), and :class:`SchubertBialgebra` (the dual of its variable-count
+slices, with concatenation and the letter-splitting coproduct).
+
+<a id="schubmult.sage._classical"></a>
+
+# schubmult.sage.\_classical
+
+Type B/C/D double Schubert polynomials converted to Sage's ring of Schur ``Q``-/``P``-functions.
+
+``ClassicalSchubertElement.to_sage()`` lands here. It converts the Sage-free expansion
+``ClassicalSchubertRing.as_polynomial``, ``sum c_lambda F_lambda`` with ``F = Q`` in type C and ``F = P`` in
+types B/D, to the Hall--Littlewood ``Q`` (type C) or ``P`` (types B/D) basis at ``t = -1``. Its elements indexed
+by strict partitions are the Schur ``Q``-/``P``-functions. Indexed coefficients lie in an
+``InfinitePolynomialRing`` over ``QQ`` containing the ring's alphabets and any additional alphabets from mixed
+products. With unindexed symbols we use the finite polynomial ring in the coefficient variables instead.
+Unlike the type A Schubert parents, variables keep schubmult's 1-based indices: ``x_1`` stays ``x_1``.
+
+<a id="schubmult.sage._classical.gamma_parent"></a>
+
+#### gamma\_parent
+
+```python
+@cache
+def gamma_parent(letters, typ)
+```
+
+Sage's Schur ``Q``-functions (type C) or ``P``-functions (types B/D) over ``QQ[letters]``.
+
+<a id="schubmult.sage._classical.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(ring, elem)
+```
+
+Convert a classical Schubert expansion or an element already in the Schur Q/P basis.
+
+<a id="schubmult.sage._classical.from_sage"></a>
+
+#### from\_sage
+
+```python
+def from_sage(ring, elem)
+```
+
+Read strict-partition coordinates at t=-1, then invert the mixed expansion if necessary.
 
 <a id="schubmult.sage._common"></a>
 
@@ -24597,6 +26741,23 @@ base-ring variables (``{'beta_0': 'beta'}``).
 class SchubmultBackedElement(CombinatorialFreeModule.Element)
 ```
 
+<a id="schubmult.sage._common.SchubmultBackedElement.__truediv__"></a>
+
+#### \_\_truediv\_\_
+
+```python
+def __truediv__(other)
+```
+
+Divide by a coefficient, preserving the parent and its coefficient-division rules.
+
+EXAMPLES::
+
+    sage: from schubmult.sage import DoubleSchubertPolynomialRing
+    sage: X = DoubleSchubertPolynomialRing(QQ)
+    sage: X([2, 1]) / 2
+    1/2*X_y[2, 1]
+
 <a id="schubmult.sage._common.SchubmultBackedElement.project"></a>
 
 #### project
@@ -24619,6 +26780,57 @@ EXAMPLES::
     (y_2-y_0)*X_y[3, 2, 1] + X_y[4, 2, 1, 3]
     sage: f.project(3)                # in H_T^*(Fl(3)) only S_{321} survives
     (y_2-y_0)*X_y[3, 2, 1]
+
+<a id="schubmult.sage._common.SchubmultBackedElement.divided_difference"></a>
+
+#### divided\_difference
+
+```python
+def divided_difference(i)
+```
+
+Apply the divided difference `\partial_i` in the ``x`` variables.
+
+``i`` is either a positive reflection index or a permutation. As for Sage's ordinary
+Schubert polynomials, a permutation is applied using its reduced word from left to right.
+Quantum correction terms are differentiated as polynomials; they are not treated as
+classical Schubert basis elements.
+
+EXAMPLES::
+
+    sage: from schubmult.sage import QuantumSchubertPolynomialRing
+    sage: Q = QuantumSchubertPolynomialRing(QQ)
+    sage: Q([3, 2, 1]).divided_difference(1)
+    Xq[2, 3, 1]
+    sage: Q([3, 2, 1]).divided_difference([2, 3, 1])
+    Xq[2, 1]
+    sage: Q([3, 2, 1]).divided_difference(0)
+    Traceback (most recent call last):
+    ...
+    ValueError: divided differences require a positive index
+
+<a id="schubmult.sage._common.SchubmultBackedElement.multiply_variable"></a>
+
+#### multiply\_variable
+
+```python
+def multiply_variable(i)
+```
+
+Multiply by the 0-indexed Sage variable ``x_i`` using the native Monk/Chevalley kernel,
+or basis conversion for a parabolic ring.
+
+For a parabolic ring the product is representable only when it retains the required block
+symmetry; otherwise ``ValueError`` is raised.
+
+EXAMPLES::
+
+    sage: from schubmult.sage import QuantumSchubertPolynomialRing
+    sage: Q = QuantumSchubertPolynomialRing(QQ)
+    sage: Q([2, 1]).multiply_variable(0)
+    q_0*Xq[1] + Xq[3, 1, 2]
+    sage: (Q([2, 1]).multiply_variable(0)).expand() == Q([2, 1]).expand() * Q([2, 1]).expand().parent()('x0')
+    True
 
 <a id="schubmult.sage._common.SchubmultBackedElement.expand"></a>
 
@@ -24751,6 +26963,36 @@ Sage polynomial (finite or infinite polynomial ring) -> SymEngine expression.
 becomes ``gensets[a][i + 1]``. Letters not in ``gensets`` are created on the fly. ``named`` maps
 unindexed Sage variable names (``'beta'``) to SymEngine symbols.
 
+<a id="schubmult.sage._convert.coefficient_from_sage"></a>
+
+#### coefficient\_from\_sage
+
+```python
+def coefficient_from_sage(c, *, shift=0, aliases=None)
+```
+
+Read an exact polynomial or fraction over QQ/ZZ, including polynomial scalar extensions.
+
+<a id="schubmult.sage._convert.polynomial_scalars"></a>
+
+#### polynomial\_scalars
+
+```python
+def polynomial_scalars(coeffs, *, shift=0)
+```
+
+A Sage coefficient ring over QQ and its generator map, inferred from native coefficients.
+
+<a id="schubmult.sage._convert.polynomial_coefficient"></a>
+
+#### polynomial\_coefficient
+
+```python
+def polynomial_coefficient(c, R, named)
+```
+
+Convert using an explicit name map, without substituting in or expanding the native expression.
+
 <a id="schubmult.sage._convert.symengine_to_base_ring"></a>
 
 #### symengine\_to\_base\_ring
@@ -24787,6 +27029,38 @@ SymEngine expression -> Sage element.
 ``variable(letter, i)`` returns the Sage element for the schubmult symbol ``letter_i`` (1-based ``i``);
 ``scalar(n)`` converts a Python ``int``/``Fraction``-like rational to the target ring; ``named`` maps
 unindexed symbol names (``'β'``) to target elements.
+
+<a id="schubmult.sage._qsym"></a>
+
+# schubmult.sage.\_qsym
+
+Native monomial quasisymmetric functions and Sage's QSym realizations.
+
+<a id="schubmult.sage._type_a"></a>
+
+# schubmult.sage.\_type\_a
+
+Basis-preserving conversions for native type A rings with a Sage counterpart.
+
+<a id="schubmult.sage._type_a.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(ring, elem)
+```
+
+Keep the permutation basis, translating coefficients into the target parent's convention.
+
+<a id="schubmult.sage._type_a.from_sage"></a>
+
+#### from\_sage
+
+```python
+def from_sage(ring, elem)
+```
+
+Read coordinates only in the matching family, alphabet and parabolic; never relabel another basis.
 
 <a id="schubmult.sage.double_schubert"></a>
 
@@ -24957,7 +27231,8 @@ def divided_difference(i)
 ```
 
 The divided difference `\partial_i` in the `x` variables: `\mathfrak{S}_w \mapsto \mathfrak{S}_{w s_i}`
-when `i` is a descent of `w`, and `0` otherwise; the coefficients are untouched.
+when `i` is a descent of `w`, and `0` otherwise; the coefficients are untouched. A permutation
+is applied using its reduced word from left to right.
 
 EXAMPLES::
 
@@ -24969,6 +27244,8 @@ EXAMPLES::
     X_y[3, 1, 2]
     sage: X([3, 1, 2]).divided_difference(2)
     0
+    sage: X([4, 3, 2, 1]).divided_difference([2, 3, 1])
+    X_y[3, 2, 4, 1]
     sage: f = X([3, 1, 2]) * X([2, 1])
     sage: g = f.expand(); x0, x1 = g.parent().gens()[:2]
     sage: (g - g.subs({x0: x1, x1: x0})) // (x0 - x1) == f.divided_difference(1).expand()
@@ -25311,6 +27588,51 @@ symbol; the numerators are exactly what the kernel produces::
     sage: GD(f) == GD([3, 1, 2]) * GD([2, 1])
     True
 
+<a id="schubmult.sage.grothendieck.GrothendieckPolynomial_class"></a>
+
+## GrothendieckPolynomial\_class Objects
+
+```python
+class GrothendieckPolynomial_class(SchubmultBackedElement)
+```
+
+<a id="schubmult.sage.grothendieck.GrothendieckPolynomial_class.isobaric_divided_difference"></a>
+
+#### isobaric\_divided\_difference
+
+```python
+def isobaric_divided_difference(i)
+```
+
+Apply `\pi_i = \partial_i + \beta(x_i\partial_i - 1)` in the ``x`` variables.
+
+The reflection index ``i`` is 1-indexed, while ``x_i`` in this formula is schubmult's
+1-indexed variable (``x{i-1}`` on the Sage side).
+
+EXAMPLES::
+
+    sage: from schubmult.sage import GrothendieckPolynomialRing
+    sage: G = GrothendieckPolynomialRing(QQ)
+    sage: G([3, 2, 1]).isobaric_divided_difference(1)
+    G[2, 3, 1]
+
+<a id="schubmult.sage.grothendieck.GrothendieckPolynomial_class.isobaric_divided_difference_plus_beta"></a>
+
+#### isobaric\_divided\_difference\_plus\_beta
+
+```python
+def isobaric_divided_difference_plus_beta(i)
+```
+
+Apply `\pi_i + \beta = \partial_i + \beta x_i\partial_i` in the ``x`` variables.
+
+EXAMPLES::
+
+    sage: from schubmult.sage import GrothendieckPolynomialRing
+    sage: G = GrothendieckPolynomialRing(QQ)
+    sage: G([3, 2, 1]).isobaric_divided_difference_plus_beta(1)
+    G[2, 3, 1] + beta*G[3, 2, 1]
+
 <a id="schubmult.sage.grothendieck.GrothendieckCoefficient"></a>
 
 ## GrothendieckCoefficient Objects
@@ -25576,6 +27898,26 @@ In a fixed number of variables::
     k[1, 1, 1] + k[2, 0, 1]
     sage: B.key()[2, 0, 1] * B.key()[0, 1, 0]
     k[2, 1, 1] + k[2, 2, 0] + k[3, 0, 1]
+
+<a id="schubmult.sage.polynomial_algebra.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(ring, elem, *, n=None)
+```
+
+Convert one native variable-count slice, retaining trailing zeros and its polynomial in x.
+
+<a id="schubmult.sage.polynomial_algebra.from_sage"></a>
+
+#### from\_sage
+
+```python
+def from_sage(ring, elem)
+```
+
+Retain the Sage slice's variable count (the minimum required in a stable realization).
 
 <a id="schubmult.sage.polynomial_algebra.PolynomialAlgebra"></a>
 
@@ -25893,6 +28235,16 @@ EXAMPLES::
     sage: TestSuite(k).run()
     sage: TestSuite(PolynomialAlgebra(QQ, 2).schubert()).run()
 
+<a id="schubmult.sage.polynomial_algebra.PolynomialAlgebraBasis.dual_basis"></a>
+
+#### dual\_basis
+
+```python
+def dual_basis()
+```
+
+The corresponding realization of :class:`SchubertBialgebra`, across all word lengths.
+
 <a id="schubmult.sage.polynomial_algebra.PolynomialAlgebraBasis.__getitem__"></a>
 
 #### \_\_getitem\_\_
@@ -25910,6 +28262,16 @@ def __getitem__(key)
 ```python
 class Element(CombinatorialFreeModule.Element)
 ```
+
+<a id="schubmult.sage.polynomial_algebra.PolynomialAlgebraBasis.Element.apply_dual_element"></a>
+
+#### apply\_dual\_element
+
+```python
+def apply_dual_element(dual)
+```
+
+Evaluate a Schubert bialgebra element on this polynomial.
 
 <a id="schubmult.sage.polynomial_algebra.PolynomialAlgebraBasis.Element.expand"></a>
 
@@ -26285,6 +28647,309 @@ EXAMPLES::
     sage: from schubmult.sage import QuantumDoubleSchubertPolynomialRing
     sage: QuantumDoubleSchubertPolynomialRing(QQ, 'z').alphabet()
     'z'
+
+<a id="schubmult.sage.schubert_bialgebra"></a>
+
+# schubmult.sage.schubert\_bialgebra
+
+The Schubert bialgebra
+
+This is schubmult's ``FreeAlgebra``, not Sage's algebra of the same name. Its
+word basis is freely generated by `W_a` for `a \geq 0`, with
+
+.. MATH::
+
+    \Delta W_a = \sum_{i=0}^a W_i \otimes W_{a-i},
+    \qquad \epsilon(W_a) = [a = 0].
+
+Both maps extend multiplicatively. In particular `W_0` is group-like, not
+the unit (the empty word), so this is a bialgebra, not a Hopf algebra.
+Words of length `n` are dual to monomials in exactly `n` variables. The other
+realizations are dual to the corresponding bases of :class:`PolynomialAlgebra`,
+including its convention `\beta=-1` for the K-theoretic bases.
+
+Use ``word``, ``key``, ``fundamental_slide``, ``monomial_slide``, ``forest``,
+``glide``, ``lascoux``, ``grove`` or ``composition_schubert`` with weak
+compositions. The ``schubert`` and ``grothendieck`` bases take a permutation
+and a word length, and ``elementary`` takes an elementary index and a length.
+Brackets select a basis element (``W[2]``); calling a basis on a scalar
+embeds it as a multiple of the unit (``W(2)``).
+
+EXAMPLES::
+
+    sage: from schubmult.sage import SchubertBialgebra, PolynomialAlgebra
+    sage: A = SchubertBialgebra(QQ); W = A.word(); S = A.schubert()
+    sage: W[1] * W[0]
+    W[1, 0]
+    sage: W[1, 0].coproduct()
+    W[0, 0] # W[1, 0] + W[1, 0] # W[0, 0]
+    sage: W(S[[2, 1], 2])
+    -W[0, 1] + W[1, 0]
+    sage: S[[2, 1], 2].pairing(PolynomialAlgebra(QQ, 2).schubert()[2, 1])
+    1
+
+<a id="schubmult.sage.schubert_bialgebra.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(ring, elem)
+```
+
+Preserve the functional on words, including mixed lengths and native beta=1.
+
+<a id="schubmult.sage.schubert_bialgebra.from_sage"></a>
+
+#### from\_sage
+
+```python
+def from_sage(ring, elem)
+```
+
+Read a Sage realization in the requested native basis.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebra"></a>
+
+## SchubertBialgebra Objects
+
+```python
+class SchubertBialgebra(UniqueRepresentation, Parent)
+```
+
+The cocommutative bialgebra of words over ``R``, with its dual polynomial bases.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebra.basis_names"></a>
+
+#### basis\_names
+
+```python
+def basis_names()
+```
+
+Names accepted by :meth:`basis`.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebra.basis"></a>
+
+#### basis
+
+```python
+@cached_method
+def basis(name)
+```
+
+Return the realization called ``name``.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebra.word"></a>
+
+#### word
+
+```python
+def word()
+```
+
+Words of nonnegative integers, including trailing zeros.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebra.schubert"></a>
+
+#### schubert
+
+```python
+def schubert()
+```
+
+Dual Schubert basis: ``S[w, n]`` or ``S[w]`` with ``n`` the last descent.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebra.composition_schubert"></a>
+
+#### composition\_schubert
+
+```python
+def composition_schubert()
+```
+
+Dual Schubert basis indexed by Lehmer codes padded to the word length.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebra.grothendieck"></a>
+
+#### grothendieck
+
+```python
+def grothendieck()
+```
+
+Dual Grothendieck basis, indexed as for :meth:`schubert`.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebra.elementary"></a>
+
+#### elementary
+
+```python
+def elementary()
+```
+
+Dual elementary basis: ``E[alpha, n]`` uses the elementary index in ``n`` variables.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis"></a>
+
+## SchubertBialgebraBasis Objects
+
+```python
+class SchubertBialgebraBasis(CombinatorialFreeModule)
+```
+
+A Sage realization with integral structure constants computed by schubmult.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.algebra_generators"></a>
+
+#### algebra\_generators
+
+```python
+def algebra_generators()
+```
+
+The free generators, indexed by nonnegative integers.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.dual_basis"></a>
+
+#### dual\_basis
+
+```python
+def dual_basis(n)
+```
+
+The corresponding polynomial basis in exactly ``n`` variables.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.coproduct_on_basis"></a>
+
+#### coproduct\_on\_basis
+
+```python
+def coproduct_on_basis(key)
+```
+
+Split each letter independently, retaining zeros in both tensor factors.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.counit_on_basis"></a>
+
+#### counit\_on\_basis
+
+```python
+def counit_on_basis(key)
+```
+
+Every all-zero word, including the empty one, pairs with the constant 1.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element"></a>
+
+## Element Objects
+
+```python
+class Element(CombinatorialFreeModule.Element)
+```
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.pairing"></a>
+
+#### pairing
+
+```python
+def pairing(polynomial)
+```
+
+Pair with a Sage ``PolynomialAlgebra`` element.
+
+In a fixed number of variables only words of that length contribute.
+A stable polynomial is restricted to each word's variables by setting
+all subsequent variables to zero.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.bcoproduct"></a>
+
+#### bcoproduct
+
+```python
+def bcoproduct()
+```
+
+The bar coproduct, which drops zero letters after splitting.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.factorize"></a>
+
+#### factorize
+
+```python
+def factorize(j)
+```
+
+Cut each word after ``j`` letters, unlike the letter-splitting coproduct.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.prefix"></a>
+
+#### prefix
+
+```python
+def prefix(length)
+```
+
+Keep the first ``length`` letters of each word.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.suffix"></a>
+
+#### suffix
+
+```python
+def suffix(length)
+```
+
+Keep the last ``length`` letters of each word.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.interval"></a>
+
+#### interval
+
+```python
+def interval(start, stop)
+```
+
+Take the zero-based slice ``[start:stop]`` of each word.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.inject"></a>
+
+#### inject
+
+```python
+def inject(i, other)
+```
+
+Insert the words of ``other`` just before position ``i``.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.internal_product"></a>
+
+#### internal\_product
+
+```python
+def internal_product(other)
+```
+
+The internal product of noncommutative symmetric functions on positive words.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.remove_zeros"></a>
+
+#### remove\_zeros
+
+```python
+def remove_zeros(inserter=1)
+```
+
+Replace each zero letter by the scalar ``inserter``.
+
+<a id="schubmult.sage.schubert_bialgebra.SchubertBialgebraBasis.Element.skew"></a>
+
+#### skew
+
+```python
+def skew(permutation)
+```
+
+Apply the adjoint of multiplication by a Schubert polynomial in each slice.
 
 <a id="schubmult.sage.symengine_ring"></a>
 
@@ -27254,7 +29919,9 @@ def schub_dict_to_groth_dict_with_ring(base_groth, schub_dict, ring, beta)
 
 Generating sets: indexed families of variables ``x_0, x_1, x_2, ...`` used as ring generators.
 
-`GeneratingSet("x")` interns ``DEF_GENSET_SIZE`` symbols ``x_0..x_99``; ``gs[i]`` is the symbol
+`GeneratingSet("x")` starts with ``DEF_GENSET_SIZE`` symbols and doubles its cache as needed;
+nonnegative indexing and bounded slices have no fixed upper limit. Length, iteration, negative
+indices, and open-ended slices refer to the currently cached finite prefix. ``gs[i]`` is the symbol
 ``x_i``, and the polynomial variables are ``x_1, x_2, ...`` (``x_0`` is unused), so an exponent
 tuple ``(a_1, ..., a_n)`` means ``x_1^{a_1} ... x_n^{a_n}``. `MaskedGeneratingSet` hides a set of indices of a base set,
 `CustomGeneratingSet` wraps an arbitrary sequence of expressions, and `ZeroGeneratingSet`
@@ -27280,6 +29947,16 @@ def index(other: object) -> int
 ```
 
 Position of the symbol ``other`` in this set, or ``-1``.
+
+<a id="schubmult.symbolic.poly.variables.GeneratingSet_base.involves"></a>
+
+#### involves
+
+```python
+def involves(expr: Expr) -> bool
+```
+
+Whether ``expr`` depends on a generator from this alphabet.
 
 <a id="schubmult.symbolic.poly.variables.ZeroGeneratingSet"></a>
 
@@ -27404,6 +30081,82 @@ def __call__(index: int) -> Expr
 ```
 
 1-indexed
+
+<a id="schubmult.symbolic.poly.variables.ChangeOfVariables"></a>
+
+## ChangeOfVariables Objects
+
+```python
+class ChangeOfVariables(GeneratingSet_base)
+```
+
+An indexed change of variables from ``source`` to expressions in ``target``.
+
+``rule(i, target)`` gives the image of the zero-indexed generator ``source[i]``.
+Use ``subs(expr)`` to apply the resulting substitution to an expression.
+
+<a id="schubmult.symbolic.poly.variables.ChangeOfVariables.source"></a>
+
+#### source
+
+```python
+@property
+def source() -> GeneratingSet_base
+```
+
+The generating set being replaced.
+
+<a id="schubmult.symbolic.poly.variables.ChangeOfVariables.target"></a>
+
+#### target
+
+```python
+@property
+def target() -> GeneratingSet_base
+```
+
+The generating set used to form replacement expressions.
+
+<a id="schubmult.symbolic.poly.variables.ChangeOfVariables.label"></a>
+
+#### label
+
+```python
+@property
+def label() -> str | None
+```
+
+The label of the target generating set.
+
+<a id="schubmult.symbolic.poly.variables.ChangeOfVariables.__call__"></a>
+
+#### \_\_call\_\_
+
+```python
+def __call__(index: int) -> Expr
+```
+
+Return the image of the 1-indexed source generator.
+
+<a id="schubmult.symbolic.poly.variables.ChangeOfVariables.index"></a>
+
+#### index
+
+```python
+def index(value: object) -> int
+```
+
+Position of a source generator, or ``-1`` if it is not in the source.
+
+<a id="schubmult.symbolic.poly.variables.ChangeOfVariables.subs"></a>
+
+#### subs
+
+```python
+def subs(expr: Expr) -> Expr
+```
+
+Apply this change of variables to ``expr``.
 
 <a id="schubmult.symbolic.poly.variables.NotEnoughGeneratorsError"></a>
 
@@ -27582,7 +30335,7 @@ polynomial of degree ``p`` in the ``k`` generators ``xvars`` with coefficient va
 ``e_p(x_1..x_k)``. Both stay symbolic so Schubert polynomials can be manipulated in the SEM/CEM
 bases; ``expand_func`` evaluates them via `schubmult.symbolic.poly.schub_poly.elem_sym_poly`.
 They implement divided differences (`div_diff`, `divide_out_diff`), variable splitting
-(`split_out_vars`), and canonicalize on construction (``E(p, k, ...) = 0`` if ``p > k``, ``1`` if
+(`split_out_vars`), and canonicalize on construction (``E(p, k, ...) = 0`` if ``p < 0`` or ``p > k``, ``1`` if
 ``p == 0``, and a shared variable between the two sets cancels).
 
 <a id="schubmult.symbolic.symmetric_polynomials.elem_sym.ElemSym_base"></a>
@@ -27978,6 +30731,26 @@ subclassing ``Printable`` itself is unnecessary. The IPython ``_repr_*_`` method
 
 Shared command-line parsing for the ``schubmult_*`` scripts (`schub_argparse`).
 
+<a id="schubmult.utils.argparse.parabolic_blocks"></a>
+
+#### parabolic\_blocks
+
+```python
+def parabolic_blocks(blocks)
+```
+
+Return the simple reflections and ambient rank specified by CLI block sizes.
+
+<a id="schubmult.utils.argparse.supported_schubert_types"></a>
+
+#### supported\_schubert\_types
+
+```python
+def supported_schubert_types(prog_name: str) -> tuple[str, ...]
+```
+
+Types available for a CLI program, also used by the web calculator.
+
 <a id="schubmult.utils.argparse.schub_argparse"></a>
 
 #### schub\_argparse
@@ -27999,6 +30772,16 @@ Permutations are given as space-separated integers separated by ``-`` (or Lehmer
 ``formatter`` (a callable rendering expressions as LaTeX, pretty, basic, sympy, or ``None`` for
 raw). Hidden ``-g`` dumps the parsed arguments to a JSON file for the script test suite and
 exits. Also initializes SymPy printing and logging.
+
+<a id="schubmult.utils.argparse.grothendieck_cli_variables"></a>
+
+#### grothendieck\_cli\_variables
+
+```python
+def grothendieck_cli_variables(args)
+```
+
+Coefficient alphabets for the two double Grothendieck CLIs.
 
 <a id="schubmult.utils.logging"></a>
 
@@ -28550,6 +31333,11 @@ One level of the v-path recursion: all ``(new_perm, pp, sign)`` obtained from ``
 Bruhat descents through position ``k`` (swapping position ``k-1`` with an untouched position on
 either side) such that ``new_perm * monoperm`` has the expected length.
 
+The length condition says ``Inv(new_perm) ⊆ Inv(monoperm^{-1})``. A swapped non-pivot position never
+moves again, so a swap is skipped when no such permutation can agree with the result on the swapped
+positions (`_can_freeze`). Only nodes that could never be recorded are dropped, so the result is
+unchanged.
+
 <a id="schubmult.utils.schub_lib.rc_graph_set"></a>
 
 #### rc\_graph\_set
@@ -29055,3 +31843,4 @@ Generate TikZ code for a pipe dream visualization of an RC graph.
   >>> rc = list(RCGraph.all_rc_graphs(perm, 2))[0]
   >>> tikz_code = draw_pipe_dream_tikz(rc)
   >>> print(tikz_code)
+

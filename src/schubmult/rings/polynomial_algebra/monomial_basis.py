@@ -3,6 +3,8 @@
 This is the hub basis: every other `PolynomialBasis` transitions through it by default.
 """
 
+from collections import defaultdict
+
 from schubmult.rings.printing import GenericPrintingTerm
 from schubmult.symbolic import Add, Mul, S
 from schubmult.utils.perm_utils import add_perm_dict, add_perm_dict_with_coeff
@@ -132,14 +134,20 @@ class MonomialBasis(PolynomialBasis):
         from ._core import PolynomialAlgebra
         from .forest_poly_basis import ForestPolyBasis
 
-        if len(dct) == 0:
+        if not dct:
             return {}
 
-        length = max(len(k) for k in dct)
-        poly = Add(*[v * self.expand_monom(k) for k, v in dct.items()])
+        # Forming a single polynomial would identify keys like (1,) and (1, 0).
+        by_length = defaultdict(dict)
+        for key, coeff in dct.items():
+            by_length[len(key)][key] = coeff
+
         forest_ring = PolynomialAlgebra(ForestPolyBasis(other_basis.genset))
-        forest_dct = forest_ring.from_expr(poly, length=length)
-        return other_basis.from_forest_dict(forest_dct, length=length)
+        result = {}
+        for length, batch in by_length.items():
+            forest_dct = forest_ring.from_expr(self.expand(batch), length=length)
+            result.update(other_basis.from_forest_dict(forest_dct, length=length))
+        return result
 
     @classmethod
     def dual_basis(cls):

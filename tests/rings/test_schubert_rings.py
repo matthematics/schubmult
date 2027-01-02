@@ -13,6 +13,30 @@ def test_schubert_schub_expand():
     assert (x_1 * Sx([3, 4, 1, 2])).expand() == x_1 ** 3 * x_2 ** 2
 
 
+@pytest.mark.parametrize("monom, perm", [((1,), [2, 1]), ((2, 1), [3, 2, 1]), ((0, 0), [])])
+def test_monomial_schub_dominant_keys(monom, perm):
+    from schubmult import Permutation, Sx
+
+    assert dict(Sx.monomial_schub(monom)) == {Permutation(perm): 1}
+
+
+def test_monomial_schub_nondominant():
+    from schubmult import Sx
+    from schubmult.abc import x
+
+    assert Sx.monomial_schub((0, 1)) == Sx([1, 3, 2]) - Sx([2, 1])
+    assert Sx.monomial_schub((0, 2, 1, 0)) == Sx(x[2] ** 2 * x[3])
+
+
+def test_monomial_schub_is_single_only():
+    from schubmult import DSx
+    from schubmult.abc import x, y
+
+    ring = DSx([]).ring
+    assert not hasattr(ring, "monomial_schub")
+    assert ring(x[1]) == ring([2, 1]) + y[1]
+
+
 def test_ring_element_inequality_matches_equality():
     from schubmult import DSx, Sx
 
@@ -25,6 +49,40 @@ def test_ring_element_inequality_matches_equality():
         (single, Sx([3, 1, 2])),
     ):
         assert (left != right) is (not left == right)
+
+
+def test_equal_rings_are_interned():
+    from schubmult import DGx, DSx, QDSx, QPDSx
+    from schubmult.symbolic.poly.variables import GeneratingSet
+
+    for factory in (DSx, QDSx, DGx):
+        assert factory([2, 1]) == factory([2, 1])
+        assert factory([]).ring is factory([]).ring
+    ring = DSx([]).ring
+    assert ring @ ring is ring @ ring
+    assert QPDSx(1, 2)([]).ring is QPDSx(1, 2)([]).ring
+    assert QPDSx(1, 2)([]).ring is not QPDSx(2, 1)([]).ring
+    assert DSx([], "z").ring is not ring
+    assert QDSx([], q_var=GeneratingSet("p")).ring != QDSx([]).ring
+
+
+def test_tensor_of_non_interned_rings_is_not_merged():
+    from schubmult.rings.combinatorial.bpd_ring import BPDRing
+    from schubmult.symbolic.poly.variables import GeneratingSet
+
+    left, right = BPDRing(GeneratingSet("x"), GeneratingSet("y")), BPDRing(GeneratingSet("a"), GeneratingSet("b"))
+    assert left == right
+    assert (left @ left).rings[1] is left
+    assert (left @ right).rings[1] is right
+
+
+def test_ring_key_guard():
+    from schubmult.rings.schubert.double_schubert_ring import DoubleSchubertRing
+
+    with pytest.raises(TypeError, match="_ring_key"):
+        type("Unkeyed", (DoubleSchubertRing,), {"__init__": lambda self, genset: None})
+    with pytest.raises(TypeError, match="__eq__"):
+        type("Overridden", (DoubleSchubertRing,), {"__eq__": lambda self, other: True})
 
 
 @pytest.mark.parametrize("exponent", [pytest.param(0.5, id="positive-float"), pytest.param(-0.5, id="negative-float"), pytest.param(Fraction(1, 2), id="positive-fraction"), pytest.param(Fraction(-1, 2), id="negative-fraction")])
@@ -44,6 +102,36 @@ def test_schubert_element_accepts_integer_powers():
     assert element**1 == element
     assert element**2 == element * element
     assert element**sympify(2) == element * element
+
+
+def test_schubert_element_integer_powers_match_repeated_multiplication():
+    from schubmult import Sx
+
+    element = Sx([2, 1])
+    expected = Sx.one
+    for exponent in range(9):
+        assert element**exponent == expected
+        expected = expected * element
+
+
+def test_schubert_element_large_power_avoids_recursion_and_linear_multiplication(monkeypatch):
+    from schubmult import Sx
+
+    element = Sx.one
+    ring_mul = Sx.mul
+    multiplication_count = 0
+
+    def counted_mul(left, right):
+        nonlocal multiplication_count
+        multiplication_count += 1
+        return ring_mul(left, right)
+
+    monkeypatch.setattr(Sx, "mul", counted_mul)
+
+    assert element**1000 == Sx.one
+    assert multiplication_count <= 2 * (1000).bit_length()
+    with pytest.raises(TypeError):
+        element ** -1
 
 
 @pytest.mark.parametrize("family", ["Sx", "DSx", "QSx", "QDSx", "Gx", "DGx", "QDGx"])
@@ -72,6 +160,28 @@ def test_scalar_division_accepts_coefficient_expressions():
 
     assert result * divisor == element
     assert result.ring is element.ring
+
+
+@pytest.mark.parametrize("family", ["Sx", "DSx", "QSx", "QDSx", "Gx", "DGx"])
+def test_mult_poly_preserves_coefficient_denominators(family):
+    import schubmult
+    from schubmult.abc import x, y
+
+    one = getattr(schubmult, family)([])
+    assert one.mult_poly(1 / y[1]) == one / y[1]
+    assert one.mult_poly(x[1] / y[1]) == one.mult_poly(x[1]) / y[1]
+    divisor = (1 + y[2]) ** 2
+    assert one.mult_poly(x[1] ** 2 / divisor) == one.mult_poly(x[1]).mult_poly(x[1]) / divisor
+
+
+@pytest.mark.parametrize("family", ["QSx", "QDSx"])
+def test_quantum_product_preserves_coefficient_denominators(family):
+    import schubmult
+    from schubmult.abc import x, y
+
+    one = getattr(schubmult, family)([])
+    assert one * (x[1] / y[1]) == (one * x[1]) / y[1]
+    assert (one * (x[1] / y[1])).expand() == x[1] / y[1]
 
 
 def test_scalar_division_rejects_zero_and_non_scalar_divisors():
@@ -278,6 +388,25 @@ def test_double_schubert_coproduct():
     assert expand(DSx(perm).coproduct(*indices).expand() - DSx(perm).expand()) == 0
 
 
+def test_schubert_product_coefficient_substitution():
+    from schubmult import Sx
+    from schubmult.abc import y
+
+    s = Sx([2, 1])
+    product = (s + y[1]) * s
+    assert product.subs(y[1], 0) == Sx([3, 1, 2])
+    assert product.subs(y[1], -2) == Sx([3, 1, 2]) - 2 * s
+
+
+def test_schubert_subs_preserves_python_integer_coefficients():
+    from schubmult import Permutation, Sx
+    from schubmult.abc import y
+
+    # Exercise the native coefficient type even when the extension is disabled.
+    element = Sx.from_dict_unchecked({Permutation([2, 1]): -3})
+    assert element.subs(y[1], 0) == -3 * Sx([2, 1])
+
+
 def test_double_schubert_subs():
     from schubmult.symbolic import expand, S
     from schubmult import DSx, GeneratingSet
@@ -301,6 +430,47 @@ def test_double_grothendieck_expand():
     beta = DGx([]).ring.beta
     # [3, 1, 2] is dominant with code (2, 0), so G is the product over its two cells.
     assert expand(DGx([3, 1, 2]).expand() - expand((x_1 + y_1 + beta * x_1 * y_1) * (x_1 + y_2 + beta * x_1 * y_2))) == S.Zero
+
+
+@pytest.mark.parametrize("beta", [0, -1])
+def test_double_grothendieck_mult_poly_specialized_beta(beta):
+    from schubmult import DoubleGrothendieckRing, Permutation
+    from schubmult.abc import x, y
+
+    ring = DoubleGrothendieckRing(x, y, beta=beta)
+    # G_21 = y_1 + (1 + beta*y_1)*x_1, so solve for x_1 in the G-basis.
+    scale = 1 / (1 + beta * y[1])
+    assert dict(ring.one.mult_poly(x[1])) == {Permutation([2, 1]): scale, Permutation([]): -y[1] * scale}
+
+
+def test_double_grothendieck_mult_poly_zero_alphabet():
+    from schubmult import DGx
+    from schubmult.abc import x
+
+    unit = DGx([], "0")
+    assert unit.mult_poly(x[1]) == unit.ring([2, 1])
+
+
+@pytest.mark.parametrize("beta", [0, 0.0])
+def test_double_grothendieck_simplify_zero_beta_scalar(beta):
+    from schubmult import DoubleGrothendieckRing
+    from schubmult.abc import x, y
+
+    ring = DoubleGrothendieckRing(x, y, beta=beta)
+    assert ring(y[1]).simplify() == ring(y[1])
+
+
+@pytest.mark.parametrize("factor", [True, False])
+def test_double_grothendieck_simplify_zero_beta_product(factor):
+    from schubmult import DoubleGrothendieckRing, Permutation
+    from schubmult.abc import x, y
+
+    ring = DoubleGrothendieckRing(x, y, beta=0)
+    w = Permutation([2, 1])
+    # At beta=0, G_21 = x_1 + y_1 and G_312 = (x_1 + y_1)(x_1 + y_2).
+    product = (ring(w) ** 2).simplify(factor=factor)
+    assert product[w] == y[1] - y[2]
+    assert product[Permutation([3, 1, 2])] == 1
 
 
 def test_double_grothendieck_product_polynomial():
@@ -603,3 +773,21 @@ def test_skew_divdiff_single_coefficients_are_block_lift_structure_constants():
             coeff = poly.coeff_monomial(sympy.Mul(*[g**a for g, a in zip(gens, alpha)]))
             assert coeff >= 0
             assert coeff == schubmult_py({ul: 1}, vl).get(wl, 0), (u, v, w, alpha)
+
+
+@pytest.mark.parametrize("ring_name", ["Sx", "DSx"])
+def test_isobaric_perm_composes_like_divdiff_perm(ring_name):
+    """``isobaric_perm(w, beta)`` is ``pi_w``, agreeing with ``divdiff_perm(w)`` at ``beta = 0`` (#198)."""
+    import schubmult
+    from schubmult import Permutation
+    from schubmult.symbolic import Symbol
+
+    ring = getattr(schubmult, ring_name)
+    for w in Permutation.all_permutations(4):
+        assert ring(w).isobaric_perm(w, 0).almosteq(ring(w).divdiff_perm(w)), w
+
+    beta = Symbol("beta")
+    w = Permutation([2, 3, 1])
+    f = ring(Permutation([2, 4, 1, 3]))
+    assert f.isobaric_perm(w, beta).almosteq(f.isobaric(2, beta).isobaric(1, beta))
+    assert not f.isobaric_perm(w, beta).almosteq(f.isobaric(1, beta).isobaric(2, beta))

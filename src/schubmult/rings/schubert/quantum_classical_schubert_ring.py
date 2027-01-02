@@ -59,11 +59,8 @@ class QuantumClassicalSchubertRing(BaseSchubertRing):
         self.zero_monom = identity.finite
         self.dtype = type("QuantumClassicalSchubertElement", (QuantumClassicalSchubertElement,), {"ring": self})
 
-    def __eq__(self, other):
-        return type(self) is type(other) and (self.typ, self.rank, self.q_var, self.domain, self.parabolic) == (other.typ, other.rank, other.q_var, other.domain, other.parabolic)
-
-    def __hash__(self):
-        return hash((type(self), self.typ, self.rank, self.q_var, self.domain, self.parabolic))
+    def _ring_key(self):
+        return (self.typ, self.rank, self.q_var, self.domain, self.parabolic)
 
     def __str__(self):
         flags = f"parabolic {self.parabolic}" if self.parabolic else "complete-flag"

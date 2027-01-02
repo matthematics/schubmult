@@ -10,8 +10,9 @@ installed). Provides Sage parents whose arithmetic is delegated to the schubmult
 
 Rings: :func:`DoubleSchubertPolynomialRing`, :func:`QuantumSchubertPolynomialRing`,
 :func:`QuantumDoubleSchubertPolynomialRing` (both with ``parabolic=``), :func:`GrothendieckPolynomialRing`,
-:func:`DoubleGrothendieckPolynomialRing`, and :func:`PolynomialAlgebra` (the polynomial ring with its
-combinatorial bases -- Schubert, key, slide, forest, glide, Lascoux, grove -- as realizations).
+:func:`DoubleGrothendieckPolynomialRing`, :class:`PolynomialAlgebra` (the polynomial ring with its
+combinatorial bases as realizations), and :class:`SchubertBialgebra` (the dual of its variable-count
+slices, with concatenation and the letter-splitting coproduct).
 """
 
 # Sage's submodules are not independently importable: entering the library at
@@ -23,6 +24,7 @@ from .double_schubert import DoubleSchubertPolynomialRing
 from .grothendieck import DoubleGrothendieckPolynomialRing, GrothendieckPolynomialRing
 from .polynomial_algebra import PolynomialAlgebra
 from .quantum_schubert import QuantumDoubleSchubertPolynomialRing, QuantumSchubertPolynomialRing
+from .schubert_bialgebra import SchubertBialgebra
 
 __all__ = [
     "DoubleGrothendieckPolynomialRing",
@@ -31,4 +33,5 @@ __all__ = [
     "PolynomialAlgebra",
     "QuantumDoubleSchubertPolynomialRing",
     "QuantumSchubertPolynomialRing",
+    "SchubertBialgebra",
 ]

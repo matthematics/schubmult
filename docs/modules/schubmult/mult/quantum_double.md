@@ -240,9 +240,9 @@ individually. Results agree with ``schubmult_q_double_fast``.
 **Arguments**:
 
 - `perm_dict` - Mapping ``{Permutation: coeff}``.
-- `v` - Permutation to multiply by.
-- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
-- `var3` - Secondary alphabet attached to ``v``.
+- `v` - Permutation (or array-form list) to multiply by.
+- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+- `var3` - Secondary alphabet attached to ``v`` (default ``z``).
 - `q_var` - Quantum parameter generating set.
   
 
@@ -275,22 +275,27 @@ def schubmult_q_double_fast(perm_dict,
                             v,
                             var2=None,
                             var3=None,
-                            q_var=_vars.q_var)
+                            q_var=_vars.q_var,
+                            probabilistic=False)
 ```
 
 Multiply ``sum_u coeff_u S_u(x, var2)`` by the quantum double Schubert polynomial ``S_v(x, var3)``.
 
-Dispatches to the compiled ``schubmult_cpp`` kernel when available (and both secondary
-alphabets are given), falling back to ``_schubmult_q_double_fast_python`` (the
+Dispatches to the compiled ``schubmult_cpp`` kernel when available,
+falling back to ``_schubmult_q_double_fast_python`` (the
 ``medium_theta``-based recursion with merged equal-length layers) otherwise.
 
 **Arguments**:
 
 - `perm_dict` - Mapping ``{Permutation: coeff}``.
-- `v` - Permutation to multiply by.
-- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations.
-- `var3` - Secondary alphabet attached to ``v``.
+- `v` - Permutation (or array-form list) to multiply by.
+- `var2` - Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+- `var3` - Secondary alphabet attached to ``v`` (default ``z``).
 - `q_var` - Quantum parameter generating set.
+- `probabilistic` - Drop intermediate states (and output terms) whose coefficient
+  vanishes at two random points of a prime field -- zero as a polynomial up to a
+  probability of error around ``1e-26`` (see :mod:`schubmult.mult._shadow`), as for
+  :func:`schubmult.mult.double.schubmult_double`.
   
 
 **Returns**:

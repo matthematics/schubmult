@@ -145,12 +145,14 @@ class DoubleSchubertElement(BaseSchubertElement):
         return self.ring.from_expr(expand(poly))
 
     def isobaric_perm(self, perm, beta):
-        """Apply the beta-isobaric ``pi_w`` for ``w = perm``."""
+        """Apply the beta-isobaric ``pi_w`` for ``w = perm``, peeling simple reflections from the last descent
+        in the same order as ``divdiff_perm`` (so ``pi_w = partial_w`` at ``beta = 0``).
+        """
         if perm.inv == 0:
             return self
         desc = max(perm.descents())
         perm2 = perm.swap(desc, desc + 1)
-        return self.isobaric_perm(perm2, beta).isobaric(desc + 1, beta)
+        return self.isobaric(desc + 1, beta).isobaric_perm(perm2, beta)
 
     def isobaric_plus_beta(self, i, beta):
         """The variant ``partial_i + beta x_i partial_i`` (isobaric without the ``-beta`` identity term)."""
@@ -206,7 +208,7 @@ class DoubleSchubertElement(BaseSchubertElement):
 
         for k, v in self.items():
             if self.ring.coeff_genset.label is None:
-                add_dict = {k: v.subs(old, new)}
+                add_dict = {k: sympify(v).subs(old, new)}
             else:
                 coeff_genset = self.ring.coeff_genset
                 if coeff_genset.index(old) != -1:
@@ -369,10 +371,8 @@ class DoubleSchubertRing(BaseSchubertRing):
     expression to construct an element; the module-level ``DSx`` is the standard instance.
     """
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "DBS"))
-
     _sage_module = "_type_a"
+    _ring_key = BaseSchubertRing._ring_key
 
     def __init__(self, genset, coeff_genset, domain=None):
         super().__init__(genset, coeff_genset, domain)
@@ -662,20 +662,6 @@ class DoubleSchubertRing(BaseSchubertRing):
 
         return elem_func
 
-    def monomial_schub(self, monom):
-        """The monomial ``x^monom`` expressed in the Schubert basis (trailing zeros in ``monom`` ignored)."""
-        monom = [*monom]
-        while len(monom) > 0 and monom[-1] == 0:
-            monom.pop()
-        return self._monomial_schub_cache(tuple(monom))
-
-    @cache
-    def _monomial_schub_cache(self, monom):
-        """``monomial_schub`` worker: the dominant Schubert polynomial for the sorted exponent, permuted back."""
-        srt_perm = Permutation.sorting_perm([-i for i in monom])
-        schub_perm = uncode(sorted(monom, reverse=True))
-        return self.from_dict({(schub_perm, 0): S.One}).act(srt_perm)
-
     @cache
     def cached_schubpoly(self, k):
         """The explicit polynomial ``S_k(x; y)`` (cached)."""
@@ -805,9 +791,6 @@ class DoubleSchubertRingDown(DoubleSchubertRing):
 
     _sage_module = None
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "fatcabasi"))
-
     @property
     def double_mul(self):
         """`schubmult.mult.double.schubmult_double_down`."""
@@ -839,13 +822,11 @@ class ElemDoubleSchubertRing(DoubleSchubertRing):
     """
 
     _sage_module = None
+    _ring_key = DoubleSchubertRing._ring_key
 
     def __init__(self, genset, coeff_genset):
         super().__init__(genset, coeff_genset)
         self.dtype = type("DoubleSchubertElement", (DoubleSchubertElement,), {"ring": self})
-
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "EDBS"))
 
     @property
     def replacematch(self):

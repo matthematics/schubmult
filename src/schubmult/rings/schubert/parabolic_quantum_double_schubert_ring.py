@@ -36,6 +36,16 @@ class ParabolicQuantumDoubleSchubertElement(BaseSchubertElement):
         """The ring's block-size composition."""
         return self.ring.index_comp
 
+    def mult_poly(self, poly):
+        """Multiply by a polynomial ``poly`` that is symmetric within each block.
+
+        ``poly`` is first expanded in this parabolic basis (`ParabolicQuantumDoubleSchubertRing.from_expr`)
+        and then multiplied in the parabolic quantum ring, exactly like ``self * poly``. The full-flag
+        quantum kernels used by the base class would treat the full-flag product as parabolic coefficients
+        and introduce spurious ``q`` terms.
+        """
+        return self.ring.mul_expr(self, poly)
+
     def kill_ideal(self):
         """Drop basis permutations longer than ``sum(index_comp)`` (those lie in the ideal cut out by the parabolic)."""
         length = sum(self.index_comp)
@@ -53,8 +63,8 @@ class ParabolicQuantumDoubleSchubertRing(BaseSchubertRing):
 
     _sage_module = "_type_a"
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, self.index_comp, "PBGBG"))
+    def _ring_key(self):
+        return (*super()._ring_key(), tuple(self.index_comp))
 
     def __init__(self, genset, coeff_genset, index_comp):
         """Args:

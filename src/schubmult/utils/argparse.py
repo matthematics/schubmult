@@ -36,7 +36,7 @@ def parabolic_blocks(blocks):
 
 def supported_schubert_types(prog_name: str) -> tuple[str, ...]:
     """Types available for a CLI program, also used by the web calculator."""
-    return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double", "grothmult_py", "grothmult_double") else ("A",)
+    return ("A", "B", "C", "D") if prog_name in ("schubmult_py", "schubmult_double", "schubmult_q", "grothmult_py", "grothmult_double") else ("A",)
 
 
 def _validate_double_options(parser, prog_name, args):
@@ -89,6 +89,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
     """
     schubert_types = supported_schubert_types(prog_name)
     supports_classical = len(schubert_types) > 1
+    signed_rank = "--rank 2 " if prog_name == "schubmult_q" else ""
     parser = ArgumentParser(
         prog=prog_name,
         description=description,
@@ -96,7 +97,7 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
         {prog_name} 5 1 7 3 2 6 4 - 2 1 6 3 5 4 {"" if not yz else "[ --display-positive]"}
             or equivalently
         {prog_name} --code 4 0 4 1 0 1 - 1 0 3 0 1 {"" if not yz else "[ --display-positive]"}
-        {f"For signed permutations: {prog_name} --type B -1 - 2 1" if supports_classical else ""}
+        {f"For signed permutations: {prog_name} --type B {signed_rank}-1 - 2 1" if supports_classical else ""}
         {f"    or alternatively: {prog_name} --coprod --code 2 0 3 0 1 - 2 4" if coprod and not quantum else ""}
     """,
         formatter_class=RawDescriptionHelpFormatter,
@@ -246,8 +247,17 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
             type=_positive_int,
             required=False,
             default=[],
-            help="Parabolic block sizes; their sum is the ambient rank. Use all ones for a finite full flag; omit for the unrestricted product.",
+            help="Parabolic block sizes; their sum is the ambient rank. Use all ones for a finite full flag; omit for the unrestricted type A product or with --rank for a B/C/D complete flag.",
         )
+
+        if prog_name == "schubmult_q":
+            parser.add_argument(
+                "--rank",
+                type=_positive_int,
+                default=None,
+                metavar="N",
+                help="Ambient rank for type B/C/D; required for a complete flag unless --parabolic supplies the rank",
+            )
 
         parser.add_argument(
             "--basic-pieri",
@@ -353,6 +363,25 @@ def schub_argparse(prog_name, description, argv, quantum=False, yz=False, coprod
                     parser.error(f"{flag} is not supported for type {args.schubert_type}")
         if args.schubert_type == "D" and any(sum(value < 0 for value in perm) % 2 for perm in args.perms):
             parser.error("type D requires an even number of negative entries in each permutation")
+        if quantum and args.slow:
+            parser.error("--basic-pieri is only supported for type A")
+
+    if prog_name == "schubmult_q":
+        if args.schubert_type == "A":
+            if args.rank is not None:
+                parser.error("--rank is only supported for types B, C, and D")
+        else:
+            parabolic_rank = sum(args.parabolic)
+            if args.rank is None:
+                if not parabolic_rank:
+                    parser.error("--rank is required for type B/C/D unless --parabolic supplies the ambient rank")
+                args.rank = parabolic_rank
+            elif parabolic_rank and args.rank != parabolic_rank:
+                parser.error("--rank must equal the sum of the --parabolic block sizes")
+            if args.schubert_type == "D" and args.rank < 3:
+                parser.error("type D requires rank at least 3")
+            if any(len(perm) > args.rank for perm in args.perms):
+                parser.error("permutation entries exceed the ambient rank")
 
     if args.gen:
         import json

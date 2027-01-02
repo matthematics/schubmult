@@ -11,7 +11,7 @@ from functools import cache
 import schubmult.mult.double as yz
 import schubmult.mult.single as py
 import schubmult.utils.schub_lib as schub_lib
-from schubmult.combinatorics.permutation import Permutation
+from schubmult.combinatorics.permutation import Permutation, uncode
 from schubmult.symbolic import S
 from schubmult.symbolic.poly.variables import GeneratingSet, GeneratingSet_base, poly_genset
 from schubmult.utils._lazy import LazyAttr
@@ -33,15 +33,14 @@ __all__ = [
 class SingleSchubertRing(DoubleSchubertRing):
     """The ring of ordinary Schubert polynomials ``S_w(x)``; ``Sx`` is the standard instance."""
 
+    _ring_key = DoubleSchubertRing._ring_key
+
     def __init__(self, genset):
         super().__init__(genset, poly_genset(0))
         self.dtype = type("DoubleSchubertElement", (DoubleSchubertElement,), {"ring": self})
 
     def __str__(self):
         return f"Schubert polynomial ring in {self.genset.label}"
-
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "SBS"))
 
     def _coerce_mul(self, other):
         """Accept single or double Schubert elements over the same ``x`` alphabet; convert quantum
@@ -99,6 +98,20 @@ class SingleSchubertRing(DoubleSchubertRing):
         else:
             elem = self.from_expr(x)
         return elem
+
+    def monomial_schub(self, monom):
+        """The monomial ``x^monom`` expressed in the Schubert basis (trailing zeros in ``monom`` ignored)."""
+        monom = [*monom]
+        while len(monom) > 0 and monom[-1] == 0:
+            monom.pop()
+        return self._monomial_schub_cache(tuple(monom))
+
+    @cache
+    def _monomial_schub_cache(self, monom):
+        """``monomial_schub`` worker: the dominant Schubert polynomial for the sorted exponent, permuted back."""
+        srt_perm = Permutation.sorting_perm([-i for i in monom])
+        schub_perm = uncode(sorted(monom, reverse=True))
+        return self.from_dict({schub_perm: S.One}).act(srt_perm)
 
     @property
     def elem_func(self):

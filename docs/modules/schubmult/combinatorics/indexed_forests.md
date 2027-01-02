@@ -368,6 +368,10 @@ class letterpair()
 A letter ``primary[secondary]`` (plain-object counterpart of `ParallelInjLetter`, used
 where a frozen dataclass isn't convenient).
 
+Both letter types compare by primary and then secondary. Use
+``letterpair(a, 0)`` for a bare letter. Ordering a letter against an
+integer raises ``TypeError``.
+
 <a id="schubmult.combinatorics.indexed_forests.LabeledForest"></a>
 
 ## LabeledForest Objects
@@ -477,13 +481,11 @@ Standardize a word into `ParallelInjLetter` biletters ``(letter, occurrence numb
 
 ```python
 def omega_insertion(
-        word_of_pairs: tuple[letterpair,
-                             ...]) -> tuple[LBS, DecLabeling] | None
+        word_of_pairs: tuple[letterpair, ...]) -> tuple[LBS, DecLabeling]
 ```
 
 Forest analogue of RSK: insert a word of biletters letter by letter, returning the insertion
-forest ``P`` (an `LBS`) and the recording forest ``Q`` (a `DecLabeling`), or ``None`` if the
-word is not insertable. Each new letter becomes a root that absorbs the neighboring trees
+forest ``P`` (an `LBS`) and the recording forest ``Q`` (a `DecLabeling`). Each new letter becomes a root that absorbs the neighboring trees
 at ``primary - 1`` / ``primary + 1`` as children.
 
 <a id="schubmult.combinatorics.indexed_forests.omega_reduced_word_from_labelings"></a>
@@ -583,4 +585,16 @@ Let j < i be maximal with ``word[j] in [a, b]``; if ``word[i] >= word[j]``
 the car parks at b+1, else at a-1.
 
 Returns the set of occupied spots after all cars have parked.
+
+<a id="schubmult.combinatorics.indexed_forests.grove_polynomial"></a>
+
+#### grove\_polynomial
+
+```python
+def grove_polynomial(comp, genset, beta=Symbol("beta"))
+```
+
+Return the grove polynomial of a weak composition, weighting each extra label by ``beta``.
+
+Grouping label sets by their maximum at each node keeps the contributions of optional labels factored.
 

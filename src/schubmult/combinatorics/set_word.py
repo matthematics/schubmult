@@ -3,28 +3,31 @@ GL_n-type crystal structure) and `SetWord` (a tensor of such letters), with
 conversions to/from `WCGraph`.
 """
 
+from operator import index
+
 from .crystal_graph import CrystalGraph, CrystalGraphTensor
 
 
 class SetLetter(CrystalGraph, frozenset):
     """
     A set of ints with a sqrt(gl_n) crystal structure.
+
+    Labels range from 1 to the ambient rank ``length``. If omitted, the rank
+    defaults to the largest label, or zero for an empty set.
     """
 
     def __new__(cls, iterable, length=None):
-        obj = frozenset.__new__(cls, iterable)
-        length = 100
-        if length is not None:
-            obj._length = length
-        else:
-            obj._length = max(iterable) if iterable else 0
-        if obj._length > 0:
-            weight = [0] * obj._length
-            for i in obj:
-                weight[i - 1] += 1
-            obj._weight = tuple(weight)
-        else:
-            obj._weight = ()
+        obj = frozenset.__new__(cls, map(index, iterable))
+        length = max(obj, default=0) if length is None else index(length)
+        if length < 0:
+            raise ValueError(f"length must be nonnegative, got {length}")
+        weight = [0] * length
+        for i in obj:
+            if not 1 <= i <= length:
+                raise ValueError(f"label {i} is outside the range 1..{length}")
+            weight[i - 1] = 1
+        obj._length = length
+        obj._weight = tuple(weight)
         return obj
 
     def __init__(self, iterable, length=None):

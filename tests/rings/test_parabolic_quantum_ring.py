@@ -84,6 +84,22 @@ def test_single_and_double_parabolic_constructors():
     assert double([2, 1, 3, 4]) is not None
 
 
+@pytest.mark.parametrize("name", ["QPSx", "QPDSx"])
+def test_parent_ring_equality_includes_block_sizes(name):
+    import schubmult.rings.schubert as rings
+
+    make = getattr(rings, name)
+    ring = make(1, 2)([]).ring
+    same = make(1, 2)([]).ring
+    full_flag = make(1, 1, 1)([]).ring
+
+    assert ring == same
+    assert hash(ring) == hash(same)
+    assert same in {ring}
+    assert ring != full_flag
+    assert full_flag not in {ring}
+
+
 def test_trailing_singleton_block_keeps_full_ambient():
     """Blocks (2, 3, 1): the size-1 block adds no reflection, so Peterson-Woodward used to infer the
     ambient as S_5 and drop sigma_42 = (3,6,1,2,4,5) from sigma_32 * sigma_1. The product must be an exact
@@ -113,3 +129,20 @@ def test_latex_renders_parabolic_quantum_elements():
     assert r"\left(x; y \right)" in qpds_tex
     qps_tex = latex(QPSx(1, 2)([2, 1, 3]))
     assert r"\left(x \right)" in qps_tex
+
+
+@pytest.mark.parametrize("ring_name", ["QPSx", "QPDSx"])
+def test_mult_poly_stays_in_partial_flag(ring_name):
+    """mult_poly must agree with ``*`` and not inject full-flag q-terms (#200)."""
+    import schubmult
+    from schubmult.abc import x
+    from schubmult.symbolic import S, expand
+
+    make = getattr(schubmult, ring_name)
+    one = make(1, 2)([])
+    got = one.mult_poly(x[1] ** 2)
+    assert got == one * x[1] ** 2
+    assert expand(got.expand() - x[1] ** 2) == S.Zero
+
+    elem = make(2, 1)([1, 3, 2])
+    assert elem.mult_poly(x[1] + x[2]) == elem * (x[1] + x[2])

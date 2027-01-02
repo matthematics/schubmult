@@ -43,6 +43,16 @@ def parent()
 
 The ring this element belongs to (sympy domain protocol).
 
+<a id="schubmult.rings.base_ring.BaseRingElement.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(**options)
+```
+
+Convert to the corresponding Sage element, if this ring implements the conversion.
+
 <a id="schubmult.rings.base_ring.BaseRingElement.has_free"></a>
 
 #### has\_free
@@ -71,7 +81,7 @@ Map each basis key through ``func`` (dropping keys where it returns ``None``), k
 def simplify()
 ```
 
-Simplify the coefficients of the elements of this ring.
+Return a copy in the same ring, simplifying coefficients that support ``simplify()``.
 
 <a id="schubmult.rings.base_ring.BaseRingElement.as_terms"></a>
 
@@ -92,6 +102,19 @@ def as_ordered_terms(*_, **__)
 ```
 
 Terms sorted by basis key (sympy printing hook).
+
+<a id="schubmult.rings.base_ring.BaseRingElement.__truediv__"></a>
+
+#### \_\_truediv\_\_
+
+```python
+def __truediv__(other)
+```
+
+Divide by a nonzero coefficient scalar, retaining this ring and basis.
+
+Integer and rational divisors preserve exact arithmetic. Ring elements and
+expressions outside the coefficient domain are not supported as divisors.
 
 <a id="schubmult.rings.base_ring.BaseRingElement.coproduct"></a>
 
@@ -187,10 +210,41 @@ Tensor product ``self (x) other`` in the `TensorRing` of the two rings.
 ## BaseRing Objects
 
 ```python
-class BaseRing(Ring, CompositeDomain)
+class BaseRing(Ring, CompositeDomain, metaclass=_RingMeta)
 ```
 
 Abstract base ring over a sympy coefficient domain (default ``EXRAW``); see the module docstring.
+
+Equality and hashing compare the ring type and ``_ring_key()``, a hashable tuple of the
+parameters that determine the ring (``()`` by default). A ring with ``_interned`` true
+is canonical: constructing an equal ring returns the existing object. Only set it when
+equal keys mean interchangeable rings; rings built from other rings should require the
+factors to be interned too. A subclass that overrides ``__init__`` must define or
+restate an inherited non-default ``_ring_key``, and a keyed ring must not define
+``__eq__`` or ``__hash__``.
+
+<a id="schubmult.rings.base_ring.BaseRing.to_sage"></a>
+
+#### to\_sage
+
+```python
+def to_sage(elem=None, **options)
+```
+
+Return the corresponding Sage parent, or convert ``elem`` of this ring to Sage.
+
+Rings without a Sage counterpart raise ``NotImplementedError``. Supported rings load
+Sage only on request; the Sage parent may extend its scalars to represent coefficients.
+
+<a id="schubmult.rings.base_ring.BaseRing.from_sage"></a>
+
+#### from\_sage
+
+```python
+def from_sage(elem, **options)
+```
+
+Read a Sage element in a compatible basis into this ring, if implemented.
 
 <a id="schubmult.rings.base_ring.BaseRing.__matmul__"></a>
 

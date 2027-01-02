@@ -2,8 +2,13 @@
 
 # schubmult.combinatorics.experimental.inversions\_tableau
 
-Experimental inversions tableaux: a root -> label-set assignment on the positive roots ``(i, j)``
-(``i < j``) of a permutation, generalizing RC/WC graphs to a set-valued labeling.
+Inversions tableaux and their set-valued extension.
+
+Use the inversion coordinates, rectangle rule and row flags of Ilani Axelrod-Freed's
+[Inversions Tableaux](https://arxiv.org/abs/2507.11516v3) (Definition 3.12 and
+Lemma 3.15). In the set-valued case, record repeated 0-Hecke comparisons as
+additional labels on the same inversion, as in Yoo and Yun's
+[canonical set-valued labelling](https://arxiv.org/abs/1305.0129) (Definition 3.6).
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau"></a>
 
@@ -35,7 +40,7 @@ Build from a mapping ``{(i, j): label_or_label_set}`` (roots to integer or set/f
 def iter_keys(reverse=False)
 ```
 
-Iterates in word order
+Iterate over the inversion roots in word order, once per label.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.iter_items"></a>
 
@@ -45,7 +50,7 @@ Iterates in word order
 def iter_items(reverse=False)
 ```
 
-Iterates in word order
+Iterate over (inversion, row label) pairs in word order.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.from_rc_graph"></a>
 
@@ -67,8 +72,7 @@ Build from an `RCGraph`: each left-to-right inversion root gets the row it's cro
 def from_wc_graph(cls, wc)
 ```
 
-Build from a `WCGraph`: replays its perm word/compatible sequence, tracking transported
-roots and accumulating labels at each simple-root position.
+Record the rows of all comparisons of each pair of pipes, including repeated descents.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.perm_word"></a>
 
@@ -79,8 +83,7 @@ roots and accumulating labels at each simple-root position.
 def perm_word()
 ```
 
-A (not necessarily reduced) word recovering the tableau's permutation, built by repeatedly
-peeling the largest label off a simple root and transporting the remaining roots.
+The possibly non-reduced word of the tableau, with each row read right to left.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.is_valid"></a>
 
@@ -91,10 +94,11 @@ peeling the largest label off a simple root and transporting the remaining roots
 def is_valid()
 ```
 
-Whether the root/label assignment satisfies the three defining axioms:
-(1) simple-root labels are bounded by the smaller index, (2) roots sharing a second
-index have disjoint label sets, and (3) the label sets of ``(i,j)``, ``(j,k)``, ``(i,k)``
-interleave consistently whenever all three roots are present.
+Check the inversion shape, row flags, column strictness and rectangle rule.
+
+Unshaded boxes have label zero. For ``i < j < k``, the labels of ``(i, k)``
+lie between those of ``(i, j)`` and ``(j, k)``, strictly on the column side.
+Repetitions of the earlier arm after the later arm crosses do not bound the corner.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.set_leq"></a>
 
@@ -129,11 +133,9 @@ def all_set_valued_inversions_tableaux(cls, perm, max_value=None)
 
 Enumerate all set-valued inversions tableaux for ``perm``.
 
-This enumerates candidate root-label assignments directly from the
-defining axioms in :meth:`is_valid` (no WCGraph construction), then
-filters by validity and target permutation.
-
-The optional ``max_value`` bounds all labels by ``{1, ..., max_value}``.
+Fill only inversions, column by column from top to bottom, so the two
+arms of each rectangle are known before its corner. No graphs are
+constructed. The optional ``max_value`` bounds every label.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.perm"></a>
 
@@ -155,8 +157,7 @@ The permutation recovered from `perm_word` via the 0-Hecke (Demazure) product.
 def compatible_sequence()
 ```
 
-The compatible sequence paired with `perm_word`: labels in weakly increasing order,
-each repeated by the size of its label set.
+The row of each letter of `perm_word`, in weakly increasing order.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.is_reduced"></a>
 
@@ -178,8 +179,7 @@ Whether ``perm_word`` is a reduced word for ``perm``.
 def reduced_word()
 ```
 
-A reduced word for ``perm``, obtained from ``perm_word`` by dropping non-ascending steps
-and folding their compatible-sequence entries into the surviving root's label set.
+A reduced word for ``perm``, retaining only the first comparison of each pair of pipes.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.is_set_valued"></a>
 
@@ -210,7 +210,7 @@ Convert a reduced (non-set-valued) tableau to an `RCGraph` via ``RCGraph.from_re
 def to_wc_graph(length=None)
 ```
 
-Convert to a `WCGraph` built directly from the root/label-set dictionary.
+Convert to a `WCGraph` with one crossing per label.
 
 <a id="schubmult.combinatorics.experimental.inversions_tableau.InversionsTableau.polyvalue"></a>
 

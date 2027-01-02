@@ -1,9 +1,7 @@
 """`GlidePolyBasis`: the glide polynomial basis (K-theoretic analogue of fundamental slides) of `PolynomialAlgebra`."""
 
-from functools import cache
-
 from schubmult.combinatorics.permutation import uncode
-from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis
+from schubmult.rings.polynomial_algebra.base_polynomial_basis import PolynomialBasis, _cached_product
 from schubmult.rings.printing import GenericPrintingTerm
 from schubmult.symbolic import S
 from schubmult.utils.perm_utils import add_perm_dict_with_coeff
@@ -168,9 +166,11 @@ class GlidePolyBasis(PolynomialBasis):
 
         return lambda x: PolynomialBasis.compose_transition(self._monomial_basis.transition(other_basis), self.transition_monomial(x))
 
-    @cache
+    @_cached_product
     def product(self, key1, key2, coeff=S.One):
         """Multiply two glide keys using the glide product rule."""
+        if key1 and key2 and len(key1) != len(key2):
+            return {}
         return {c: v * coeff for c, v in glide_product(key1, key2).items()}
 
     @property

@@ -25,11 +25,10 @@ class ParabolicQuantumSingleSchubertRing(ParabolicQuantumDoubleSchubertRing):
     Construct via ``QPSx(*index_comp)``; basis permutations must be parabolic for the given blocks.
     """
 
+    _ring_key = ParabolicQuantumDoubleSchubertRing._ring_key
+
     def __init__(self, genset, index_comp):
         super().__init__(genset, poly_genset(0), index_comp)
-
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, self.index_comp, "PQSB"))
 
     @cache
     def cached_schubpoly(self, k):

@@ -361,6 +361,8 @@ schubmult_py --type D -1 -2 - 2 1                 # type D: each factor must hav
 schubmult_double 1 3 2 - 1 3 2 --display-positive  # double Schubert, coefficients displayed positively
 schubmult_double --type C -1 - 2 1 --mixed-var      # first factor in y, second in z; result in the y basis
 schubmult_q 2 1 3 - 2 1 3                          # quantum
+schubmult_q --type C --rank 2 -1 - -1               # type C complete flag in rank 2
+schubmult_q --type C -2 -1 - -2 -1 --parabolic 2    # Lagrangian Grassmannian LG(2,4)
 schubmult_q_double 2 1 - 2 1 --parabolic 1 1       # full flag in rank 2; omit --parabolic for the stable product
 grothmult_py 2 1 3 - 2 1 3                         # Grothendieck
 grothmult_py --type B -1 - -1 --beta=-1             # single type B Grothendieck
@@ -371,12 +373,18 @@ grothmult_q_double 2 1 - 2 1 --mixed-var           # quantum double Grothendieck
 grothmult_q_double 2 1 - 2 1 --multiplicative-variables --simplify  # beta=-1, coordinates 1-1/y_i
 ```
 
-For `schubmult_py`, `schubmult_double`, `grothmult_py`, and `grothmult_double`,
-`--type` selects A (the default), B, C, or D. Types B/C/D
+For `schubmult_py`, `schubmult_double`, `schubmult_q`, `grothmult_py`, and
+`grothmult_double`, `--type` selects A (the default), B, C, or D. Types B/C/D
 take signed one-line entries; the standalone `-` separates factors and does
 not conflict with negative entries. `--code` and `--coprod` are currently
 supported only for type A. In type D, each factor must have an even number of
 negative entries.
+
+Quantum B/C/D products use finite rank. Give `schubmult_q --rank N` for a
+complete flag, or use `--parabolic` block sizes whose sum is `N` for a partial
+flag. If both are given, they must agree. Type D requires rank at least 3.
+Type A quantum behavior is unchanged: omit both options for the unrestricted
+product, or use `--parabolic` for a finite flag.
 
 For double products, all factors use the `y` coefficient variables by default.
 With `--mixed-var`, the first factor and the output basis use `y`, and every
@@ -527,7 +535,30 @@ sage: F(k[1, 0, 2])
 F[1, 0, 2] + F[2, 0, 1]
 sage: k(A.schubert()[3, 1, 2])
 k[2]
+sage: from schubmult.sage import SchubertBialgebra
+sage: B = SchubertBialgebra(QQ); W = B.word(); D = B.schubert()
+sage: W[1] * W[0]
+W[1, 0]
+sage: W[1, 0].coproduct()
+W[0, 0] # W[1, 0] + W[1, 0] # W[0, 0]
+sage: W(D[[2, 1], 2])
+-W[0, 1] + W[1, 0]
+sage: D[[2, 1], 2].pairing(PolynomialAlgebra(QQ, 2).schubert()[2, 1])
+1
 ```
+
+`SchubertBialgebra(R)` is the Sage counterpart of schubmult's `FreeAlgebra`, distinct from
+Sage's `FreeAlgebra`. Words multiply by concatenation. The coproduct splits each letter `a`
+into `(i, a-i)` for every `0 <= i <= a`, keeping both words the original length. The empty
+word `W[()]` is the unit; `W[0]` is a different, group-like element. The counit is 1 on
+all-zero words and 0 on all other words.
+
+Use `B.word()` for the basis dual to monomials, or the corresponding `PolynomialAlgebra`
+basis name for its dual. Schubert and Grothendieck indices include the word length `n`
+(`D[w, n]`, defaulting to the last descent of `w`); `B.composition_schubert()` uses the
+Lehmer code padded to length `n`. Unlike polynomial slices, words of different lengths can
+be converted together: `FA.to_sage()` and `ASx.to_sage()` give the word and dual Schubert
+realizations over `QQ`, with `from_sage` converting back.
 
 `DoubleSchubertPolynomialRing`, `QuantumSchubertPolynomialRing`, `QuantumDoubleSchubertPolynomialRing` (with `parabolic=` block sizes), `GrothendieckPolynomialRing`, and `DoubleGrothendieckPolynomialRing` accept permutations, Sage polynomials, and elements of `SchubertPolynomialRing` and `KeyPolynomials`; a ring in another alphabet (`DoubleSchubertPolynomialRing(QQ, 'z')`) coerces in for mixed products, and `from_symmetric_function(f, n)` / `to_symmetric_function()` go back and forth with `SymmetricFunctions`. `PolynomialAlgebra(R)` (or `PolynomialAlgebra(R, n)` in `n` variables) is the polynomial ring with its combinatorial bases as mutually coercing realizations: Schubert and Grothendieck indexed by permutations, monomial/key/slide/forest/glide/Lascoux/grove by weak compositions, and in `n` variables the elementary symmetric basis; its K-theoretic bases are at `beta = -1`, whereas the Grothendieck rings keep `beta` as a variable. Variables are 0-indexed as in Sage (`x0, y0, q0`).
 
@@ -578,22 +609,23 @@ commit and `<VERSION_OR_COMMIT>` with the version number or commit hash you used
 
 ### Preprint
 
-**arXiv link:** <https://arxiv.org/abs/2611.14743>
+[Complexity bounds for classical and quantum Schubert multiplication](https://arxiv.org/abs/2611.14743v2)
+(arXiv:2611.14743v2) is the preferred citation in [CITATION.cff](CITATION.cff).
 
-The preprint describes the algorithms, their input-sensitive complexity bounds,
-and the implementation. It is the preferred citation in
-[CITATION.cff](CITATION.cff).
+The paper bounds the cost of computing all coefficients of a Schubert product,
+including products of double and quantum double Schubert polynomials with
+independent sets of coefficient variables.
 
 ```bibtex
 @misc{schubmult_paper,
   author        = {Samuel, Matthew J.},
-  title         = {{schubmult}: Symbolic algorithms and input-sensitive bounds for {Schubert} multiplication},
+  title         = {Complexity bounds for classical and quantum {Schubert} multiplication},
   year          = {2026},
-  eprint        = {2611.14743},
+  eprint        = {2611.14743v2},
   archivePrefix = {arXiv},
   primaryClass  = {math.CO},
   doi           = {10.48550/arXiv.2611.14743},
-  url           = {https://arxiv.org/abs/2611.14743}
+  url           = {https://arxiv.org/abs/2611.14743v2}
 }
 ```
 

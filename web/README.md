@@ -18,9 +18,11 @@ Then visit:
 - `http://localhost:5000/embed` — bare widget (no `<html>` chrome)
 
 Choose **Type** next to **Flavor**. `schubmult_py`, `schubmult_double`,
-`grothmult_py`, and `grothmult_double` support A (the default), B, C, and D.
-All quantum flavors are fixed at A.
+`schubmult_q`, `grothmult_py`, and `grothmult_double` support A (the default),
+B, C, and D. The other quantum flavors are fixed at A.
 For B/C/D, enter signed permutations with a standalone `-` between factors.
+For quantum B/C/D, enter the **Ambient rank** for a complete flag, or enter
+parabolic block sizes whose sum supplies the rank. Type D needs rank at least 3.
 For example, select **schubmult_double**, **C**, and **Mixed variables** and
 enter `-1 - 2 1`. Type D needs an even number of negative entries in each
 factor. **Lehmer code input** is cleared and disabled outside type A.

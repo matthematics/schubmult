@@ -1,5 +1,112 @@
 # Changelog
 
+## 6.2.0
+
+The CLI and web calculator now compute quantum Schubert products in types B, C and D.
+The Sage bridge adds `SchubertBialgebra`, divided differences and polynomial coercion.
+This release also fixes arithmetic across polynomial bases and speeds up grove and
+double-forest computations.
+
+See **Breaking** under **Changed** if you use `monomial_schub`, subclass rings, work with
+`SetLetter` or `letterpair`, or send requests directly to the web API.
+
+### Added
+
+- **`schubmult.sage.SchubertBialgebra`** brings schubmult's `FreeAlgebra` to Sage without
+  shadowing Sage's `FreeAlgebra`. It supports concatenation, the letter-splitting coproduct,
+  dual polynomial bases and pairings, and native `to_sage()` / `from_sage()` conversions.
+
+- **Quantum B/C/D products on the CLI and web calculator** (#155). Use `schubmult_q` with
+  `--type B`, `--type C` or `--type D` and `--rank N` for a complete flag. For a partial
+  flag, the `--parabolic` block sizes supply the rank by their sum. Type D requires rank
+  at least 3. The web API accepts `rank` or `parabolic` with `"flavor": "q"`.
+
+- **Operators and polynomial coercion in the Sage bridge** (#130). Schubert, quantum and
+  Grothendieck elements support divided differences (including permutation composition) and
+  multiplication by `x_i`; Grothendieck elements also support both isobaric variants. Compatible
+  finite and infinite polynomial rings coerce into every full-flag bridge ring, including raw
+  coefficient mode. Parabolic operators check block symmetry and reject results outside the basis.
+
+### Changed
+
+- **Breaking: `monomial_schub` moved to `SingleSchubertRing`.** `Sx.monomial_schub`
+  now returns permutation keys and handles unsorted exponents such as `(0, 1)` (#127).
+  For a double Schubert ring `R`, pass the monomial directly, e.g. `R(x[2])`.
+- **Breaking: ring subclasses with a non-default `_ring_key()` must use it for equality
+  and hashing.** Do not override `__eq__` or `__hash__`. If you override `__init__`,
+  define or explicitly restate `_ring_key()` in the subclass.
+- **Breaking: `SetLetter` no longer assumes rank 100.** The rank defaults to the largest
+  label, or zero for an empty set. Pass `length=n` to preserve unused weight coordinates.
+  Labels outside `1..n` raise `ValueError` (#210).
+- **Breaking: ordering a `letterpair` against an integer raises `TypeError`.** Use
+  `letterpair(a, 0)` for the bare letter `a` (#211).
+- **Breaking: `/api/compute` rejects malformed field types with HTTP 400.** Send a JSON
+  object with strings for `flavor` and `perms`, a string or `null` for `parabolic`, and
+  JSON booleans such as `false` rather than `"false"` or `0`, even for options the
+  selected flavor ignores (#225).
+- **Schubert-family rings are interned.** Constructing a ring equal to an existing one returns
+  that instance, so `DSx([]) == DSx([])` (and likewise for `QDSx`, `DGx`) is now `True`. Tensor
+  and product rings are interned when all their factors are. Ring equality and hashing now
+  account for the coefficient domain, parabolic block sizes (#203) and the ring wrapped by
+  `SeparatedDescentsRing`.
+- Equivalent polynomial bases with hashable parameters now share an instance and its caches.
+  Multiplying elements of independently constructed algebras in the same basis skips a
+  redundant conversion (#227).
+- The default `PolynomialBasis.product` now combines monomial products before converting
+  back to the original basis, reducing conversions to one per ambient length (#229).
+- Tensor products reuse each distinct factor-basis product within a multiplication, avoiding
+  repeated factor-ring multiplications for multi-term operands (#189).
+- Double-forest straightening now updates only the residual coefficients touched by each
+  pivot row, normalizing each at most once per update, instead of copying and re-expanding
+  the entire residual after every pivot. Rows that cannot eliminate their pivot now fail
+  immediately instead of after 10,000 iterations (#231).
+- Grove polynomial evaluation now groups label sets by their maximum at each node,
+  keeping optional labels factored instead of enumerating every subset (#230).
+- Double-forest vine subword searches now prune candidates by target letter multiplicities
+  before building canonical forests (#232).
+- The documentation sidebar is now resizable and easier to read on small screens.
+
+### Fixed
+
+- For a common primary alphabet, `PolynomialAlgebra` now converts the right operand to
+  the left basis before adding, subtracting or multiplying. This includes double forests
+  with different coefficient alphabets. Sums and differences with incompatible primary
+  alphabets raise `TypeError` (#226, #238).
+- Conversion to the double-forest basis preserves each term's number of variables, so
+  mixed-alphabet products distribute over sums of different key lengths (#236).
+- `CompositionSchubertPolyBasis` now treats two-part compositions such as `(0, 1)` as
+  Lehmer codes rather than mistaking them for `(permutation, length)` keys (#242).
+- Grove polynomial products now use the configured `beta` for each extra output node,
+  and conversion to monomials uses it for each extra label. Both previously used
+  `beta=1` (#233, #249).
+- Native fundamental slide, glide, grove, and Lascoux products now give zero for
+  nonempty keys of different lengths. The standalone `slide_product` and `glide_product`
+  helpers still pad the shorter key (#237).
+- Editing a returned double-forest expansion no longer changes later basis conversions
+  (#234). Glide, grove, and Lascoux products and polynomial coproducts also return independent
+  results. Each coproduct belongs to the requesting algebra's tensor square.
+- Double and quantum double Schubert products now default missing secondary alphabets to `y`
+  and `z`. Quantum products accept list-form permutations with or without the C++ extension,
+  and `schubmult_q` omits zero coefficients produced by the recursion, like `schubmult_q_fast`.
+  Both classical Pieri kernels raise `ValueError` for negative `k` (#118).
+- `Sx`/`DSx` `isobaric_perm(w, beta)` now applies $\pi_w$ rather than $\pi_{w^{-1}}$, matching
+  `divdiff_perm(w)` at `beta=0` (#198).
+- `QPSx`/`QPDSx` `mult_poly` now multiplies in the partial flag ring, matching `*`. It no longer
+  reads full-flag quantum products as parabolic coefficients and adds spurious `q` terms (#200).
+- Symmetric-function atoms `e`, `E`, and `E_q`, and `elem_sym_poly`, now evaluate to 0 in negative
+  degree, and `expand_func` on `h` no longer fails for lack of coefficient variables (#132).
+- `mult_poly` now preserves coefficient denominators in Schubert and Grothendieck rings.
+  Quantum Schubert products such as `QSx([]) * (x[1] / y[1])` also retain the denominator (#202).
+- In double Grothendieck rings, `mult_poly` now uses the ring's `beta` and supports the
+  zero coefficient alphabet. At `beta=0`, `simplify()` no longer divides by zero (#205, #212).
+- `Sx` elements with native Python integer coefficients now support `subs()` (#206).
+- `QSym` now uses the empty composition as its multiplicative identity. In `expand(n)`,
+  terms with more than `n` parts vanish and the unit expands to `1` even at `n=0` (#208).
+- Experimental inversion tableaux now round-trip with RC and WC graphs. Set-valued
+  enumeration no longer overcounts Grothendieck polynomial terms (#190).
+- Ring element powers use iterative exponentiation by squaring, avoiding recursion errors and
+  requiring logarithmically many multiplications (#188).
+
 ## 6.1.0
 
 Quantum cohomology in types B, C and D, Sage conversions for native rings, faster classical

@@ -31,7 +31,7 @@ positivity theorem). This module computes that manifestly positive form:
 #### cbc\_solver
 
 ```python
-def cbc_solver(msg=False)
+def cbc_solver(msg: bool = False)
 ```
 
 PuLP ``COIN_CMD`` using the CBC binary bundled by ``pulp[cbc]``, falling back to ``cbc`` on PATH.
@@ -114,10 +114,20 @@ Closing the generator early, or interrupting it, stops the solver processes and 
 #### compute\_positive\_rep
 
 ```python
-def compute_positive_rep(val, var2=None, var3=None, msg=False)
+def compute_positive_rep(val: Add,
+                         var2: Alphabet,
+                         var3: Alphabet,
+                         msg: bool = False,
+                         schubert_type: str = "A",
+                         as_terms: bool = False)
 ```
 
 Express ``val`` as a nonnegative-integer combination of product-of-differences monomials.
+
+Types B/C/D (mixed variables) instead use the conjectured positive forms of `_classical_positive_terms`:
+``Z_{>=0}[y_i][y_i - z_j]`` for B/C and ``Z_{>=0}[y_i + y_j : i < j][y_i - z_j]`` for D, with the number of distinct
+difference products minimal.  ``as_terms`` (B/C/D only) returns ``{prod_b: [(count, y_factors), ...]}`` so that
+sums of ``y`` generators can be displayed unflattened.
 
 ``val`` must be a polynomial in ``var2``/``var3`` known (by positivity of
 double Schubert structure constants) to admit an expansion
@@ -132,6 +142,8 @@ integer coefficients ``n_b`` matching ``val`` exactly.
 - `var2` - First secondary alphabet (``y``).
 - `var3` - Second secondary alphabet (``z``).
 - `msg` - Passed through to the LP solver as its ``msg`` (verbosity) option.
+- `schubert_type` - ``"A"`` (default), ``"B"``, ``"C"`` or ``"D"``.
+- `as_terms` - Return the structured terms (types B/C/D only).
   
 
 **Returns**:
@@ -142,8 +154,8 @@ integer coefficients ``n_b`` matching ``val`` exactly.
 
 **Raises**:
 
-- `Exception` - If the reconstructed expression does not equal ``val``
-  (i.e. no valid nonnegative integer solution reproduces it exactly).
+- `ValueError` - If no nonnegative integer solution reproduces ``val`` exactly.
+- `RuntimeError` - Types B/C/D, if the candidate set is too large to decide.
 
 <a id="schubmult.mult.positivity.posify"></a>
 
@@ -152,16 +164,15 @@ integer coefficients ``n_b`` matching ``val`` exactly.
 ```python
 @cached(
     cache={},
-    key=lambda val, u2, v2, w2, var2=None, var3=
-    None, msg=False, optimize=True, n=_vars.n: hashkey(
-        val, u2, v2, w2, var2, var3, msg, optimize, n),
+    key=lambda val, u2, v2, w2, var2=None, var3=None, msg=False, optimize=True,
+    n=_vars.n: hashkey(val, u2, v2, w2, var2, var3, msg, optimize, n),
 )
 def posify(val,
-           u2,
-           v2,
-           w2,
-           var2=None,
-           var3=None,
+           u2: Permutation,
+           v2: Permutation,
+           w2: Permutation,
+           var2: Alphabet,
+           var3: Alphabet,
            msg=False,
            optimize=True,
            n=_vars.n)
@@ -208,7 +219,7 @@ Results are cached by all arguments.
 #### shiftsub
 
 ```python
-def shiftsub(pol, var2=None)
+def shiftsub(pol, var2)
 ```
 
 Shift every ``var2[i]`` in ``pol`` up to ``var2[i + 1]`` (for ``i`` in ``0..98``).
@@ -218,7 +229,8 @@ Shift every ``var2[i]`` in ``pol`` up to ``var2[i + 1]`` (for ``i`` in ``0..98``
 #### posify\_generic\_partial
 
 ```python
-def posify_generic_partial(val, u2, v2, w2)
+def posify_generic_partial(val, u2: Permutation, v2: Permutation,
+                           w2: Permutation)
 ```
 
 ``posify`` specialized to the fixed generic alphabets ``_vars.var_g1``/``_vars.var_g2``.
@@ -232,7 +244,7 @@ the input ``val``, as a consistency check.
 
 ```python
 @cache
-def schubmult_generic_partial_posify(u2, v2)
+def schubmult_generic_partial_posify(u2: Permutation, v2: Permutation)
 ```
 
 Manifestly positive expansion of ``S_{u2}(x, var_g1) * S_{v2}(x, var_g2)``.
@@ -246,7 +258,8 @@ Returns ``{w2: coeff}`` where each ``coeff`` is the positive representation
 #### forwardcoeff
 
 ```python
-def forwardcoeff(u, v, perm, var2=None, var3=None)
+def forwardcoeff(u: Permutation, v: Permutation, perm: Permutation,
+                 var2: Alphabet, var3: Alphabet)
 ```
 
 Closed-form structure constant ``c^{perm}_{u,v}(var2, var3)`` for the "forward" case
@@ -261,7 +274,8 @@ Writes ``muv = uncode(v.theta())`` and reduces to a lookup in
 #### dualcoeff
 
 ```python
-def dualcoeff(u, v, perm, var2=None, var3=None)
+def dualcoeff(u: Permutation, v: Permutation, perm: Permutation,
+              var2: Alphabet, var3: Alphabet)
 ```
 
 Closed-form structure constant ``c^{perm}_{u,v}(var2, var3)`` for the "dual" case

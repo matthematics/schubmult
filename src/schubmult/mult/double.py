@@ -129,7 +129,7 @@ def mult_poly_double(coeff_dict, poly, var_x=None, var_y=None):
         for a in poly.args:
             ret = mult_poly_double(ret, a, var_x, var_y)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict
@@ -162,7 +162,7 @@ def mult_poly_double_alt(coeff_dict, poly, var_x=None, var_y=None):
             s_d = mult_poly_double_alt({Permutation([]): S.One}, a, var_x, var_y)
             ret = schubmult_double_dict(ret, s_d, var_y, var_y)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and var_x.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict
@@ -198,7 +198,7 @@ def mult_poly_down(coeff_dict, poly):
         for a in poly.args:
             ret = mult_poly_down(ret, a)
         return ret
-    if isinstance(poly, Pow):
+    if isinstance(poly, Pow) and _vars.var1.involves(poly):
         base = poly.args[0]
         exponent = int(poly.args[1])
         ret = coeff_dict
@@ -283,16 +283,15 @@ def schubmult_double_dict(perm_dict1, perm_dict2, var2=None, var3=None):
 def schubmult_double(perm_dict, v, var2=None, var3=None, probabilistic=False):
     """Multiply ``sum_u coeff_u S_u(x, var2)`` by the double Schubert polynomial ``S_v(x, var3)``.
 
-    Dispatches to the compiled ``schubmult_cpp`` kernel when available (and both
-    secondary alphabets are given), falling back to the pure-Python
-    implementation ``_schubmult_double_python`` otherwise.
+    Dispatches to the compiled ``schubmult_cpp`` kernel when available, falling
+    back to the pure-Python implementation ``_schubmult_double_python`` otherwise.
 
     Args:
         perm_dict: Mapping ``{Permutation: coeff}``.
         v: Permutation (or array-form list) indexing the Schubert polynomial to
             multiply by.
-        var2: Secondary alphabet attached to ``perm_dict``'s permutations.
-        var3: Secondary alphabet attached to ``v``.
+        var2: Secondary alphabet attached to ``perm_dict``'s permutations (default ``y``).
+        var3: Secondary alphabet attached to ``v`` (default ``z``).
         probabilistic: Drop intermediate states (and output terms) whose coefficient
             vanishes at two random points of a prime field -- zero as a polynomial up to a
             probability of error around ``1e-26`` (see :mod:`schubmult.mult._shadow`). The
@@ -303,7 +302,9 @@ def schubmult_double(perm_dict, v, var2=None, var3=None, probabilistic=False):
     Returns:
         dict: Coefficient dict ``{Permutation: coeff}`` (polynomials in ``var2``/``var3``).
     """
-    if _accel.available and var2 is not None and var3 is not None:
+    var2 = _vars.var2 if var2 is None else var2
+    var3 = _vars.var3 if var3 is None else var3
+    if _accel.available:
         ret = _accel.schubmult_double(perm_dict, v, var2, var3, probabilistic)
         if ret is not None:
             return ret

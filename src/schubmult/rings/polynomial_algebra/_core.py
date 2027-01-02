@@ -8,7 +8,7 @@ pre-built instances for other bases (``Schub``, ``Key``, ``FSlide``, ...) live i
 the package ``__init__``.
 """
 
-from functools import cache
+from functools import cached_property
 
 import schubmult.abc as abc
 from schubmult.symbolic import (
@@ -80,7 +80,10 @@ class PolynomialAlgebraElement(BaseRingElement):
         else:
             basis_obj = other_basis(self.ring.genset)
         new_ring = PolynomialAlgebra(basis=basis_obj)
-        tfunc = self.ring._basis.transition(new_ring._basis)
+        source = self.ring._basis
+        tfunc = source.transition(basis_obj)
+        if tfunc is None:
+            raise TypeError(f"No transition from {type(source).__name__} to {type(basis_obj).__name__}")
         return new_ring.from_dict(tfunc(self))
 
     def __eq__(self, other):
@@ -162,20 +165,57 @@ class PolynomialAlgebra(BaseRing):
         """The basis's generating set."""
         return self._basis.genset
 
-    @cache
+    @cached_property
+    def _tensor_square(self):
+        return self @ self
+
+    @cached_property
+    def _coproduct_cache(self):
+        # A third-party basis need only implement coproduct(), not the shared cache.
+        return self._basis._coproduct_cache if isinstance(self._basis, PolynomialBasis) else {}
+
     def coproduct_on_basis(self, key):
-        """Compute the coproduct of a single basis key in the tensor ring."""
-        T = self @ self
-        return T.from_dict(self._basis.coproduct(key))
+        """Return a fresh coproduct element in this parent's tensor square."""
+        row = self._coproduct_cache.get(key)
+        if row is None:
+            result = self._tensor_square.from_dict(self._basis.coproduct(key))
+            self._coproduct_cache[key] = dict(result)
+            return result
+        result = self._tensor_square.zero
+        result.update(row)
+        return result
+
+    def _coerce_add(self, other):
+        if not isinstance(other.ring, PolynomialAlgebra):
+            raise TypeError("Polynomial sums and differences require polynomial algebra elements")
+        if other.ring._basis is self._basis:
+            return other
+        if other.ring.genset != self.genset:
+            raise TypeError("Polynomial sums and differences require the same primary alphabet")
+        return other.change_basis(self._basis)
+
+    def add(self, elem, other):
+        return super().add(elem, self._coerce_add(other))
+
+    def sub(self, elem, other):
+        return super().sub(elem, self._coerce_add(other))
 
     def mul(self, elem, other):
         """Multiply two elements via the basis product rule."""
         if not isinstance(other, PolynomialAlgebraElement):
             return super().mul(elem, other)
+        # The same key can represent different polynomials in the two bases.
+        if other.ring._basis is not self._basis and other.ring.genset == self.genset:
+            other = other.change_basis(self._basis)
         ret = self.zero
         for k0, v0 in elem.items():
             for k, v in other.items():
-                ret += self.from_dict(self._basis.product(k0, k, v * v0))
+                for key, coeff in self._basis.product(k0, k, v * v0).items():
+                    total = ret.get(key, 0) + coeff
+                    if total == S.Zero:
+                        ret.pop(key, None)
+                    else:
+                        ret[key] = total
         return ret
 
     def to_domain(self):

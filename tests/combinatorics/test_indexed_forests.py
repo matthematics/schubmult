@@ -1,6 +1,13 @@
+import operator
+from unittest.mock import MagicMock
+
+import pytest
+
 from schubmult.combinatorics.indexed_forests import (
     IndexedForest,
     Node,
+    ParallelInjLetter,
+    grove_polynomial,
     indexed_forest_from_trimming_word,
     letterpair,
     omega_setvalued_insertion,
@@ -9,6 +16,7 @@ from schubmult.combinatorics.indexed_forests import (
     omega_set_valued_compatibility,
     weak_composition_to_indfor,
 )
+from schubmult.combinatorics.wc_graph import WCGraph
 
 
 def test_trim_descents_matches_qdes_rule_simple():
@@ -112,6 +120,32 @@ def test_indexed_forest_from_trimming_word_rejects_nonpositive_entries():
         raise AssertionError("Expected ValueError for non-positive trimming-word entry")
 
 
+@pytest.mark.parametrize("secondary", [0, 2])
+def test_letterpair_is_distinct_from_an_integer(secondary):
+    pair = letterpair(1, secondary)
+    assert pair != 1
+    assert 1 != pair
+    assert len({pair, 1}) == 2
+    for compare in (operator.lt, operator.le, operator.gt, operator.ge):
+        with pytest.raises(TypeError):
+            compare(pair, 1)
+        with pytest.raises(TypeError):
+            compare(1, pair)
+
+
+def test_letterpair_and_parallel_injection_letter_share_order_and_hash():
+    pair = letterpair(1, 0)
+    bare = ParallelInjLetter(1, 0)
+    assert pair == bare
+    assert bare == pair
+    assert hash(pair) == hash(bare)
+    assert {pair: "bare"}[bare] == "bare"
+    assert pair <= bare <= pair
+    assert pair >= bare >= pair
+    assert bare < letterpair(1, 1) < ParallelInjLetter(2, 0)
+    assert bare > letterpair(0, 1) > ParallelInjLetter(0, 0)
+
+
 def test_omega_set_valued_compatibility_true_case():
     # Longer compatible sequence reducing to one reduced letter with set {1,2}.
     pairs = (letterpair(1, 1), letterpair(1, 2))
@@ -142,11 +176,36 @@ def test_omega_setvalued_insertion_merges_on_unreduced_step():
 
 
 def test_omega_setvalued_insertion_from_wcgraph_matches_wc_reduction():
-    from schubmult.combinatorics.wc_graph import WCGraph
-
     wc = WCGraph.from_word_compatible((1, 1), (1, 2), length=2)
     data = omega_setvalued_insertion_from_wcgraph(wc)
 
     red_word, set_seq = wc.to_reduced_compatible_set_sequence()
     assert data["reduced_word"] == red_word
     assert data["set_sequence"] == set_seq
+
+
+def test_grove_polynomial_matches_set_valued_labelings():
+    from schubmult.abc import beta, x
+    from schubmult.utils.perm_utils import weak_compositions
+
+    codes = {code for code in weak_compositions(3, 3) if sum(code) <= 3}
+    codes.add((0, 2, 0, 1))  # Both children, with two possible maxima at the root.
+    for code in sorted(codes):
+        graphs = WCGraph.grove_wcs(code)
+        for b in (0, 1, beta):
+            expected = sum(wc.polyvalue(x, beta=b, prop_beta=True) for wc in graphs)
+            assert (grove_polynomial(code, x, b) - expected).expand() == 0, (code, b)
+
+
+@pytest.mark.parametrize(
+    ("code", "max_lookups"),
+    [
+        ((0,) * 9 + (1,), 10),
+        ((0,) * 7 + (2,), 8 + sum(range(1, 9))),  # The left child has 8, 7, ..., 1 choices.
+    ],
+)
+def test_grove_polynomial_groups_subsets_by_maximum(code, max_lookups):
+    ones = MagicMock()
+    ones.__getitem__.return_value = 1
+    assert grove_polynomial(code, ones, beta=1) == len(WCGraph.grove_wcs(code))
+    assert ones.__getitem__.call_count <= max_lookups

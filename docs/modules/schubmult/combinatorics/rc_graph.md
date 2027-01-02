@@ -568,6 +568,9 @@ Whether ``self`` (assumed to have permutation ``dom_perm``) matches the highest 
 Demazure-crystal tensor factor for the ``dom_perm``-part of the product ``S_self.perm * S_dom_perm``
 landing on ``perm``, via matching P/weight tableaux against the principal RC graphs.
 
+Not implemented: the original body (kept below) relied on ``NilPlactic.exists_ed_tableau_equiv``
+and ``Plactic.exists_ss_tableau_equiv``, which do not exist, and on `edelman_greene`.
+
 <a id="schubmult.combinatorics.rc_graph.RCGraph.shape"></a>
 
 #### shape
@@ -757,6 +760,19 @@ All RC graphs for ``perm`` with ``length`` rows (default: ``len(perm.trimcode)``
 restricted to a given ``weight`` (row-length vector). Recursively built via ``pull_out_var``
 on the top variable; results are cached by ``(perm, length)`` / ``(perm, weight)``.
 
+<a id="schubmult.combinatorics.rc_graph.RCGraph.count_rc_graphs"></a>
+
+#### count\_rc\_graphs
+
+```python
+@classmethod
+def count_rc_graphs(cls, perm: Permutation, length: int = -1) -> int
+```
+
+Number of RC graphs of ``perm`` with ``length`` rows (default: all of them, equal to the sum
+of the coefficients of the Schubert polynomial), by the same ``pull_out_var`` recursion as
+`all_rc_graphs` but summing counts instead of building graphs; memoized on ``(perm, length)``.
+
 <a id="schubmult.combinatorics.rc_graph.RCGraph.extend"></a>
 
 #### extend
@@ -809,7 +825,7 @@ Flat weight sequence: row index (1-indexed) repeated once per crossing in that r
 #### perm
 
 ```python
-@property
+@cached_property
 def perm() -> Permutation
 ```
 

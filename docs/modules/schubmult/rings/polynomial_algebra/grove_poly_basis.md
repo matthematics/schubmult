@@ -53,7 +53,7 @@ Transition from grove basis to monomial basis.
 #### product
 
 ```python
-@cache
+@_cached_product
 def product(key1, key2, coeff=S.One)
 ```
 

@@ -35,6 +35,11 @@ def test_schubmult_q_identity_v_empty():
     assert _same(schubmult_q(d, Permutation([1, 2])), d)
 
 
+@pytest.mark.parametrize("multiply", [schubmult_q, schubmult_q_fast])
+def test_schubmult_q_list_operand(multiply):
+    assert multiply({Permutation([2, 1]): 1}, [1, 3, 2]) == {Permutation([2, 3, 1]): 1, Permutation([3, 1, 2]): 1}
+
+
 def test_schubmult_q_known_value():
     # S^q_{21} * S^q_{21} = S_{312} + q_1 * S_id (the quantum correction from the extra
     # Bruhat-chain step through the identity).

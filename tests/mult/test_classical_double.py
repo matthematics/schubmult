@@ -96,6 +96,13 @@ def test_localization_and_structure_constants_match_gkm(typ):
             assert expand(lhs - rhs) == 0, (u, u2, v)
 
 
+@pytest.mark.parametrize("pieri", [classical_theta_pieri, classical_elem_sym_pieri])
+def test_pieri_rejects_negative_k(pieri):
+    with pytest.raises(ValueError, match="k must be nonnegative"):
+        pieri(SP([1]), -1, 1)
+    assert pieri(SP([1]), 0, 0) == {SP([1]): 1}
+
+
 def test_pieri_vehicles():
     assert classical_theta_pieri(SP.grassmannian((1,)), 0, 1) == {SP.grassmannian((2,)): 2}
     # x_1 = C_{s_1} - C_{s_0} = B_{s_1} - 2 B_{s_0}, and x_1 = D_{s_1} - D_{s_1'} with s_1' the fork reflection

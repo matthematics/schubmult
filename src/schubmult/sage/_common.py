@@ -11,8 +11,10 @@ Index conventions: Sage variables are 0-indexed (``x0``, ``y_0``, ``q_0``), schu
 (``x_1``, ``y_1``, ``q_1``); see :mod:`schubmult.sage._convert`. Raw coefficients keep schubmult's names.
 """
 
+import operator
 from typing import ClassVar
 
+from sage.categories.action import Action
 from sage.categories.filtered_algebras_with_basis import FilteredAlgebrasWithBasis
 from sage.combinat.free_module import CombinatorialFreeModule
 from sage.combinat.key_polynomial import OperatorPolynomial, OperatorPolynomialBasis
@@ -23,18 +25,31 @@ from sage.combinat.sf.sfa import SymmetricFunctionAlgebra_generic
 from sage.misc.cachefunc import cached_method
 from sage.misc.repr import repr_lincomb
 from sage.rings.fraction_field_element import FractionFieldElement
+from sage.rings.integer_ring import ZZ
 from sage.rings.polynomial.infinite_polynomial_element import InfinitePolynomial
-from sage.rings.polynomial.infinite_polynomial_ring import InfinitePolynomialRing
+from sage.rings.polynomial.infinite_polynomial_ring import InfinitePolynomialRing, InfinitePolynomialRing_sparse
 from sage.rings.polynomial.multi_polynomial import MPolynomial
+from sage.rings.polynomial.multi_polynomial_ring_base import MPolynomialRing_base
 from sage.rings.polynomial.polynomial_element import Polynomial
+from sage.rings.polynomial.polynomial_ring import PolynomialRing_general
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.rational_field import QQ
 from sage.structure.dynamic_class import DynamicMetaclass
 
-from ._convert import parse_sage_name, sage_polynomial_to_symengine, symengine_to_base_ring, symengine_to_sage
+from ._convert import coefficient_from_sage, parse_sage_name, sage_polynomial_to_symengine, symengine_to_base_ring, symengine_to_sage
 from .symengine_ring import REPR_TREE_LIMIT, SymEngineExpression, SymEngineRing, nonzero_mask, normal_forms, tree_size
 
 X_LETTER = "x"
+
+
+class _PolynomialMultiplicationAction(Action):
+    """Use polynomial-to-basis conversion instead of a raw base-ring scalar action."""
+
+    def codomain(self):
+        return self.G
+
+    def _act_(self, g, x):
+        return g * self.G(x) if self._is_left else self.G(x) * g
 
 
 def to_schubmult_perm(w):
@@ -143,6 +158,79 @@ class SchubmultBackedElement(CombinatorialFreeModule.Element):
             (y_2-y_0)*X_y[3, 2, 1]
         """
         return self.parent().sum_of_terms((w, c) for w, c in self if len(w) <= n)
+
+    def divided_difference(self, i):
+        r"""
+        Apply the divided difference `\partial_i` in the ``x`` variables.
+
+        ``i`` is either a positive reflection index or a permutation. As for Sage's ordinary
+        Schubert polynomials, a permutation is applied using its reduced word from left to right.
+        Quantum correction terms are differentiated as polynomials; they are not treated as
+        classical Schubert basis elements.
+
+        EXAMPLES::
+
+            sage: from schubmult.sage import QuantumSchubertPolynomialRing
+            sage: Q = QuantumSchubertPolynomialRing(QQ)
+            sage: Q([3, 2, 1]).divided_difference(1)
+            Xq[2, 3, 1]
+            sage: Q([3, 2, 1]).divided_difference([2, 3, 1])
+            Xq[2, 1]
+            sage: Q([3, 2, 1]).divided_difference(0)
+            Traceback (most recent call last):
+            ...
+            ValueError: divided differences require a positive index
+        """
+        if not self:
+            return self
+        if i in ZZ:
+            if i <= 0:
+                raise ValueError("divided differences require a positive index")
+            word = [int(i)]
+        elif i in Permutations():
+            word = Permutation(i).reduced_word()
+        else:
+            raise TypeError("i must either be an integer or permutation")
+        P = self.parent()
+        classical = P._classical_schubmult(P._to_schubmult(self))
+        for j in word:
+            classical = classical.divdiff(j)
+        return P._from_classical_schubmult(classical)
+
+    def multiply_variable(self, i):
+        r"""
+        Multiply by the 0-indexed Sage variable ``x_i`` using the native Monk/Chevalley kernel,
+        or basis conversion for a parabolic ring.
+
+        For a parabolic ring the product is representable only when it retains the required block
+        symmetry; otherwise ``ValueError`` is raised.
+
+        EXAMPLES::
+
+            sage: from schubmult.sage import QuantumSchubertPolynomialRing
+            sage: Q = QuantumSchubertPolynomialRing(QQ)
+            sage: Q([2, 1]).multiply_variable(0)
+            q_0*Xq[1] + Xq[3, 1, 2]
+            sage: (Q([2, 1]).multiply_variable(0)).expand() == Q([2, 1]).expand() * Q([2, 1]).expand().parent()('x0')
+            True
+        """
+        if not self:
+            return self
+        if i not in ZZ:
+            raise TypeError("i must be an integer")
+        if i < 0:
+            raise ValueError("variable indices must be nonnegative")
+        P = self.parent()
+        ring = P._schub_ring()
+        native = P._to_schubmult(self)
+        if getattr(P, "_parabolic", None) is None:
+            result = native.mult_poly(ring.genset[int(i) + 1])
+        else:
+            poly = native.as_polynomial() * ring.genset[int(i) + 1]
+            P._check_operator_polynomial(poly)
+            result = ring.from_expr(poly)
+        return P._convert_dict(result)
+
     def expand(self):
         r"""
         Expand into a polynomial in ``x0, x1, ...`` and the coefficient variables ``y0, q0, ...``.
@@ -346,6 +434,29 @@ class SchubmultBackedRing(CombinatorialFreeModule):
         """``{schubmult symbol name: element of the base ring}`` for the unindexed scalars (e.g. beta)."""
         return getattr(self, "_extra_sage_coeffs", {})
 
+    def _to_schubmult(self, elem):
+        """Convert an element to this parent's native ring without expanding its basis polynomials."""
+        aliases = {}
+        for sym, name in self._named_symbols.items():
+            aliases[name] = sym
+            aliases.update({var: sym for var, alias in self._base_aliases.items() if alias == name})
+        shift = 0 if self._raw else 1
+        ring = self._schub_ring()
+        return ring.from_dict({to_schubmult_perm(w): coefficient_from_sage(c, shift=shift, aliases=aliases) for w, c in elem})
+
+    def _classical_schubmult(self, elem):
+        """Expand a native element in the classical Schubert basis."""
+        return elem.as_classical()
+
+    def _from_classical_schubmult(self, elem):
+        """Convert a classical Schubert element back to this parent's basis."""
+        poly = elem.as_polynomial()
+        self._check_operator_polynomial(poly)
+        return self._convert_dict(self._schub_ring().from_expr(poly))
+
+    def _check_operator_polynomial(self, poly):
+        """Check that an operator result belongs to this basis (overridden by parabolic rings)."""
+
     def _from_polynomial(self, p, all_x=False):
         from schubmult.symbolic import Symbol
 
@@ -444,9 +555,33 @@ class SchubmultBackedRing(CombinatorialFreeModule):
         cls = type(ring)
         return cls.__bases__[0] if isinstance(cls, DynamicMetaclass) else cls
 
+    def _coerces_polynomial_ring(self, S):
+        """Whether conversion from a polynomial parent is total with the supported variable names."""
+        if getattr(self, "_parabolic", None) is not None or not self._scalars.has_coerce_map_from(S.base_ring()):
+            return False
+        if isinstance(S, InfinitePolynomialRing_sparse):
+            return self._raw or all(letter == X_LETTER or letter in self._alphabets for letter in S.variable_names())
+        for name in S.variable_names():
+            if name in self._named_symbols.values():
+                continue
+            parsed = parse_sage_name(name)
+            if parsed is None:
+                return False
+            letter, _ = parsed
+            if not self._raw and letter != X_LETTER and letter not in self._alphabets:
+                return False
+        return True
+
+    def _get_action_(self, S, op, self_on_left):
+        if op is operator.mul and isinstance(S, MPolynomialRing_base | PolynomialRing_general | InfinitePolynomialRing_sparse) and self._coerces_polynomial_ring(S):
+            return _PolynomialMultiplicationAction(self, S, self_on_left, op)
+        return super()._get_action_(S, op, self_on_left)
+
     def _coerce_map_from_(self, S):
         if isinstance(S, SchubertPolynomialRing_xbasis | OperatorPolynomialBasis) or _is_polynomial_algebra_basis(S):
             return self.base_ring().has_coerce_map_from(S.base_ring())
+        if isinstance(S, MPolynomialRing_base | PolynomialRing_general | InfinitePolynomialRing_sparse):
+            return self._coerces_polynomial_ring(S)
         if isinstance(S, SchubmultBackedRing):
             if getattr(S, "_parabolic", None) not in (None, getattr(self, "_parabolic", None)):
                 return False

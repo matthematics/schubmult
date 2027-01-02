@@ -1,11 +1,5 @@
 from schubmult import *  # noqa
-from schubmult.combinatorics.indexed_forests import weak_composition_to_indfor
-from schubmult.rings.polynomial_algebra import *
-from schubmult.rings.polynomial_algebra.forest_poly_basis import (
-    ForestPolyBasis,
-    _grove_polynomial_from_indfor,
-)
-from schubmult.symbolic import Symbol
+from schubmult.rings.polynomial_algebra import ForestPolyBasis, GrovePolyBasis, PolynomialAlgebra
 
 beta = Gx._beta
 

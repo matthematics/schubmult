@@ -39,3 +39,4 @@ representatives. ``--display-positive`` and ``--nil-hecke``/``--nil-hecke-apply`
 and cause an early exit.
 Returns the raw result dict when the caller passes a ``None`` formatter (e.g. from
 tests); otherwise prints and returns ``None``.
+

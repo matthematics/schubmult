@@ -9,7 +9,7 @@ Grothendieck bases (``permuted_subs_dict``, ``product_of_roots``,
 ``exp_root``, ``chevalley``).
 """
 
-from functools import cache, cached_property
+from functools import cache, cached_property, partial
 
 import schubmult.mult.groth as py
 import schubmult.mult.groth_double as yz
@@ -94,11 +94,8 @@ class DoubleGrothendieckRing(BaseSchubertRing):
     def __repr__(self):
         return f"DoubleGrothendieckRing({self.genset!r}, {self.coeff_genset!r}, beta={self._beta!r})"
 
-    def __hash__(self):
-        return hash((self.genset, self.coeff_genset, "DGR", self._beta))
-
-    def __eq__(self, other):
-        return type(self) is type(other) and self.genset == other.genset and self.coeff_genset == other.coeff_genset and self._beta == other._beta
+    def _ring_key(self):
+        return (*super()._ring_key(), self._beta)
 
     def perm_subs(self, elem, perm):
         """Localize ``elem`` at ``perm``: expand into double Schubert polynomials and substitute
@@ -234,13 +231,13 @@ class DoubleGrothendieckRing(BaseSchubertRing):
 
     @property
     def mult_poly_double(self):
-        """`schubmult.mult.groth_double.mult_poly_groth_double`."""
-        return yz.mult_poly_groth_double
+        """`mult_poly_groth_double` with this ring's ``beta`` bound."""
+        return partial(yz.mult_poly_groth_double, beta=self.beta)
 
     @property
     def mult_poly_single(self):
-        """`schubmult.mult.groth.mult_poly_groth`."""
-        return py.mult_poly_groth
+        """`mult_poly_groth` with this ring's ``beta`` bound."""
+        return partial(py.mult_poly_groth, beta=self.beta)
 
     @cache
     def schub_as_groth(self, perm):
