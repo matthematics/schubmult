@@ -1586,35 +1586,34 @@ def _grove_polynomial_from_indfor(indfor, genset, beta=Symbol("beta")):
 
 def _grove_polynomial_from_root(root, genset, min_value=1, beta=Symbol("beta")):
     """Recursively compute one root's contribution to the set-valued grove polynomial."""
-    from itertools import combinations
-
-    if root.rho == 0:
+    bound = root.rho
+    if bound == 0:
         return S.One
 
-    available_vals = tuple(range(min_value, root.rho + 1))
-    if len(available_vals) == 0:
-        return S.Zero
-
     ret = S.Zero
-    for subset_size in range(1, len(available_vals) + 1):
-        for subset in combinations(available_vals, subset_size):
-            overage = subset_size - 1
-            term = beta ** overage
-
-            for val in subset:
-                term *= genset[val]
-
-            max_val = subset[-1]
-            if root.left is not None:
-                term *= _grove_polynomial_from_root(root.left, genset, min_value=max_val, beta=beta)
-            if root.right is not None:
-                term *= _grove_polynomial_from_root(root.right, genset, min_value=max_val + 1, beta=beta)
-            ret += term
+    prefix = S.One
+    for j in range(min_value, bound + 1):
+        x_j = genset[j]
+        term = x_j * prefix
+        if root.left is not None:
+            term *= _grove_polynomial_from_root(root.left, genset, min_value=j, beta=beta)
+        if root.right is not None:
+            term *= _grove_polynomial_from_root(root.right, genset, min_value=j + 1, beta=beta)
+        ret += term
+        # For larger maxima, j becomes an optional extra label.
+        if j < bound:
+            prefix *= S.One + beta * x_j
     return ret
 
+
 def grove_polynomial(comp, genset, beta=Symbol("beta")):
+    """Return the grove polynomial of a weak composition, weighting each extra label by ``beta``.
+
+    Grouping label sets by their maximum at each node keeps the contributions of optional labels factored.
+    """
     indfor = weak_composition_to_indfor(comp)
     return _grove_polynomial_from_indfor(indfor, genset, beta=beta)
+
 
 def comp_to_thompson_word(comp):
     if len(comp) == 0:
